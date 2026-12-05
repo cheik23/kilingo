@@ -123,7 +123,31 @@ async function signInThroughUi(page: Page): Promise<void> {
   const code = await waitForOtp(mail, seen, since);
   await page.getByRole("textbox").first().fill(code);
   await page.getByRole("button", { name: /Vérifier le code/i }).click();
-  await page.waitForURL(/\/app(\/|$)/, { timeout: 45_000 });
+
+  // Un refus est un état observable (code faux, backend incomplet) : on
+  // l'attend explicitement au lieu de laisser expirer 45 s sur une navigation
+  // qui n'arrivera jamais — puis on rapporte la cause réelle.
+  const denial = page
+    .getByText(/est incorrect|momentanément indisponible|Trop de demandes/i)
+    .first();
+  const outcome = await Promise.race([
+    page
+      .waitForURL(/\/app(\/|$)/, { timeout: 45_000 })
+      .then(() => "app" as const)
+      .catch(() => "timeout" as const),
+    denial
+      .waitFor({ state: "visible", timeout: 45_000 })
+      .then(() => "refus" as const)
+      .catch(() => "timeout" as const),
+  ]);
+  if (outcome !== "app") {
+    const shown = (await denial.textContent().catch(() => null))?.trim();
+    throw new Error(
+      `Vérification OTP refusée — ${shown ? `« ${shown.replace(/\.$/, "")} »` : "aucun message affiché"}. ` +
+        "Si le message est « momentanément indisponible » : le backend Development ne peut pas " +
+        "signer de session (JWKS / JWT_PRIVATE_KEY absents) — voir docs/recette-preview.md.",
+    );
+  }
   assertNotSso(page);
 
   // Un compte neuf passe par l'onboarding « Choisis ton focus ». On attend

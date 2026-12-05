@@ -1,0 +1,36 @@
+/* Messages d'erreur d'authentification destinés à l'interface.
+
+   Deux situations très différentes produisaient le même texte :
+
+   - un code réellement faux (« Could not verify code ») → l'utilisateur doit
+     corriger sa saisie ;
+   - une panne ou une configuration serveur incomplète (par exemple
+     « Missing environment variable `JWT_PRIVATE_KEY` ») → ressaisir le code
+     ne changera rien.
+
+   Afficher « Le code de vérification est incorrect » dans le second cas est
+   doublement nuisible : l'utilisateur cherche une faute de frappe inexistante,
+   et un backend mal configuré passe pour un problème de saisie. Ces messages
+   ne relaient jamais le texte serveur brut, qui peut nommer une variable
+   d'environnement interne. */
+
+const INVALID_CODE =
+  /could not verify code|invalid (?:verification )?code|code (?:de vérification )?incorrect/i;
+
+const RATE_LIMITED = /too many|rate.?limit|\b429\b/i;
+
+/** Texte affiché sous le champ OTP. */
+export function otpErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  if (INVALID_CODE.test(raw)) return "Le code de vérification est incorrect.";
+  return "Connexion momentanément indisponible. Réessaie dans un instant.";
+}
+
+/** Texte affiché après une demande d'envoi de code. */
+export function emailRequestErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  if (RATE_LIMITED.test(raw)) {
+    return "Trop de demandes de code. Patiente une minute avant de réessayer.";
+  }
+  return "Impossible d'envoyer le code. Réessaie dans un instant.";
+}

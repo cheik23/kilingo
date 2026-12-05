@@ -95,6 +95,39 @@ bun run verify:preview -- --api-only --no-auth
 | `shadow.quota` | quota Shadow lu depuis le Preview |
 | `ui.frontend-heberge` | page + bundle contiennent bien le backend Preview, `/auth` répond, aucune cible interdite |
 
+## Prérequis du backend Development
+
+La recette ne peut valider l'authentification que si le déploiement
+`whimsical-kookabura-560` porte ses quatre variables serveur :
+
+| Variable | Rôle | Symptôme si absente |
+|---|---|---|
+| `SITE_URL` | origine publique du frontend (`https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`) | `auth:signIn` échoue avant tout envoi |
+| `FREEBUFF_EMAIL_OTP_API_KEY` | clé du fournisseur OTP, lue par `src/convex/auth/emailOtp.ts` | aucun email n'est envoyé |
+| `JWT_PRIVATE_KEY` | clé PKCS8 qui signe les sessions (`@convex-dev/auth`) | l'email part, puis la vérification du code renvoie `Missing environment variable \`JWT_PRIVATE_KEY\`` |
+| `JWKS` | clé publique servie sur `/.well-known/jwks.json` | la session signée ne peut pas être validée |
+
+`SITE_URL` n'est pas `CONVEX_SITE_URL` : le premier est l'origine du frontend,
+le second le domaine HTTP fourni par Convex. Ne jamais échanger les deux.
+
+Vérification sans écrire de secret :
+
+```bash
+curl -s https://whimsical-kookabura-560.eu-west-1.convex.cloud/version   # backend vivant
+# puis la recette : un FAIL/SKIP nommant la variable manquante est explicite
+bun run verify:preview
+```
+
+Correction : tableau de bord Convex → projet Kɪ́LINGO → déploiement
+Development → *Settings → Environment Variables*. Une paire cohérente se
+génère avec `node -e` (RSA 2048, PKCS8 pour `JWT_PRIVATE_KEY`, JWK public
+`{kty,n,e,alg:"RS256",use:"sig"}` dans `{"keys":[…]}` pour `JWKS`).
+Aucune de ces valeurs ne doit être collée dans le dépôt ni dans un journal.
+
+Tant que ces variables manquent, le script sort en **3** avec
+`Backend Development incomplet : variable … absente` : c'est un blocage
+d'externalité, pas un échec applicatif, et jamais un succès.
+
 ## Codes de sortie
 
 | Code | Sens |
@@ -102,7 +135,7 @@ bun run verify:preview -- --api-only --no-auth
 | `0` | tout est passé |
 | `1` | au moins une étape a échoué |
 | `2` | garde-fou : cible invalide ou interdite, aucune écriture effectuée |
-| `3` | bloqué : Preview protégée par Vercel SSO, ou `PREVIEW_TEST_EMAIL` manquant (sauf `--no-auth`) |
+| `3` | bloqué : Preview protégée par Vercel SSO, `PREVIEW_TEST_EMAIL` manquant (sauf `--no-auth`), ou variable serveur absente du backend Development |
 
 ## Erreurs fréquentes
 
@@ -112,6 +145,7 @@ bun run verify:preview -- --api-only --no-auth
 | `SKIP · auth.otp · PREVIEW_TEST_EMAIL absent` | variables de boîte manquantes |
 | `aucun code OTP reçu dans le délai` | boîte mail.tm inaccessible, mot de passe changé, ou limite d'envoi Convex Auth atteinte (attendre puis relancer) |
 | `exit=3` + `Vercel SSO (302)` | protection Vercel active : poser un bypass (ci-dessous) ou lancer `--api-only` |
+| `SKIP · auth.otp · Backend Development incomplet : variable JWT_PRIVATE_KEY absente` | configurer `JWT_PRIVATE_KEY` (et `JWKS`) sur le déploiement Development ; rien à corriger dans le code |
 | `mediaJobs:create` en échec | le compte de test a déjà trop de jobs actifs : supprimer les jobs `e2e-p039-*` restants |
 
 ## Protection Vercel (frontend hébergé)

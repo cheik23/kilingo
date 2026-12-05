@@ -10,6 +10,10 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { BrandLink } from "@/components/brand/Logo";
 import { clearRememberedReferral, readRememberedReferral } from "@/lib/shareEngine";
+import {
+  emailRequestErrorMessage,
+  otpErrorMessage,
+} from "@/lib/authErrorMessage";
 import { ArrowRight, Flame, Loader2, Mail, UserX } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router";
@@ -70,11 +74,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       setStep({ email: formData.get("email") as string });
     } catch (err) {
       console.error("Email sign-in error:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible d'envoyer le code. Réessaie.",
-      );
+      setError(emailRequestErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +95,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       navigate(redirect);
     } catch (err) {
       console.error("OTP verification error:", err);
-      setError("Le code de vérification est incorrect.");
+      setError(otpErrorMessage(err));
       setOtp("");
     } finally {
       setIsLoading(false);

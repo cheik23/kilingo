@@ -58,6 +58,10 @@ const API_ONLY = args.includes("--api-only");
 const NO_AUTH = args.includes("--no-auth");
 let authConfigMissing = false;
 let blockReason = null;
+// Variable serveur absente au point de bloquer une phase : l'environnement est
+// incomplet, ce n'est pas une régression applicative. On le déclare bloqué
+// (code 3) plutôt que de le compter comme un échec ou un succès.
+let blockedByConfig = null;
 const JSON_OUT = (() => {
   const i = args.indexOf("--json");
   return i >= 0 ? args[i + 1] : null;
@@ -83,6 +87,13 @@ async function step(name, fn) {
     record(PASS, name, typeof detail === "string" ? detail : "");
     return true;
   } catch (error) {
+    const gap = configGap(error);
+    if (gap) {
+      blockedByConfig = gap;
+      blockReason = `Backend Development incomplet : variable ${gap} absente (configuration externe)`;
+      record(SKIP, name, blockReason);
+      return false;
+    }
     record(FAIL, name, clean(error));
     return false;
   }
@@ -101,6 +112,13 @@ class BlockedError extends Error {}
 
 function invariant(condition, message) {
   if (!condition) throw new GuardError(message);
+}
+
+/** Nomme la variable d'environnement serveur manquante, si c'en est une. */
+function configGap(error) {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  const match = raw.match(/Missing environment variable `([A-Z0-9_]+)`/);
+  return match ? match[1] : null;
 }
 
 /* ── HTTP / Convex ─────────────────────────────────────────────────── */
@@ -640,6 +658,7 @@ function finish(exitCode) {
   const fail = results.filter((r) => r.status === FAIL).length;
   const skip = results.filter((r) => r.status === SKIP).length;
   if (exitCode === 0 && fail > 0) exitCode = 1;
+  if (exitCode === 0 && blockedByConfig) exitCode = 3;
   if (exitCode === 0 && authConfigMissing) {
     exitCode = 3;
     blockReason = "PREVIEW_TEST_EMAIL manquant (ou --no-auth pour un contrôle partiel)";
