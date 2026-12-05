@@ -208,6 +208,9 @@ recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
   d'envoyer l'email (`... is not set: refusing to send OTP emails`). La recette
   classe ce cas « bloqué » (code 3). L'inscription email ne peut pas être
   validée tant que la clé n'est pas configurée dans ce même environnement.
+- SRS : une carte naît en `new` et n'entre dans la file qu'après
+  `drawNewCards` (plafond 10 nouvelles/jour). Avant ce correctif, les cartes
+  naissaient en `learning` et le plafond quotidien ne s'appliquait jamais.
 - Catalogue semé : **6 601 fiches, 30 langues**, agrégats recalculés. Le seed
   (`internal.slang.seed`, une langue par exécution) est un upsert idempotent ;
   `recomputeAggregates` ne supprime que des compteurs dérivés.

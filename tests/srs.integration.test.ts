@@ -80,6 +80,11 @@ async function seedDeck(t: App): Promise<Seeds> {
       slangId,
       register: "street",
       ...newCardDefaults(Date.now() - 60_000),
+      // Le scénario testé est la révision, pas le tirage : la carte est
+      // représentée DÉJÀ TIRÉE (état réel après `drawNewCards`). Le tirage
+      // lui-même a son propre scénario plus bas.
+      status: "learning" as const,
+      firstSeenAt: Date.now() - 60_000,
     });
     return { userId, cardId, slangId };
   });
@@ -871,6 +876,35 @@ describe("SRS intégration — idempotence de recordSession", () => {
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.xpAwarded === 12)).toBe(true);
     expect(rows.every((row) => row.streakAfter === 1)).toBe(true);
+  });
+
+  test("test 10 — drawNewCards promeut une carte new vers la file", async () => {
+    const t = makeApp();
+    const seeds = await seedDeck(t);
+    // La carte du décor est « déjà tirée » ; on la remet dans l'état d'entrée
+    // pour exercer le vrai chemin de tirage quotidien.
+    await t.run(async (ctx) =>
+      await ctx.db.patch(seeds.cardId, { status: "new", firstSeenAt: undefined }),
+    );
+    const asUser = t.withIdentity({ subject: seeds.userId });
+
+    // Une carte `new` n'est PAS dans la file tant qu'elle n'a pas été tirée.
+    expect(await asUser.query(api.learning.reviewQueue, { language: "en" })).toHaveLength(0);
+
+    const drawn = await asUser.mutation(api.learning.drawNewCards, { language: "en" });
+    expect(drawn.drawn).toBe(1);
+
+    const queue = await asUser.query(api.learning.reviewQueue, { language: "en" });
+    expect(queue).toHaveLength(1);
+
+    const state = await t.run(async (ctx) => await ctx.db.get(seeds.cardId));
+    expect(state?.status).toBe("learning");
+    expect(state?.firstSeenAt).toBeNumber();
+
+    // Plus rien de neuf : un second tirage ne fabrique pas de carte.
+    expect(
+      (await asUser.mutation(api.learning.drawNewCards, { language: "en" })).drawn,
+    ).toBe(0);
   });
 
   test("test 9 — une clé sans ligne de langue est refusée sans écriture", async () => {

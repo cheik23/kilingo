@@ -781,8 +781,11 @@ export function newCardDefaults(now: number) {
     repetitions: 0,
     nextReview: now,
     createdAt: now,
-    // Machine à états : toute carte neuve démarre en apprentissage.
-    status: "learning" as const,
+    // Machine à états : une carte naît « new » et n'entre en révision
+    // qu'une fois TIRÉE par `drawNewCards` (plafond 10/jour). La mettre
+    // directement en `learning` rendait le tirage quotidien inopérant :
+    // la file servait tout, sans jamais appliquer le plafond.
+    status: "new" as const,
     due: now,
     consecutiveFails: 0,
     lastRating: null,

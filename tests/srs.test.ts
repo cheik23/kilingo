@@ -185,10 +185,13 @@ describe("SRS ReviewOutcome type coverage", () => {
 });
 
 describe("SRS newCardDefaults", () => {
-  test("nouvelle carte démarre en learning avec due = maintenant", () => {
+  test("nouvelle carte démarre en new, à tirer avant révision, due = maintenant", () => {
     const t = now();
     const card = newCardDefaults(t);
-    expect(card.status).toBe("learning");
+    // `new` est l'état d'entrée : `drawNewCards` la promeut en `learning`
+    // dans la limite du plafond quotidien. En `learning` dès la création, le
+    // plafond ne s'appliquait jamais (la file servait tout).
+    expect(card.status).toBe("new");
     expect(card.due).toBe(t);
     expect(card.nextReview).toBe(t);
     expect(card.consecutiveFails).toBe(0);

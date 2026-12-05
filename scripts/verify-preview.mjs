@@ -620,10 +620,14 @@ async function run() {
         );
         const queued = Array.isArray(queue) ? queue.length : queue?.cards?.length;
         invariant(typeof queued === "number", "file de révision illisible");
+        // La carte vient d'être créée en `new` : le tirage quotidien DOIT la
+        // promouvoir. Exiger seulement « tirage OU file » laissait passer un
+        // `drawNewCards` mort, la carte étant déjà dans la file.
         invariant(
-          drawn.drawn > 0 || queued > 0,
-          `tirage et file vides (${drawn.drawn}/${queued}) malgré une carte témoin`,
+          drawn.drawn > 0,
+          `tirage quotidien inopérant (drawn=${drawn.drawn}) malgré une carte neuve`,
         );
+        invariant(queued > 0, "file vide après tirage");
 
         const stats = await call("query", "learning:myStats", {}, token);
         invariant(stats && typeof stats.totalXp === "number", "stats sans totalXp");
