@@ -143,7 +143,7 @@ function LandingNav({ authed, s }: { authed: boolean; s: LandingSections }) {
           type="button"
           aria-expanded={open}
           aria-controls="landing-nav-mobile"
-          className="text-lg text-ink-2 lg:hidden"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-lg text-ink-2 lg:hidden"
           onClick={() => setOpen((v) => !v)}
         >
           {open ? "✕" : "☰"}
@@ -243,7 +243,7 @@ function Hero({
                   setWorld(code);
                   setSelectedMonument(null);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   activeWorld
                     ? "border-gold/50 bg-gold/15 text-gold"
                     : "border-white/15 text-ink-2 hover:border-gold/30 hover:text-ink"
@@ -268,7 +268,7 @@ function Hero({
               type="button"
               aria-pressed={selectedMonument === m.kind}
               onClick={() => setSelectedMonument(selectedMonument === m.kind ? null : m.kind)}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+              className={`inline-flex min-h-10 items-center rounded-full border px-3 py-1 text-xs transition-colors ${
                 selectedMonument === m.kind
                   ? "border-gold/50 bg-gold/10 text-gold"
                   : "border-white/10 text-ink-3 hover:border-gold/30 hover:text-ink-2"
@@ -821,7 +821,7 @@ function FaqSection({ s }: { s: LandingSections }) {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpen(isOpen ? null : item.q)}
-                  className="flex w-full items-center justify-between gap-4 text-left"
+                  className="flex min-h-11 w-full items-center justify-between gap-4 text-left"
                 >
                   <span className="font-display text-lg font-semibold text-ink">{item.q}</span>
                   <span aria-hidden="true" className="text-xl text-gold">

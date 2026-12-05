@@ -16,10 +16,13 @@
 #   scripts/targeted-browser.cjs, scripts/media-hub-proof.cjs,
 #   scripts/rebrand-verify.cjs, scripts/fallback-proof.cjs,
 #   scripts/local-path-proof.cjs, scripts/final-driver.cjs
-# La recette navigateur vit dans `preview-e2e.yml`, jamais ici.
+# La recette navigateur HÉBERGÉE (Preview Vercel + OTP réel) vit dans
+# `preview-e2e.yml`. Ici, le job `responsive` rejoue sans secret la recette
+# LOCALE : dix largeurs, émulation mobile et PWA hors ligne, sur le build de
+# production servi par `vite preview`. Sans boîte de test configurée, le seul
+# test qui enverrait un OTP est explicitement ignoré (jamais un faux succès).
 #
-# Aucun secret n'est nécessaire : le workflow ne fait que lire le code et
-# compiler. Aucune valeur d'environnement n'est affichée.
+# Aucun secret n'est nécessaire. Aucune valeur d'environnement n'est affichée.
 # ═══════════════════════════════════════════════════════════════════════
 name: verify
 
@@ -74,3 +77,56 @@ jobs:
 
       - name: Build
         run: bun run build
+
+  responsive:
+    name: Responsive, mobile émulé et PWA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # Le build de recette pointe le backend Development de la branche :
+      # jamais une URL de Production dans le bundle testé.
+      VITE_CONVEX_URL: https://whimsical-kookabura-560.eu-west-1.convex.cloud
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun 1.4.5
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Installer les dépendances
+        run: bun install --frozen-lockfile
+
+      - name: Installer Chromium (dépendances système incluses)
+        run: bunx playwright install --with-deps chromium
+
+      # Build, serveur et tests dans la même étape : le serveur `vite preview`
+      # lancé en arrière-plan reste ainsi dans le même processus que la suite,
+      # et il est arrêté à la sortie.
+      - name: Recette responsive, mobile émulée, PWA
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun run build
+          bunx vite preview --host 127.0.0.1 --port 4173 --strictPort \
+            > /tmp/preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "true" ]; then
+            echo "::error title=Preview locale inaccessible::vite preview n'a pas répondu"
+            cat /tmp/preview.log
+            exit 1
+          fi
+          bunx playwright test --config=playwright.local.config.ts
