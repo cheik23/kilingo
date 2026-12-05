@@ -10,10 +10,10 @@
      · aucune exception JS, aucune erreur console inattendue ;
      · les boutons visibles offrent une zone tactile >= 40x40 px.
 
-   Tolérance documentée : les liens « en ligne » (dans un paragraphe, une
-   phrase, un fil d'Ariane) ne sont pas jugés sur 40x40 — leur taille est
-   imposée par le texte qui les entoure. Seuls les boutons et les liens
-   d'action sont mesurés, et le rapport liste les exceptions.
+   Tolérance documentée : les liens « en ligne » (dans une phrase, un
+   paragraphe) ne sont pas jugés sur 40x40 — leur taille est imposée par le
+   texte qui les entoure. Sont mesurés : tous les boutons, et tous les liens
+   dont la mise en page n'est pas `display:inline` (marque, CTA, cartes).
    ═══════════════════════════════════════════════════════════════════════ */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -48,14 +48,19 @@ async function measure(page: Page): Promise<Metrics> {
     const rect = h1?.getBoundingClientRect();
     const smallTargets: string[] = [];
 
-    // Boutons et liens d'action uniquement : un lien inline suit son texte.
+    // Boutons + liens d'ACTION. Un lien de texte (`display:inline`, dans une
+    // phrase) suit la taille de son texte : il n'est pas jugé sur 40x40.
+    // L'ancien sélecteur ne mesurait que `a[data-touch-target='true']`, dont
+    // il n'existait aucune occurrence : les ancres d'action (marque, CTA) lui
+    // échappaient entièrement.
     const targets = document.querySelectorAll<HTMLElement>(
-      "button, [role='button'], a[data-touch-target='true']",
+      "button, [role='button'], a[href]",
     );
     for (const node of targets) {
       const style = window.getComputedStyle(node);
       if (style.visibility === "hidden" || style.display === "none") continue;
       if (node.getAttribute("aria-hidden") === "true") continue;
+      if (node.tagName === "A" && style.display === "inline") continue;
       const box = node.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       // Un bouton peut être visuellement plus petit que sa cible si son

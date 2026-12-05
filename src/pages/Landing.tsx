@@ -115,7 +115,10 @@ function LandingNav({ authed, s }: { authed: boolean; s: LandingSections }) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-white/5 bg-noir/70 backdrop-blur-md">
       <nav aria-label="Navigation principale" className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-        <Link to="/" className="font-display text-lg font-bold tracking-wide text-ink">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center font-display text-lg font-bold tracking-wide text-ink"
+        >
           Kɪ́LINGO
         </Link>
 
@@ -287,7 +290,7 @@ function Hero({
           )}
           <Link
             to={isAuthenticated ? "/app" : "/auth"}
-            className="rounded-xl bg-gradient-to-r from-gold to-gold-strong px-4 py-2 text-xs font-semibold text-noir shadow-md shadow-gold/20 transition-transform hover:scale-[1.03] active:scale-95"
+            className="inline-flex min-h-11 items-center rounded-xl bg-gradient-to-r from-gold to-gold-strong px-4 py-2 text-xs font-semibold text-noir shadow-md shadow-gold/20 transition-transform hover:scale-[1.03] active:scale-95"
           >
             {isAuthenticated ? "Ouvrir l'application" : "Commencer"}
           </Link>

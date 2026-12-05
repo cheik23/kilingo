@@ -84,7 +84,11 @@ export function BrandLink({
   className?: string;
 }) {
   return (
-    <Link to={to} className={`flex items-center gap-2.5 ${className}`} aria-label={BRAND_NAME}>
+    <Link
+      to={to}
+      className={`flex min-h-11 items-center gap-2.5 ${className}`}
+      aria-label={BRAND_NAME}
+    >
       <BrandLockup size={size} />
     </Link>
   );

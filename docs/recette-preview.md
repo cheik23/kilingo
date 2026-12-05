@@ -143,11 +143,19 @@ Le jeu de données Development doit être semé : `slang:stats` doit renvoyer
 `total > 0`. Un backend vide est déclaré **bloqué** (les seeds exigent
 `deployment:data:write`), jamais « découverte validée ».
 
-Limite connue (sécurité) : `@convex-dev/auth` borne les **échecs de
-vérification**, mais pas l'**émission** des codes. Rien dans ce dépôt ne
-throttle les demandes d'OTP successives ; à traiter côté plateforme (quota
-d'envoi du fournisseur) plutôt qu'en modifiant `src/convex/auth.ts`, marqué
-lecture seule par la documentation du fournisseur.
+Limites connues d'authentification :
+
+- `@convex-dev/auth` borne les **échecs de vérification** (compteur par
+  adresse), mais pas l'**émission** des codes. Rien dans ce dépôt ne throttle
+  les demandes d'OTP successives ; à traiter côté plateforme (quota d'envoi du
+  fournisseur) plutôt qu'en modifiant `src/convex/auth.ts`, marqué lecture
+  seule par la documentation du fournisseur.
+- Une fois la limite d'échecs atteinte, le serveur renvoie **le même message**
+  qu'un code faux (`Could not verify code`) : l'application affiche donc
+  « code incorrect » à un utilisateur simplement bloqué, et il réessaie en
+  vain. Vérifié sur 11 échecs consécutifs ; indistinguable côté client sans
+  toucher aux fonctions d'authentification. Contournement : attendre la
+  fenêtre de réinitialisation (1 h) puis redemander un code.
 
 ## Erreurs fréquentes
 

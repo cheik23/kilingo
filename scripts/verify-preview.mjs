@@ -363,11 +363,11 @@ async function run() {
           format: "json",
         });
         const message = String(res.json?.errorMessage ?? "");
-        if (/too many|rate.?limit/i.test(message)) {
-          throw new BlockedError(
-            "limite de tentatives d'authentification atteinte — relancer plus tard",
-          );
-        }
+        // Limite atteinte : le serveur renvoie EXACTEMENT le même message
+        // qu'un code faux (`Could not verify code`), constaté sur 11 échecs
+        // consécutifs. Les deux cas sont indistinguables côté client : ce
+        // contrôle ne peut donc que constater le refus, jamais nommer la
+        // limite. Voir docs/recette-preview.md.
         invariant(
           /Could not verify code/i.test(message),
           `code invalide non refusé : ${message.slice(0, 120)}`,
