@@ -11,29 +11,58 @@
  *  - Les lignes sans `language` sont ignorées (elles ne participent pas à la
  *    clé logique).
  *
- * Usage :
- *   node scripts/dedup-daily-challenges.mjs
+ * Usage (aucune cible par défaut) :
+ *   CONVEX_SITE_URL=https://<deployment>.convex.cloud \
+ *     node scripts/dedup-daily-challenges.mjs
+ *
+ * Production : écriture refusée sans double opt-in explicite
+ *   CONVEX_SITE_URL=https://formal-vulture-518.convex.cloud \
+ *   ALLOW_PRODUCTION_WRITES=1 \
+ *     node scripts/dedup-daily-challenges.mjs --prod
  *
  * Prérequis :
- *   - `CONVEX_DEPLOY_KEY` positionné dans l'environnement (ex. depuis
- *     `.env.production`). Cette clé n'est jamais lue/printée ici ; seul
- *     l'agent de déploiement Convex l'utilise.
- *   - Le projet Convex `formal-vulture-518`.
+ *   - `CONVEX_SITE_URL` explicite ; il n'existe plus de repli Production.
+ *   - `CONVEX_DEPLOY_KEY` positionné dans l'environnement. Cette clé n'est
+ *     jamais lue/printée ici ; seul l'agent de déploiement Convex l'utilise.
  *
  * Idempotence : le script est sûr à relancer. Une fois les doublons retirés,
  *   il ne trouve plus rien à supprimer et affiche simplement le compte final.
  */
 
-import { v } from "convex/values";
-
-const siteEnv = process.env.CONVEX_SITE_URL ?? "https://formal-vulture-518.convex.cloud";
+const siteEnv = (process.env.CONVEX_SITE_URL ?? "").trim().replace(/\/+$/, "");
 const deployKey = process.env.CONVEX_DEPLOY_KEY;
+
+const PRODUCTION_HOSTS = [
+  "formal-vulture-518.convex.cloud",
+  "impartial-pony-692.convex.cloud",
+  "shocking-squid-243.convex.cloud",
+];
+
+if (!siteEnv) {
+  console.error(
+    "ERREUR : CONVEX_SITE_URL explicite requis. Ce script ne vise plus aucune\n" +
+      "cible par défaut : indiquez le déploiement à nettoyer (Development de\n" +
+      "préférence). Aucune requête n'a été émise.\n",
+  );
+  process.exit(2);
+}
+
+if (
+  PRODUCTION_HOSTS.some((host) => siteEnv.includes(host)) &&
+  !(process.argv.includes("--prod") && process.env.ALLOW_PRODUCTION_WRITES === "1")
+) {
+  console.error(
+    "ERREUR : cible Production refusée. Une suppression de lignes exige\n" +
+      "`--prod` ET ALLOW_PRODUCTION_WRITES=1. Aucune requête n'a été émise.\n",
+  );
+  process.exit(2);
+}
 
 if (!deployKey) {
   console.error(
     "ERREUR : CONVEX_DEPLOY_KEY n'est pas positionné dans l'environnement.\n" +
       "Dans un terminal Windows PowerShell :\n" +
-      "  $env:CONVEX_DEPLOY_KEY = (Get-Content .env.production -Raw).Split("=")[1].Trim()\n" +
+      '  $env:CONVEX_DEPLOY_KEY = (Get-Content .env.production -Raw).Split("=")[1].Trim()\n' +
       "ou dans cmd.exe :\n" +
       '  for /f "delims=" %i in (.env.production) do set CONVEX_DEPLOY_KEY=%i\n' +
       "Puis relance : node scripts/dedup-daily-challenges.mjs\n",
@@ -89,7 +118,7 @@ async function convexMutation(fn, args) {
     },
     body,
   });
-  const out = (res as any).result;
+  const out = res.result;
   if (out === null || out === undefined) {
     throw new Error(`mutation ${fn} a retourné un résultat vide pour les args ${JSON.stringify(args)}`);
   }
@@ -114,20 +143,18 @@ try {
 // ----------------------------------------------------------------------
 const BATCH = 256;
 
-interface Row {
-  _id: string;
-  dayKey: string;
-  language: string;
-  createdAt?: number;
-}
+/**
+ * @typedef {{ _id: string, dayKey: string, language: string, createdAt?: number }} Row
+ */
 
-async function streamByDayLanguage(onRow: (row: Row) => void | Promise<void>) {
-  let cursor: string | null = null;
+/** @param {(row: Row) => void | Promise<void>} onRow */
+async function streamByDayLanguage(onRow) {
+  let cursor = null;
   let exhausted = false;
   while (!exhausted) {
-    const args: any = { limit: BATCH };
+    const args = { limit: BATCH };
     if (cursor) args.cursor = cursor;
-    const rows = await convexQuery("listDailyChallengesByDayLanguage", args) as Row[];
+    const rows = await convexQuery("listDailyChallengesByDayLanguage", args);
     if (!rows || rows.length === 0) {
       exhausted = true;
       continue;
@@ -135,7 +162,7 @@ async function streamByDayLanguage(onRow: (row: Row) => void | Promise<void>) {
     for (const row of rows) {
       await onRow(row);
     }
-    cursor = (rows[rows.length - 1] as any)._id as string | null;
+    cursor = rows[rows.length - 1]._id;
     exhausted = rows.length < BATCH;
   }
 }
@@ -143,7 +170,7 @@ async function streamByDayLanguage(onRow: (row: Row) => void | Promise<void>) {
 // ----------------------------------------------------------------------
 // Étape 3 — identifier les doublons et supprimer les plus anciens.
 // ----------------------------------------------------------------------
-const groups = new Map<string, Row[]>();
+const groups = new Map();
 
 await streamByDayLanguage((row) => {
   if (!row.language) return; // sans langue = hors du périmètre de nettoyage
