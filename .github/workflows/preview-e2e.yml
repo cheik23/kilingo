@@ -8,7 +8,7 @@
 #   - `deployment.ref` contient le SHA du commit, PAS le nom de branche ;
 #     le filtre de branche ne peut donc pas être un simple `if` d'événement.
 #   - `deployment_status.environment_url` contient bien l'URL du déploiement
-#     (`https://kilingo-50xuh7gpo-g-c35c.vercel.app`).
+#     (`https://kilingo-<id>-g-c35c.vercel.app`).
 #   - un déploiement PRODUCTION expose lui aussi une URL immuable
 #     `kilingo-<id>-g-c35c.vercel.app` : l'hôte seul ne prouve pas qu'on est
 #     sur une Preview. C'est `environment` qui tranche, puis le garde-fou

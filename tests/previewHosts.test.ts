@@ -11,7 +11,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import {
+  FORBIDDEN_HOSTS,
   STATIC_PREVIEW_HOSTS,
+  allowsImmutableDeploymentHost,
   assertPreviewBackendUrl,
   assertPreviewUrl,
   isAllowedPreviewHost,
@@ -36,6 +38,26 @@ describe("liste blanche Preview", () => {
     // explicitement autorisé (cas local).
     expect(() => assertPreviewUrl(`https://${DEPLOYMENT_HOST}/`)).toThrow(/non autorisé/i);
     expect(isAllowedPreviewHost(DEPLOYMENT_HOST)).toBe(false);
+  });
+
+  test("un hôte immuable exige un runner GitHub Actions, pas seulement PREVIEW_CI", () => {
+    expect(
+      allowsImmutableDeploymentHost({ PREVIEW_CI: "1", GITHUB_ACTIONS: "true" }),
+    ).toBe(true);
+    expect(allowsImmutableDeploymentHost({ PREVIEW_CI: "1" })).toBe(false);
+    expect(allowsImmutableDeploymentHost({ GITHUB_ACTIONS: "true" })).toBe(false);
+    expect(allowsImmutableDeploymentHost({})).toBe(false);
+  });
+
+  test("tous les backends interdits viennent d'une seule liste", () => {
+    for (const host of [
+      "formal-vulture-518.convex.cloud",
+      "impartial-pony-692.convex.cloud",
+      "shocking-squid-243.convex.cloud",
+      "neat-wombat-556.convex.cloud",
+    ]) {
+      expect(FORBIDDEN_HOSTS).toContain(host);
+    }
   });
 
   test("accepte un hôte de déploiement seulement avec l'option CI", () => {
@@ -80,9 +102,10 @@ describe("liste blanche Preview", () => {
     ]) {
       expect(() => assertPreviewBackendUrl(`https://${forbidden}`)).toThrow(/interdite/i);
     }
-    // L'ancien backend Preview n'est plus une cible valide.
+    // L'ancien backend Preview est explicitement interdit, pas seulement
+    // « inattendu » : il figure dans la liste partagée.
     expect(() => assertPreviewBackendUrl("https://neat-wombat-556.convex.cloud")).toThrow(
-      /backend inattendu/i,
+      /interdite/i,
     );
     expect(() => assertPreviewBackendUrl("https://autre-projet.convex.cloud")).toThrow(
       /backend inattendu/i,

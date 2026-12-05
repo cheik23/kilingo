@@ -9,6 +9,7 @@ import { loadLocalPreviewEnv } from "../../scripts/preview/load-local-env.mjs";
 import {
   DEFAULT_PREVIEW_ORIGIN,
   FORBIDDEN_HOSTS as SHARED_FORBIDDEN_HOSTS,
+  allowsImmutableDeploymentHost,
   PREVIEW_CONVEX_HOST,
   PREVIEW_CONVEX_ORIGIN,
   STATIC_PREVIEW_HOSTS,
@@ -33,7 +34,7 @@ export const FORBIDDEN_HOSTS = new Set(SHARED_FORBIDDEN_HOSTS);
  * En local, les deux hôtes figés restent les seuls autorisés : une URL
  * arbitrary ne peut pas être substituée.
  */
-const ALLOW_DEPLOYMENT_HOST = process.env.PREVIEW_CI === "1";
+const ALLOW_DEPLOYMENT_HOST = allowsImmutableDeploymentHost();
 
 /* Source unique : l'alias de branche défini par `preview-hosts.mjs`. */
 const DEFAULT_PREVIEW = DEFAULT_PREVIEW_ORIGIN;

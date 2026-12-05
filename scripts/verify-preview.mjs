@@ -12,8 +12,8 @@
    journalisé : ni OTP, ni jeton, ni mot de passe de boîte.
 
    Usage :
-     node scripts/verify-preview.mjs                 # recette complète
-     node scripts/verify-preview.mjs --api-only      # sans navigateur Vercel
+     node scripts/verify-preview.mjs                 # recette complète (backend + bundle)
+     node scripts/verify-preview.mjs --api-only      # backend seul (diagnostic)
      node scripts/verify-preview.mjs --json out.json # reçu machine
 
    Variables (voir docs/recette-preview.md) :
@@ -33,6 +33,8 @@ import { writeFileSync } from "node:fs";
 import { loadLocalPreviewEnv } from "./preview/load-local-env.mjs";
 import {
   DEFAULT_PREVIEW_ORIGIN,
+  FORBIDDEN_HOSTS,
+  allowsImmutableDeploymentHost,
   assertPreviewBackendUrl,
   assertPreviewUrl,
 } from "./preview/preview-hosts.mjs";
@@ -155,7 +157,7 @@ function assertPreviewTargets() {
     // Liste blanche partagée (P0.3.11). L'hôte immuable du déploiement n'est
     // accepté que si le workflow CI l'a validé (`PREVIEW_CI=1`).
     base = assertPreviewUrl(baseRaw, {
-      allowDeploymentHost: process.env.PREVIEW_CI === "1",
+      allowDeploymentHost: allowsImmutableDeploymentHost(),
     });
   }
 
@@ -614,11 +616,11 @@ async function run() {
         bundle.text.includes(convexHost),
         `le bundle ne référence pas ${convexHost}`,
       );
-      for (const forbidden of [
-        "formal-vulture-518.convex.cloud",
-        "impartial-pony-692.convex.cloud",
-        "shocking-squid-243.convex.cloud",
-      ]) {
+      // Source unique : tout backend interdit (Production *et* ancien Preview)
+      // est refusé dans le bundle, sans liste recopiée à garder en phase.
+      for (const forbidden of FORBIDDEN_HOSTS.filter((host) =>
+        host.endsWith(".convex.cloud"),
+      )) {
         invariant(
           !bundle.text.includes(forbidden),
           `le bundle référence une cible interdite (${forbidden})`,

@@ -53,10 +53,24 @@ export const FORBIDDEN_HOSTS = Object.freeze([
   "www.kilingo-ten.vercel.app",
   "kilingo.app",
   "www.kilingo.app",
+  // Backends Production connus, plus l'ancien Preview obsolète : un bundle
+  // qui pointerait encore vers l'un d'eux ne doit jamais passer la recette.
   "formal-vulture-518.convex.cloud",
   "impartial-pony-692.convex.cloud",
   "shocking-squid-243.convex.cloud",
+  "neat-wombat-556.convex.cloud",
 ]);
+
+/**
+ * Un hôte de déploiement immuable (`kilingo-<id>-…`) n'est accepté que sur un
+ * vrai runner GitHub Actions, après validation de l'événement Vercel. En
+ * local, `PREVIEW_CI=1` seul ne suffit pas : l'hôte pourrait être une
+ * Production dont l'URL est identique en forme.
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function allowsImmutableDeploymentHost(env = process.env) {
+  return env.PREVIEW_CI === "1" && env.GITHUB_ACTIONS === "true";
+}
 
 export class PreviewTargetError extends Error {
   constructor(message) {
