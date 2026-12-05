@@ -64,6 +64,23 @@ test("PWA : manifeste, icônes, service worker, hors ligne", async ({ page, cont
     })
     .toBe(true);
 
+  /* 2bis — Chemin de mise à jour : `update()` doit aboutir sans laisser
+     l'app incohérente. Un vrai changement de version exige de déployer un
+     nouveau `sw.js` : cette suite ne peut pas le simuler, elle vérifie que
+     le déclencheur ne bloque pas et que la page reste utilisable après. */
+  const updateOutcome = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return "absente";
+    try {
+      await registration.update();
+      return "ok";
+    } catch (error) {
+      return `échec: ${(error as Error).message.slice(0, 80)}`;
+    }
+  });
+  expect(updateOutcome, "registration.update() a échoué").toBe("ok");
+  await expect(page.locator("h1").first()).toBeVisible();
+
   /* 3 — Hors ligne : la navigation doit encore aboutir */
   await context.setOffline(true);
   let reloadError: string | null = null;

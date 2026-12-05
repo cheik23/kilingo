@@ -57,7 +57,13 @@ test("téléphone : demande OTP réelle et écran de saisie", async ({ page }, t
   await noHorizontalOverflow(page);
 });
 
-test("téléphone : clavier virtuel simulé et retour arrière", async ({ page }) => {
+test("téléphone : clavier virtuel simulé et retour arrière", async ({ page }, testInfo) => {
+  // Scénario de téléphone : le rejouer sur les projets de largeur desktop
+  // n'ajouterait rien (le viewport est de toute façon réduit à 390×420).
+  test.skip(
+    !["iphone-13", "pixel-7"].includes(testInfo.project.name),
+    "scénario de téléphone : projets émulés uniquement",
+  );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("h1").first()).toBeVisible();
 

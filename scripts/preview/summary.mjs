@@ -95,13 +95,30 @@ function apiSection() {
     }
     lines.push("");
   }
-  const blocked = results.filter(
-    (r) => r.status === "SKIP" && /absent|indisponible|--api-only/i.test(r.detail ?? ""),
-  );
-  if (blocked.length > 0) {
+  // TOUS les tests ignorés, avec leur raison : un filtre par mots-clés
+  // omettait des blocages entiers (constaté sur « jeu de données vide »),
+  // et un blocage absent du résumé n'est jamais traité.
+  const skipped = results.filter((r) => r.status === "SKIP");
+  if (skipped.length > 0) {
     lines.push(
-      `Tests non exécutés (ignorés, donc **non comptés comme réussis**) : ` +
-        blocked.map((r) => `\`${r.name}\``).join(", "),
+      "Tests **non exécutés** (ignorés, donc jamais comptés comme réussis) :",
+      "",
+      "| Test ignoré | Raison |",
+      "|---|---|",
+    );
+    for (const row of skipped) {
+      lines.push(
+        `| ${escapeCell(row.name)} | ${escapeCell(row.detail || "—").slice(0, 240)} |`,
+      );
+    }
+    lines.push("");
+  }
+  const reasons = Array.isArray(receipt?.blockReasons) ? receipt.blockReasons : [];
+  if (reasons.length > 0) {
+    lines.push(
+      "Blocages constatés (à traiter hors code) :",
+      "",
+      ...reasons.map((reason) => `- ${escapeCell(reason)}`),
       "",
     );
   }

@@ -58,10 +58,15 @@ const args = process.argv.slice(2);
 const API_ONLY = args.includes("--api-only");
 const NO_AUTH = args.includes("--no-auth");
 let authConfigMissing = false;
-// Renseigné dès qu'une phase ne PEUT pas être exécutée (variable serveur
-// absente, jeu de données vide, limite de tentatives) : la recette sort alors
-// en 3 « bloqué », jamais en succès ni en échec applicatif.
-let blockReason = null;
+// Motifs pour lesquels une phase ne PEUT pas être exécutée (variable serveur
+// absente, jeu de données vide, limite de tentatives). Tous sont conservés :
+// n'en garder qu'un masquerait un blocage aussi important que le dernier.
+// La recette sort alors en 3 « bloqué », jamais en succès.
+const blockReasons = [];
+
+function addBlockReason(reason) {
+  if (reason && !blockReasons.includes(reason)) blockReasons.push(reason);
+}
 const JSON_OUT = (() => {
   const i = args.indexOf("--json");
   return i >= 0 ? args[i + 1] : null;
@@ -89,14 +94,15 @@ async function step(name, fn) {
   } catch (error) {
     // Phase impossible à exécuter (pas une régression applicative).
     if (error instanceof BlockedError) {
-      blockReason = error.message;
-      record(SKIP, name, blockReason);
+      addBlockReason(error.message);
+      record(SKIP, name, error.message);
       return false;
     }
     const gap = configGap(error);
     if (gap) {
-      blockReason = describeConfigGap(gap);
-      record(SKIP, name, blockReason);
+      const reason = describeConfigGap(gap);
+      addBlockReason(reason);
+      record(SKIP, name, reason);
       return false;
     }
     record(FAIL, name, clean(error));
@@ -339,7 +345,7 @@ async function run() {
   let mail = null;
 
   /* 2a — Contrôles négatifs, sans émettre d'email : un code faux doit être
-     refusé, et le refus doit être identique pour une adresse inconnue (pas
+     refusé, avec un message qui ne dépend pas de l'adresse (pas de canal
      d'énumération de comptes). Ce chemin ne dépend pas de JWT_PRIVATE_KEY. */
   if (!version) {
     record(SKIP, "auth.code-invalide", "backend injoignable");
@@ -686,9 +692,10 @@ async function run() {
     if (page.status === 301 || page.status === 302 || page.status === 307) {
       const location = page.headers.get("location") ?? "";
       if (/sso-api|vercel\.com\/sso/.test(location)) {
-        blockReason =
+        const reason =
           "Vercel SSO (302) — définir VERCEL_AUTOMATION_BYPASS_SECRET (Protection Bypass for Automation)";
-        record("SKIP", "ui.frontend-heberge", blockReason);
+        addBlockReason(reason);
+        record("SKIP", "ui.frontend-heberge", reason);
         return finish(3);
       }
       record(FAIL, "ui.frontend-heberge", `redirection inattendue vers ${location.slice(0, 80)}`);
@@ -733,23 +740,34 @@ function finish(exitCode) {
   const pass = results.filter((r) => r.status === PASS).length;
   const fail = results.filter((r) => r.status === FAIL).length;
   const skip = results.filter((r) => r.status === SKIP).length;
-  if (exitCode === 0 && fail > 0) exitCode = 1;
-  if (exitCode === 0 && blockReason) exitCode = 3;
-  if (exitCode === 0 && authConfigMissing) {
-    exitCode = 3;
-    blockReason = "PREVIEW_TEST_EMAIL manquant (ou --no-auth pour un contrôle partiel)";
+  if (authConfigMissing) {
+    addBlockReason(
+      "PREVIEW_TEST_EMAIL manquant (ou --no-auth pour un contrôle partiel)",
+    );
   }
+  // Un échec applicatif réel prime TOUJOURS sur un blocage : sinon un vrai
+  // bug survenu avant un SSO serait rapporté « bloqué » et jamais corrigé.
+  if (fail > 0) exitCode = 1;
+  else if (exitCode === 0 && blockReasons.length > 0) exitCode = 3;
   console.log(`\n=== BILAN : ${pass} PASS · ${fail} FAIL · ${skip} SKIP ===`);
 
   if (JSON_OUT) {
     writeFileSync(
       JSON_OUT,
-      JSON.stringify({ at: new Date().toISOString(), results, exitCode }, null, 2),
+      JSON.stringify(
+        { at: new Date().toISOString(), results, exitCode, blockReasons },
+        null,
+        2,
+      ),
     );
     console.log(`reçu : ${JSON_OUT}`);
   }
   if (exitCode === 2) console.log("Garde-fou : cible refusée, aucune requête d'écriture.");
-  if (exitCode === 3) console.log(`Recette bloquée : ${blockReason ?? "voir docs/recette-preview.md"}`);
+  if (exitCode === 3) {
+    console.log(
+      `Recette bloquée : ${blockReasons.join(" · ") || "voir docs/recette-preview.md"}`,
+    );
+  }
   return exitCode;
 }
 
