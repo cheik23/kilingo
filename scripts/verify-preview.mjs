@@ -30,6 +30,7 @@
 
 import { writeFileSync } from "node:fs";
 
+import { configGap, describeConfigGap } from "./preview/config-gap.mjs";
 import { loadLocalPreviewEnv } from "./preview/load-local-env.mjs";
 import {
   DEFAULT_PREVIEW_ORIGIN,
@@ -57,11 +58,10 @@ const args = process.argv.slice(2);
 const API_ONLY = args.includes("--api-only");
 const NO_AUTH = args.includes("--no-auth");
 let authConfigMissing = false;
+// Renseigné dès qu'une phase ne PEUT pas être exécutée (variable serveur
+// absente, jeu de données vide, limite de tentatives) : la recette sort alors
+// en 3 « bloqué », jamais en succès ni en échec applicatif.
 let blockReason = null;
-// Variable serveur absente au point de bloquer une phase : l'environnement est
-// incomplet, ce n'est pas une régression applicative. On le déclare bloqué
-// (code 3) plutôt que de le compter comme un échec ou un succès.
-let blockedByConfig = null;
 const JSON_OUT = (() => {
   const i = args.indexOf("--json");
   return i >= 0 ? args[i + 1] : null;
@@ -87,10 +87,15 @@ async function step(name, fn) {
     record(PASS, name, typeof detail === "string" ? detail : "");
     return true;
   } catch (error) {
+    // Phase impossible à exécuter (pas une régression applicative).
+    if (error instanceof BlockedError) {
+      blockReason = error.message;
+      record(SKIP, name, blockReason);
+      return false;
+    }
     const gap = configGap(error);
     if (gap) {
-      blockedByConfig = gap;
-      blockReason = `Backend Development incomplet : variable ${gap} absente (configuration externe)`;
+      blockReason = describeConfigGap(gap);
       record(SKIP, name, blockReason);
       return false;
     }
@@ -114,12 +119,6 @@ function invariant(condition, message) {
   if (!condition) throw new GuardError(message);
 }
 
-/** Nomme la variable d'environnement serveur manquante, si c'en est une. */
-function configGap(error) {
-  const raw = error instanceof Error ? error.message : String(error ?? "");
-  const match = raw.match(/Missing environment variable `([A-Z0-9_]+)`/);
-  return match ? match[1] : null;
-}
 
 /* ── HTTP / Convex ─────────────────────────────────────────────────── */
 
@@ -261,10 +260,23 @@ async function waitForOtp(token, seenIds, since) {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 200) {
-      const list = mailList(JSON.parse(res.text));
+      // Le PLUS RÉCENT d'abord : plusieurs messages peuvent être arrivés depuis
+      // le dernier passage (run interrompu, autre recette) et un ancien code
+      // encore non lu ferait échouer la vérification avec « Could not verify
+      // code » alors que le bon code vient d'arriver. Fenêtre stricte : un
+      // message antérieur à l'envoi n'est jamais retenu (5 s de tolérance
+      // d'horloge).
+      const list = mailList(JSON.parse(res.text))
+        .filter((message) => !seenIds.has(message.id))
+        .filter(
+          (message) =>
+            new Date(message.createdAt).getTime() >= since - 5_000,
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
       for (const summary of list) {
-        if (seenIds.has(summary.id)) continue;
-        if (new Date(summary.createdAt).getTime() < since - 60_000) continue;
         const full = await readMail(token, summary.id);
         const code = extractCode(full);
         if (code) return code;
@@ -306,10 +318,74 @@ async function run() {
     return res.text.trim().slice(0, 80);
   });
 
+  /* 1bis — Les données sont-elles réellement semées ?
+     Un backend vide n'est pas un défaut applicatif : c'est un environnement
+     incomplet (seeds non exécutés faute de `deployment:data:write`). On le
+     déclare bloqué, et on le dit AVANT de faire semblant de tester le deck. */
+  await step("backend.dataset", async () => {
+    const stats = await call("query", "slang:stats", {});
+    invariant(typeof stats?.total === "number", "slang:stats sans total");
+    if (stats.total === 0) {
+      throw new BlockedError(
+        "Jeu de données Development vide : exécuter les seeds (deployment:data:write requis)",
+      );
+    }
+    return `${stats.total} fiches · ${Object.keys(stats.byLanguage ?? {}).length} langues`;
+  });
+
   /* 2 — Authentification OTP réelle */
   const email = process.env.PREVIEW_TEST_EMAIL?.trim();
   let token = null;
   let mail = null;
+
+  /* 2a — Contrôles négatifs, sans émettre d'email : un code faux doit être
+     refusé, et le refus doit être identique pour une adresse inconnue (pas
+     d'énumération de comptes). Ce chemin ne dépend pas de JWT_PRIVATE_KEY. */
+  if (!version) {
+    record(SKIP, "auth.code-invalide", "backend injoignable");
+  } else if (!email) {
+    record(SKIP, "auth.code-invalide", "PREVIEW_TEST_EMAIL absent");
+  } else {
+    await step("auth.code-invalide", async () => {
+      const refuse = async (address) => {
+        const res = await postJson(`${convexUrl}/api/action`, {
+          path: "auth:signIn",
+          args: {
+            provider: "email-otp",
+            params: { email: address, code: "000000" },
+          },
+          format: "json",
+        });
+        const message = String(res.json?.errorMessage ?? "");
+        if (/too many|rate.?limit/i.test(message)) {
+          throw new BlockedError(
+            "limite de tentatives d'authentification atteinte — relancer plus tard",
+          );
+        }
+        invariant(
+          /Could not verify code/i.test(message),
+          `code invalide non refusé : ${message.slice(0, 120)}`,
+        );
+        return message
+          .replace(/Request ID: [a-z0-9]+/gi, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      };
+
+      // Adresses DÉDIÉES, jamais celle de la boîte de test : un échec de
+      // vérification est compté par adresse (10/h) et un code en attente
+      // peut devenir inutilisable. Les contrôles négatifs ne doivent pas
+      // empoisonner le parcours réel.
+      const stamp = Date.now().toString(36);
+      const known = await refuse(`controle-a-${stamp}@example.invalid`);
+      const unknown = await refuse(`controle-b-${stamp}@example.invalid`);
+      invariant(
+        known === unknown,
+        "le refus diffère selon l'adresse (énumération de comptes)",
+      );
+      return "code invalide refusé · message identique pour deux adresses distinctes";
+    });
+  }
 
   if (!version) {
     record(SKIP, "auth.otp", "backend injoignable");
@@ -658,7 +734,7 @@ function finish(exitCode) {
   const fail = results.filter((r) => r.status === FAIL).length;
   const skip = results.filter((r) => r.status === SKIP).length;
   if (exitCode === 0 && fail > 0) exitCode = 1;
-  if (exitCode === 0 && blockedByConfig) exitCode = 3;
+  if (exitCode === 0 && blockReason) exitCode = 3;
   if (exitCode === 0 && authConfigMissing) {
     exitCode = 3;
     blockReason = "PREVIEW_TEST_EMAIL manquant (ou --no-auth pour un contrôle partiel)";

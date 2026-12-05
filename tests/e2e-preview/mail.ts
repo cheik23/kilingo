@@ -67,12 +67,23 @@ export async function waitForOtp(
       headers: { Authorization: `Bearer ${token}` },
     });
     if (response.ok) {
+      // Le PLUS RÉCENT d'abord, et jamais un message antérieur à l'envoi :
+      // un ancien code encore non lu ferait échouer la
+      // vérification avec « Could not verify code » alors que le bon code
+      // vient d'arriver (constaté sur la recette API).
       const list = members(
         (await response.json()) as MailList<{ id: string; createdAt: string }>,
-      );
+      )
+        .filter((message) => !seenIds.has(message.id))
+        .filter(
+          (message) =>
+            new Date(message.createdAt).getTime() >= since - 5_000,
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
       for (const summary of list) {
-        if (seenIds.has(summary.id)) continue;
-        if (new Date(summary.createdAt).getTime() < since - 60_000) continue;
         const detail = await fetch(`${MAIL_API}/messages/${summary.id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });

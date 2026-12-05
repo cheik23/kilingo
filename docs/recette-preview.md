@@ -93,6 +93,8 @@ bun run verify:preview -- --api-only --no-auth
 | `securite.catalogue-anonyme` | `customizationCatalog:seedCatalog` refuse un client anonyme |
 | `securite.proprietaire-job` | job média vide : écriture propriétaire acceptée, écriture d'un autre compte refusée, job supprimé |
 | `shadow.quota` | quota Shadow lu depuis le Preview |
+| `backend.dataset` | `slang:stats` renvoie `total > 0` : les seeds sont réellement présents |
+| `auth.code-invalide` | un code faux est refusé, avec le même refus pour une adresse inconnue (pas d'énumération) |
 | `ui.frontend-heberge` | page + bundle contiennent bien le backend Preview, `/auth` répond, aucune cible interdite |
 
 ## Prérequis du backend Development
@@ -135,7 +137,17 @@ d'externalité, pas un échec applicatif, et jamais un succès.
 | `0` | tout est passé |
 | `1` | au moins une étape a échoué |
 | `2` | garde-fou : cible invalide ou interdite, aucune écriture effectuée |
-| `3` | bloqué : Preview protégée par Vercel SSO, `PREVIEW_TEST_EMAIL` manquant (sauf `--no-auth`), ou variable serveur absente du backend Development |
+| `3` | bloqué : Preview protégée par Vercel SSO, `PREVIEW_TEST_EMAIL` manquant (sauf `--no-auth`), variable serveur absente du backend Development, jeu de données vide, ou limite de tentatives atteinte |
+
+Le jeu de données Development doit être semé : `slang:stats` doit renvoyer
+`total > 0`. Un backend vide est déclaré **bloqué** (les seeds exigent
+`deployment:data:write`), jamais « découverte validée ».
+
+Limite connue (sécurité) : `@convex-dev/auth` borne les **échecs de
+vérification**, mais pas l'**émission** des codes. Rien dans ce dépôt ne
+throttle les demandes d'OTP successives ; à traiter côté plateforme (quota
+d'envoi du fournisseur) plutôt qu'en modifiant `src/convex/auth.ts`, marqué
+lecture seule par la documentation du fournisseur.
 
 ## Erreurs fréquentes
 

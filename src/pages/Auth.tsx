@@ -73,7 +73,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       await signIn("email-otp", formData);
       setStep({ email: formData.get("email") as string });
     } catch (err) {
-      console.error("Email sign-in error:", err);
+      // Jamais le message serveur brut : il peut nommer une variable
+      // d'environnement interne (cf. src/lib/authErrorMessage.ts).
+      console.error("Email sign-in failed");
       setError(emailRequestErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -94,7 +96,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       }
       navigate(redirect);
     } catch (err) {
-      console.error("OTP verification error:", err);
+      console.error("OTP verification failed");
       setError(otpErrorMessage(err));
       setOtp("");
     } finally {
@@ -114,7 +116,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       }
       navigate(redirect);
     } catch (err) {
-      console.error("Guest login error:", err);
+      console.error("Guest login failed");
       setError("Connexion invité impossible pour le moment. Réessaie dans un instant.");
     } finally {
       setIsLoading(false);
