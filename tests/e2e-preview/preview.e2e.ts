@@ -116,9 +116,35 @@ async function signInThroughUi(page: Page): Promise<void> {
 
   await page.getByPlaceholder("name@example.com").fill(TEST_EMAIL);
   await page.getByRole("button", { name: /Recevoir mon code/i }).click();
-  await expect(
-    page.getByRole("heading", { name: /Vérifie ta boîte mail/i }),
-  ).toBeVisible();
+
+  // Deux issues observables : l'écran de saisie du code, ou un refus affiché
+  // (fournisseur OTP non configuré, limitation). On nomme la cause réelle au
+  // lieu de laisser expirer un « heading introuvable » ambigu.
+  const stepHeading = page.getByRole("heading", { name: /Vérifie ta boîte mail/i });
+  const requestError = page
+    .getByText(
+      /Impossible d'envoyer le code|momentanément indisponible|Trop de demandes|est incorrect/i,
+    )
+    .first();
+  const opened = await Promise.race([
+    stepHeading
+      .waitFor({ state: "visible", timeout: 20_000 })
+      .then(() => "etape" as const)
+      .catch(() => "timeout" as const),
+    requestError
+      .waitFor({ state: "visible", timeout: 20_000 })
+      .then(() => "refus" as const)
+      .catch(() => "timeout" as const),
+  ]);
+  if (opened !== "etape") {
+    const shown = ((await requestError.textContent().catch(() => "")) ?? "").trim();
+    throw new Error(
+      `Demande OTP refusée — « ${shown || "aucun message affiché"} ». ` +
+        "Si le message est « momentanément indisponible » : le backend Development " +
+        "ne peut pas envoyer d'email (FREEBUFF_EMAIL_OTP_API_KEY absente) — voir " +
+        "docs/recette-preview.md.",
+    );
+  }
 
   const code = await waitForOtp(mail, seen, since);
   await page.getByRole("textbox").first().fill(code);

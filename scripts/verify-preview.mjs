@@ -430,6 +430,22 @@ async function run() {
     }
   }
 
+  /* 2bis — Identité invitée. Elle ne remplace pas l'inscription email (qui
+     reste bloquée si le fournisseur OTP est absent), mais elle permet
+     d'exercer réellement les parcours qui exigent une session : découverte,
+     favoris, SRS, isolation. Le détail dit toujours « invitée ». */
+  let sessionKind = token ? "email" : null;
+  if (!token && !NO_AUTH && version) {
+    const inviteOk = await step("auth.session-invite", async () => {
+      const signed = await call("action", "auth:signIn", { provider: "anonymous" });
+      token = signed?.tokens?.token ?? null;
+      invariant(token, "aucun jeton invité renvoyé");
+      const user = await call("query", "users:currentUser", {}, token);
+      invariant(user?._id, "currentUser invité vide");
+      return `identité invitée ${String(user._id).slice(0, 8)}…`;
+    });
+    sessionKind = inviteOk ? "invite" : null;
+  }
   /* 3 — Découverte */
   let stable = null;
   if (!token) {
@@ -496,6 +512,10 @@ async function run() {
     record(SKIP, "srs.cycle", "session ou expression témoin indisponible");
   } else {
     await step("srs.carte-et-revue", async () => {
+      // Une identité neuve (invitée comprise) n'a pas encore de ligne
+      // `userLanguages` : c'est l'onboarding qui la crée. On rejoue cette
+      // étape du parcours réel — idempotente — au lieu de contourner la garde.
+      await call("mutation", "learning:setOnboarded", {}, token);
       // Le compte de test est dédié : on repart d'un état connu pour CE témoin.
       await call("mutation", "learning:removeFromSrs", { slangId: stable._id }, token);
       const added = await call("mutation", "learning:addToSrs", { slangId: stable._id }, token);

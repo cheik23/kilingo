@@ -198,3 +198,30 @@ recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
   transcription, pas de traduction.
 - La Preview et son backend doivent rester en place ; la recette ne déploie,
   ne seed et ne migre rien.
+
+## État du déploiement Development (2026-12-05)
+
+- `JWT_PRIVATE_KEY` et `JWKS` sont installés sur `whimsical-kookabura-560`
+  (paire RSA 2048, PKCS8 + JWK public, correspondance vérifiée en signant puis
+  en vérifiant un jeton avec le JWKS publié). Les sessions sont donc signées.
+- **`FREEBUFF_EMAIL_OTP_API_KEY` reste absente** : `auth:signIn` refuse
+  d'envoyer l'email (`... is not set: refusing to send OTP emails`). La recette
+  classe ce cas « bloqué » (code 3). L'inscription email ne peut pas être
+  validée tant que la clé n'est pas configurée dans ce même environnement.
+- Catalogue semé : **6 601 fiches, 30 langues**, agrégats recalculés. Le seed
+  (`internal.slang.seed`, une langue par exécution) est un upsert idempotent ;
+  `recomputeAggregates` ne supprime que des compteurs dérivés.
+- Depuis que le catalogue existe, la recette exerce réellement découverte,
+  favoris, SRS et quota avec une identité invitée (`auth.session-invite`) :
+  13 PASS / 0 FAIL / 1 SKIP quand seul l'email est bloqué.
+- **Déconnexion** : `auth:signOut` de `@convex-dev/auth` 0.0.96 ne supprime
+  rien si le jeton d'accès ne porte pas de claim `sessionId` (constaté : ni la
+  session ni le jeton de rafraîchissement ne sont invalidés). `useAuth` appelle
+  donc `sessions:revokeAll` (suppression des sessions + jetons de
+  rafraîchissement du compte) avant de déconnecter le client. Le jeton d'accès
+  déjà émis reste valide jusqu'à son `exp` (60 min) : propriété du JWT, sans
+  contrôle de session par requête dans cette version.
+- `convex dev` peut refuser le typecheck interne sur des `implicit any`
+  préexistants (`mediaJobRun`, `mediaRetranslate`, `ovStudio`, `textTranslate`,
+  `youtubePipeline`). `bun run typecheck` (le contrôle du dépôt) passe ; ces
+  erreurs sont antérieures à cette mission et n'ont pas été masquées ici.

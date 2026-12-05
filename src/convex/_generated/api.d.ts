@@ -96,6 +96,7 @@ import type * as premium from "../premium.js";
 import type * as quizEngine from "../quizEngine.js";
 import type * as ranking from "../ranking.js";
 import type * as referrals from "../referrals.js";
+import type * as sessions from "../sessions.js";
 import type * as signs from "../signs.js";
 import type * as slang from "../slang.js";
 import type * as slangSeed from "../slangSeed.js";
@@ -243,6 +244,7 @@ declare const fullApi: ApiFromModules<{
   quizEngine: typeof quizEngine;
   ranking: typeof ranking;
   referrals: typeof referrals;
+  sessions: typeof sessions;
   signs: typeof signs;
   slang: typeof slang;
   slangSeed: typeof slangSeed;

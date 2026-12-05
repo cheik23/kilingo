@@ -22,6 +22,17 @@ describe("configGap", () => {
     expect(configGap("Missing environment variable `SITE_URL`")).toBe("SITE_URL");
   });
 
+  test("reconnaît le refus d'envoi OTP quand la clé serveur manque", () => {
+    // Texte réel levé par src/convex/auth/emailOtp.ts (aucune valeur).
+    expect(
+      configGap(
+        new Error(
+          "Server Error Uncaught Error: FREEBUFF_EMAIL_OTP_API_KEY is not set: refusing to send OTP emails.",
+        ),
+      ),
+    ).toBe("FREEBUFF_EMAIL_OTP_API_KEY");
+  });
+
   test("ne classe pas une erreur applicative en blocage de configuration", () => {
     for (const message of [
       "Could not verify code",
@@ -33,6 +44,9 @@ describe("configGap", () => {
       // Nom en minuscules ou hors backticks : pas le format Convex.
       "missing environment variable `jwt_private_key`",
       "Missing environment variable JWT_PRIVATE_KEY",
+      // « is not set » sans nom de variable en MAJUSCULES : reste un échec.
+      "the code is not set: refusing to continue",
+      "Email is not set",
       "",
     ]) {
       expect(configGap(new Error(message)), message).toBeNull();
