@@ -565,14 +565,28 @@ async function run() {
     record(SKIP, "ui.frontend-heberge", "--api-only : non exécuté");
   } else {
     const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-    const headers = bypass
+    const bypassHeaders = bypass
       ? {
           "x-vercel-protection-bypass": bypass,
           "x-vercel-set-bypass-cookie": "true",
         }
       : {};
+    let headers = bypassHeaders;
 
-    const page = await request(`${baseUrl}/`, { headers });
+    let page = await request(`${baseUrl}/`, { headers });
+    // `x-vercel-set-bypass-cookie` fait répondre 302 vers la même URL pour
+    // poser le cookie : sans le reporter, une Preview protégée serait
+    // déclarée à tort « inaccessible ». On rejoue une fois avec le cookie.
+    const setCookie = page.headers.get("set-cookie") ?? "";
+    const bypassCookie = setCookie.split(";")[0].trim();
+    if (
+      (page.status === 301 || page.status === 302 || page.status === 307) &&
+      bypass &&
+      bypassCookie
+    ) {
+      headers = { ...bypassHeaders, cookie: bypassCookie };
+      page = await request(`${baseUrl}/`, { headers });
+    }
     if (page.status === 301 || page.status === 302 || page.status === 307) {
       const location = page.headers.get("location") ?? "";
       if (/sso-api|vercel\.com\/sso/.test(location)) {
