@@ -32,6 +32,7 @@ import { writeFileSync } from "node:fs";
 
 import { loadLocalPreviewEnv } from "./preview/load-local-env.mjs";
 import {
+  DEFAULT_PREVIEW_ORIGIN,
   assertPreviewBackendUrl,
   assertPreviewUrl,
 } from "./preview/preview-hosts.mjs";
@@ -42,7 +43,8 @@ import {
 loadLocalPreviewEnv();
 
 const DEFAULTS = {
-  baseUrl: "https://kilingo-50xuh7gpo-g-c35c.vercel.app",
+  // Alias de branche : source unique partagée avec la recette navigateur.
+  baseUrl: DEFAULT_PREVIEW_ORIGIN,
   convexUrl: "https://whimsical-kookabura-560.eu-west-1.convex.cloud",
 };
 

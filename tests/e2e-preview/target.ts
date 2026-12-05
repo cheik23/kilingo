@@ -7,6 +7,7 @@
 
 import { loadLocalPreviewEnv } from "../../scripts/preview/load-local-env.mjs";
 import {
+  DEFAULT_PREVIEW_ORIGIN,
   FORBIDDEN_HOSTS as SHARED_FORBIDDEN_HOSTS,
   PREVIEW_CONVEX_HOST,
   PREVIEW_CONVEX_ORIGIN,
@@ -34,7 +35,8 @@ export const FORBIDDEN_HOSTS = new Set(SHARED_FORBIDDEN_HOSTS);
  */
 const ALLOW_DEPLOYMENT_HOST = process.env.PREVIEW_CI === "1";
 
-const DEFAULT_PREVIEW = "https://kilingo-50xuh7gpo-g-c35c.vercel.app";
+/* Source unique : l'alias de branche défini par `preview-hosts.mjs`. */
+const DEFAULT_PREVIEW = DEFAULT_PREVIEW_ORIGIN;
 
 /**
  * Valide une URL de Preview. Refuse tout ce qui n'est pas explicitement

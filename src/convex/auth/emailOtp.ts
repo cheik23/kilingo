@@ -35,6 +35,9 @@ export const emailOtp = Email({
           headers: {
             "x-api-key": apiKey,
           },
+          // Un fournisseur muet ne doit pas bloquer l'action Convex jusqu'au
+          // timeout de la plateforme : l'utilisateur voit une erreur bornée.
+          timeout: 10_000,
         },
       );
     } catch (error) {

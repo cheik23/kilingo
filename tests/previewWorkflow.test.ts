@@ -110,7 +110,13 @@ describe("workflow preview-e2e", () => {
   test("exécute les deux recettes séparément", () => {
     const api = stepById("api");
     expect(String(api?.run ?? "")).toContain("verify:preview");
-    expect(String(api?.run ?? "")).toContain("--api-only");
+    // La recette complète vérifie aussi le bundle réellement servi ; le mode
+    // partiel n'est qu'un repli explicite quand les secrets CI manquent.
+    expect(String(api?.run ?? "")).not.toContain("--api-only");
+    expect(String(api?.run ?? "")).toContain("--no-auth");
+    expect(String(api?.env?.VERCEL_AUTOMATION_BYPASS_SECRET)).toContain(
+      "secrets.VERCEL_AUTOMATION_BYPASS_SECRET",
+    );
     expect(String(api?.env?.PREVIEW_CI)).toBe("1");
 
     const e2e = stepById("e2e");
@@ -118,6 +124,12 @@ describe("workflow preview-e2e", () => {
     expect(String(e2e?.env?.PREVIEW_E2E_BASE_URL)).toContain("steps.guard.outputs.base_url");
     expect(String(e2e?.env?.PREVIEW_E2E_JSON_OUT)).toContain("playwright.json");
     expect(String(e2e?.if)).toContain("steps.branch.outputs.on_branch == 'true'");
+  });
+
+  test("vérifie les secrets avant la recette API", () => {
+    const ids = steps.map((step) => String(step.id ?? ""));
+    expect(ids.indexOf("secrets")).toBeGreaterThan(-1);
+    expect(ids.indexOf("secrets")).toBeLessThan(ids.indexOf("api"));
   });
 
   test("bloque explicitement sans secrets au lieu de réussir à vide", () => {

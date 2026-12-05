@@ -5,7 +5,7 @@ Workflow : [`.github/workflows/preview-e2e.yml`](../.github/workflows/preview-e2
 Il rejoue, sur le déploiement Preview **précis** annoncé par Vercel :
 
 1. le garde-fou de cible ([`scripts/preview/guard-deployment.mjs`](../scripts/preview/guard-deployment.mjs)) ;
-2. la recette API P0.3.9 (`bun run verify:preview -- --api-only`) ;
+2. la recette API P0.3.9 et le bundle réellement servi (`bun run verify:preview`, bypass Vercel transmis à l'étape) ;
 3. la recette navigateur P0.3.10 (`bun run test:e2e:preview`).
 
 ## Déclenchement
@@ -87,7 +87,7 @@ GITHUB_EVENT_NAME=deployment_status \
 DEPLOY_STATE=success \
 DEPLOY_ENVIRONMENT=Preview \
 DEPLOYMENT_ENVIRONMENT=Preview \
-DEPLOY_URL=https://kilingo-50xuh7gpo-g-c35c.vercel.app \
+DEPLOY_URL=https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app \
 DEPLOY_SHA=5c6a2ad725f80a29cfb8d65fbded58c1a52b4499 \
 AUTHORIZED_BRANCH=work/p034-shadow-privacy \
 GITHUB_OUTPUT=/tmp/guard.out \
@@ -95,17 +95,32 @@ node scripts/preview/guard-deployment.mjs
 
 # 2. recette API sur l'hôte validé
 PREVIEW_CI=1 \
-PREVIEW_BASE_URL=https://kilingo-50xuh7gpo-g-c35c.vercel.app \
-bun run verify:preview -- --api-only --json /tmp/api.json
+PREVIEW_BASE_URL=https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app \
+bun run verify:preview -- --json /tmp/api.json
 
 # 3. navigateur (nécessite les 4 variables locales)
 bun run test:e2e:preview
 
 # 4. résumé Markdown
 PREVIEW_RESULTS_DIR=/tmp PREVIEW_ON_BRANCH=true \
-PREVIEW_TARGET_HOST=kilingo-50xuh7gpo-g-c35c.vercel.app \
+PREVIEW_TARGET_HOST=kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app \
 node scripts/preview/summary.mjs
 ```
+
+## Prérequis du backend Development
+
+`@convex-dev/auth` exige `SITE_URL` sur le déploiement. Sans cette variable,
+`auth:signIn` renvoie 500 (`Missing environment variable SITE_URL`) et les
+deux recettes échouent sur l'OTP, alors que les garde-fous et le bundle
+sont sains. La poser sur le déploiement Development :
+
+Convex → projet `kilingo-restore-test-20261023` → déploiement
+`whimsical-kookabura-560` → **Settings → Environment Variables** :
+
+| Nom | Valeur |
+|---|---|
+| `SITE_URL` | `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
+| `FREEBUFF_EMAIL_OTP_API_KEY` | clé **rotée** du fournisseur OTP (jamais dans le dépôt) |
 
 ## Limites connues
 

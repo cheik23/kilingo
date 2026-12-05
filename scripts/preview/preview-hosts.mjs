@@ -24,11 +24,17 @@
 /** Branche dont les Previews peuvent être testées. */
 export const AUTHORIZED_BRANCH = "work/p034-shadow-privacy";
 
-/** Hôtes de Preview figés (déploiement de référence P0.3.9 + alias de branche). */
-export const STATIC_PREVIEW_HOSTS = Object.freeze([
-  "kilingo-50xuh7gpo-g-c35c.vercel.app",
-  "kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app",
-]);
+/**
+ * Cible Preview par défaut : l'alias stable de la branche autorisée. Toute
+ * la recette (API, E2E, docs) doit s'y référer plutôt que de figer un
+ * déploiement immuable, qui change à chaque commit et finit obsolète.
+ */
+export const DEFAULT_PREVIEW_HOST =
+  "kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app";
+export const DEFAULT_PREVIEW_ORIGIN = `https://${DEFAULT_PREVIEW_HOST}`;
+
+/** Hôtes de Preview figés : uniquement l'alias de branche. */
+export const STATIC_PREVIEW_HOSTS = Object.freeze([DEFAULT_PREVIEW_HOST]);
 
 /**
  * Hôte immuable d'un déploiement du projet Kɪ́LINGO (équipe `g-c35c`).

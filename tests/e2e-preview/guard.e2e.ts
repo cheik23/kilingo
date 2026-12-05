@@ -5,15 +5,11 @@ import { expect, test } from "@playwright/test";
 import { PREVIEW_CONVEX_HOST, resolvePreviewTarget } from "./target";
 
 test.describe("cible E2E", () => {
-  test("accepte les hôtes de Preview autorisés", () => {
-    for (const host of [
-      "kilingo-50xuh7gpo-g-c35c.vercel.app",
-      "kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app",
-    ]) {
-      const url = resolvePreviewTarget(`https://${host}/app`);
-      expect(url.hostname).toBe(host);
-      expect(url.origin).toBe(`https://${host}`);
-    }
+  test("accepte l'alias de branche, seule cible figée", () => {
+    const host = "kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app";
+    const url = resolvePreviewTarget(`https://${host}/app`);
+    expect(url.hostname).toBe(host);
+    expect(url.origin).toBe(`https://${host}`);
   });
 
   test("refuse le site de Production", () => {
@@ -26,9 +22,11 @@ test.describe("cible E2E", () => {
     expect(() => resolvePreviewTarget("https://kilingo.example.com/")).toThrow(
       /non autorisé/i,
     );
-    expect(() => resolvePreviewTarget("http://kilingo-50xuh7gpo-g-c35c.vercel.app/")).toThrow(
-      /HTTPS requis/i,
-    );
+    expect(() =>
+      resolvePreviewTarget(
+        "http://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app/",
+      ),
+    ).toThrow(/HTTPS requis/i);
   });
 
   test("le backend attendu est bien la Preview, jamais la Production", () => {

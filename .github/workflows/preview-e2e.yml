@@ -133,27 +133,6 @@ jobs:
           bunx playwright install --with-deps chromium
           bunx playwright --version
 
-      - name: Recette API (P0.3.9) — backend Preview
-        id: api
-        if: ${{ !cancelled() && steps.branch.outputs.on_branch == 'true' && steps.deps.outcome == 'success' }}
-        shell: bash
-        env:
-          PREVIEW_CI: "1"
-          PREVIEW_RESULTS_DIR: ${{ runner.temp }}
-          PREVIEW_BASE_URL: ${{ steps.guard.outputs.base_url }}
-          PREVIEW_TEST_EMAIL: ${{ secrets.PREVIEW_TEST_EMAIL }}
-          MAILTM_ADDRESS: ${{ secrets.MAILTM_ADDRESS }}
-          MAILTM_PASSWORD: ${{ secrets.MAILTM_PASSWORD }}
-          MAILTM_API_TOKEN: ${{ secrets.MAILTM_API_TOKEN }}
-        run: |
-          set -o pipefail
-          set +e
-          bun run verify:preview -- --api-only --json "$PREVIEW_RESULTS_DIR/api.json" 2>&1 \
-            | tee "$PREVIEW_RESULTS_DIR/api.log"
-          code=${PIPESTATUS[0]}
-          echo "$code" > "$PREVIEW_RESULTS_DIR/api.status"
-          exit "$code"
-
       # Ne dit JAMAIS si un secret est présent autrement que par son nom.
       - name: Vérifier la disponibilité des secrets CI
         id: secrets
@@ -179,6 +158,37 @@ jobs:
             echo "state=ready" >> "$GITHUB_OUTPUT"
             echo "Tous les secrets E2E sont configurés."
           fi
+
+      # Recette complète : backend + bundle réellement servi. Le bypass Vercel
+      # est transmis ici pour que `ui.frontend-heberge` vérifie l'hôte Convex
+      # du bundle et `/auth` sur la Preview protégée. Sans secrets, la recette
+      # reste partielle (backend) et le bundle n'est pas déclaré vérifié.
+      - name: Recette API + bundle (P0.3.9) — cible Preview
+        id: api
+        if: ${{ !cancelled() && steps.branch.outputs.on_branch == 'true' && steps.deps.outcome == 'success' }}
+        shell: bash
+        env:
+          PREVIEW_CI: "1"
+          PREVIEW_RESULTS_DIR: ${{ runner.temp }}
+          PREVIEW_BASE_URL: ${{ steps.guard.outputs.base_url }}
+          PREVIEW_TEST_EMAIL: ${{ secrets.PREVIEW_TEST_EMAIL }}
+          MAILTM_ADDRESS: ${{ secrets.MAILTM_ADDRESS }}
+          MAILTM_PASSWORD: ${{ secrets.MAILTM_PASSWORD }}
+          MAILTM_API_TOKEN: ${{ secrets.MAILTM_API_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -o pipefail
+          args=()
+          if [ "${{ steps.secrets.outputs.state }}" != "ready" ]; then
+            echo "::warning title=Recette API partielle::secrets CI absents (${{ steps.secrets.outputs.missing }}) — backend seulement, bundle non vérifié"
+            args+=(--no-auth)
+          fi
+          set +e
+          bun run verify:preview -- "${args[@]}" --json "$PREVIEW_RESULTS_DIR/api.json" 2>&1 \
+            | tee "$PREVIEW_RESULTS_DIR/api.log"
+          code=${PIPESTATUS[0]}
+          echo "$code" > "$PREVIEW_RESULTS_DIR/api.status"
+          exit "$code"
 
       # Sans secrets : échec explicite « BLOCKED », jamais un vert silencieux.
       - name: Recette navigateur (P0.3.10) — échoue si bloquée

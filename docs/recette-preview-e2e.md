@@ -12,7 +12,7 @@ navigateur Chromium piloté par Playwright sur la **Preview hébergée**.
 
 | | |
 |---|---|
-| Preview | `https://kilingo-50xuh7gpo-g-c35c.vercel.app` |
+| Preview | `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
 | Alias autorisé | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
 | Backend attendu | `whimsical-kookabura-560.eu-west-1.convex.cloud` |
 | Refusés | `kilingo-ten.vercel.app`, `formal-vulture-518.convex.cloud`, `impartial-pony-692.convex.cloud`, `shocking-squid-243.convex.cloud`, tout hôte inconnu |

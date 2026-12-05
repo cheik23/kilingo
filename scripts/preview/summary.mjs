@@ -72,7 +72,7 @@ function apiSection() {
   const receipt = readJson("api.json");
   const exitCode = parseExit("api.status");
   if (!receipt && exitCode === null) {
-    return ["### Recette API (`verify:preview --api-only`)", "", "Non exécutée.", ""];
+    return ["### Recette API + bundle (`verify:preview`)", "", "Non exécutée.", ""];
   }
 
   const results = Array.isArray(receipt?.results) ? receipt.results : [];
@@ -81,7 +81,7 @@ function apiSection() {
   const skip = results.filter((r) => r.status === "SKIP").length;
 
   const lines = [
-    "### Recette API (`verify:preview --api-only`)",
+    "### Recette API + bundle (`verify:preview`)",
     "",
     `- Verdict : **${verdict(exitCode)}** (code ${exitCode ?? "?"})`,
     `- Réussis : **${pass}** · Échoués : **${fail}** · Ignorés : **${skip}**`,

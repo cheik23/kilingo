@@ -8,7 +8,7 @@ const ENDPOINT = "https://auth.freebuff.app/send_otp";
 type PostCall = {
   url: string;
   body: Record<string, unknown>;
-  config: { headers: Record<string, string> };
+  config: { headers: Record<string, string>; timeout?: number };
 };
 
 type Spy = {
@@ -64,6 +64,8 @@ describe("emailOtp.sendVerificationRequest", () => {
       appName: "a freebuff.com application",
     });
     expect(calls[0].config.headers["x-api-key"]).toBe(FAKE_KEY);
+    // Un appel borné : sans timeout, une panne fournisseur bloque l'action.
+    expect(calls[0].config.timeout).toBe(10_000);
   });
 
   it("uses VLY_APP_NAME when provided", async () => {
