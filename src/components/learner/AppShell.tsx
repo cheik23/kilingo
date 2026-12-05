@@ -48,6 +48,7 @@ import { NoirAmbience } from "@/components/fx/NoirAmbience";
 import { NetworkBackdrop } from "@/components/fx/NetworkBackdrop";
 import { MascotProvider } from "@/components/three/MascotProvider";
 import { startFpsWatchdog, supportsReducedMotion, usePerfMode } from "@/lib/perf";
+import { needsFocusOnboarding } from "@/lib/onboardingGate";
 import { CountUp } from "@/components/fx/rewards";
 import { FocusDialog } from "./FocusDialog";
 import { Onboarding } from "./Onboarding";
@@ -408,7 +409,10 @@ function AppShellInner() {
   // porte remplace TOUTE l'app et aucune URL — pas même /app/conversation —
   // n'atteint son écran. Le choix est mémorisé en sessionStorage : sans cela
   // un simple rechargement (F5) rejetait l'utilisateur sur l'onboarding.
-  const needsOnboarding = !!myLanguages && myLanguages.rows.length === 0;
+  // La porte dépend du FOCUS ACTIF, pas du nombre de lignes : un compte qui a
+  // désactivé ses langues garde des `rows` mais n'a plus de focus, et doit
+  // repasser par l'onboarding. `undefined` (chargement) ne déclenche rien.
+  const needsOnboarding = needsFocusOnboarding(myLanguages);
   const [skipOnboarding, setSkipOnboarding] = useState(() => {
     try {
       return sessionStorage.getItem(SKIP_ONBOARDING_KEY) === "1";

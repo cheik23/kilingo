@@ -15,12 +15,12 @@ fonctions internes, propriété des jobs média et quota Shadow.
 | | |
 |---|---|
 | Preview Vercel | `https://kilingo-50xuh7gpo-g-c35c.vercel.app` (alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`) |
-| Backend Convex Preview | `https://neat-wombat-556.convex.cloud` |
-| Production Convex (interdite) | `formal-vulture-518.convex.cloud` |
+| Backend Convex Preview | `https://whimsical-kookabura-560.eu-west-1.convex.cloud` |
+| Production Convex (interdite) | `formal-vulture-518.convex.cloud`, `impartial-pony-692.convex.cloud`, `shocking-squid-243.convex.cloud` |
 | Production Vercel (interdite) | `kilingo-ten.vercel.app` |
 
 Le script refuse de démarrer si l'URL frontend n'est pas un hôte de Preview
-connu, si le backend n'est pas `neat-wombat-556.convex.cloud`, ou si une cible
+connu, si le backend n'est pas `whimsical-kookabura-560.eu-west-1.convex.cloud`, ou si une cible
 interdite est fournie (code de sortie `2`, aucune requête d'écriture).
 
 ## Variables

@@ -14,8 +14,8 @@ navigateur Chromium piloté par Playwright sur la **Preview hébergée**.
 |---|---|
 | Preview | `https://kilingo-50xuh7gpo-g-c35c.vercel.app` |
 | Alias autorisé | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
-| Backend attendu | `neat-wombat-556.convex.cloud` |
-| Refusés | `kilingo-ten.vercel.app`, `formal-vulture-518.convex.cloud`, `impartial-pony-692.convex.cloud`, tout hôte inconnu |
+| Backend attendu | `whimsical-kookabura-560.eu-west-1.convex.cloud` |
+| Refusés | `kilingo-ten.vercel.app`, `formal-vulture-518.convex.cloud`, `impartial-pony-692.convex.cloud`, `shocking-squid-243.convex.cloud`, tout hôte inconnu |
 
 Toute autre URL fait **échouer la suite au chargement de la configuration**,
 avant la moindre navigation. Aucun `--base-url` arbitraire n'est accepté.
@@ -79,7 +79,7 @@ des requêtes :
 | Étape | Attendu |
 |---|---|
 | Protection / rendu | page 200 sur l'hôte Preview, React hydraté (`#root` non vide), redirection SSO détectée et refusée |
-| Backend | au moins une requête vers `neat-wombat-556.convex.cloud`, zéro vers Production |
+| Backend | au moins une requête vers `whimsical-kookabura-560.eu-west-1.convex.cloud`, zéro vers Production |
 | Authentification | formulaire réel, OTP réellement reçu (mail.tm), arrivée sur `/app`, compte de test persistant |
 | Découverte / favoris | expression affichée, favori créé (toast), badge « ❤ FAVORI » visible dans Ma mémoire, retrait vérifié |
 | SRS | carte créée depuis l'interface, révision « Acquis », écran de prochaine revue, XP **non doublé** par une session rejouée, cartes de test supprimées |
@@ -93,7 +93,7 @@ des requêtes :
 | `URL de Preview refusée : cible interdite` | `PREVIEW_E2E_BASE_URL` pointe la Production |
 | `Vercel SSO : la Preview a redirigé…` | bypass absent, expiré, ou refusé par Vercel |
 | `Aucun code OTP reçu` | boîte mail.tm inaccessible ou limite d'envoi Convex Auth atteinte |
-| `aucune requête vers neat-wombat…` | frontend buildé avec une autre URL, ou bypass intercepté |
+| `aucune requête vers whimsical-kookabura-560…` | frontend buildé avec une autre URL, ou bypass intercepté |
 | `EN COURS` absent après « Apprendre » | expression déjà dans le deck : relancer après nettoyage du compte de test |
 
 ## Artefacts et secrets

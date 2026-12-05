@@ -37,8 +37,8 @@ export const STATIC_PREVIEW_HOSTS = Object.freeze([
  */
 export const DEPLOYMENT_HOST_PATTERN = /^kilingo-[a-z0-9]{7,16}-g-c35c\.vercel\.app$/;
 
-/** Backend Convex Preview attendu. */
-export const PREVIEW_CONVEX_HOST = "neat-wombat-556.convex.cloud";
+/** Backend Convex Preview attendu (Development européen dédié à cette branche). */
+export const PREVIEW_CONVEX_HOST = "whimsical-kookabura-560.eu-west-1.convex.cloud";
 export const PREVIEW_CONVEX_ORIGIN = `https://${PREVIEW_CONVEX_HOST}`;
 
 /** Production et anciens backends : refusés partout, sans exception. */
@@ -49,6 +49,7 @@ export const FORBIDDEN_HOSTS = Object.freeze([
   "www.kilingo.app",
   "formal-vulture-518.convex.cloud",
   "impartial-pony-692.convex.cloud",
+  "shocking-squid-243.convex.cloud",
 ]);
 
 export class PreviewTargetError extends Error {

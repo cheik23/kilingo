@@ -82,10 +82,29 @@ describe("workflow preview-e2e", () => {
     expect(String(branch?.run ?? "")).toContain("refs/remotes/origin/${AUTHORIZED_BRANCH}");
     expect(String(job.env?.AUTHORIZED_BRANCH)).toBe("work/p034-shadow-privacy");
     expect(String(job.env?.DEFAULT_BRANCH)).toBe("main");
-    expect(String(job.env?.PREVIEW_CONVEX_URL)).toBe("https://neat-wombat-556.convex.cloud");
+    expect(String(job.env?.PREVIEW_CONVEX_URL)).toBe(
+      "https://whimsical-kookabura-560.eu-west-1.convex.cloud",
+    );
     // Un commit déjà sur `main` ne prouve rien sur la branche autorisée.
     expect(String(branch?.run ?? "")).toContain("refs/remotes/origin/${DEFAULT_BRANCH}");
     expect(String(branch?.run ?? "")).toContain("on_branch=false");
+  });
+
+  test("installe avec Bun 1.4.5, lockfile figé et ONNX en mode CPU", () => {
+    const bun = steps.find((step) =>
+      String(step.uses ?? "").includes("oven-sh/setup-bun"),
+    );
+    expect(bun).toBeDefined();
+    expect(String(bun?.with?.["bun-version"])).toBe("1.4.5");
+
+    const deps = steps.find((step) =>
+      String(step.run ?? "").includes("bun install --frozen-lockfile"),
+    );
+    expect(deps).toBeDefined();
+    expect(String(deps?.env?.ONNXRUNTIME_NODE_INSTALL_CUDA)).toBe("skip");
+
+    const runs = steps.map((step) => String(step.run ?? "")).join("\n");
+    expect(runs).not.toContain("npm ci");
   });
 
   test("exécute les deux recettes séparément", () => {

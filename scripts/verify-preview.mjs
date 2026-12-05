@@ -43,7 +43,7 @@ loadLocalPreviewEnv();
 
 const DEFAULTS = {
   baseUrl: "https://kilingo-50xuh7gpo-g-c35c.vercel.app",
-  convexUrl: "https://neat-wombat-556.convex.cloud",
+  convexUrl: "https://whimsical-kookabura-560.eu-west-1.convex.cloud",
 };
 
 const OTP_TIMEOUT_MS = Number(process.env.PREVIEW_OTP_TIMEOUT_MS ?? 120_000);
@@ -598,7 +598,11 @@ async function run() {
         bundle.text.includes(convexHost),
         `le bundle ne référence pas ${convexHost}`,
       );
-      for (const forbidden of ["formal-vulture-518.convex.cloud", "impartial-pony-692.convex.cloud"]) {
+      for (const forbidden of [
+        "formal-vulture-518.convex.cloud",
+        "impartial-pony-692.convex.cloud",
+        "shocking-squid-243.convex.cloud",
+      ]) {
         invariant(
           !bundle.text.includes(forbidden),
           `le bundle référence une cible interdite (${forbidden})`,

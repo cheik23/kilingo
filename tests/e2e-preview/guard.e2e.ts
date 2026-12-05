@@ -32,7 +32,13 @@ test.describe("cible E2E", () => {
   });
 
   test("le backend attendu est bien la Preview, jamais la Production", () => {
-    expect(PREVIEW_CONVEX_HOST).toBe("neat-wombat-556.convex.cloud");
-    expect(PREVIEW_CONVEX_HOST).not.toBe("formal-vulture-518.convex.cloud");
+    expect(PREVIEW_CONVEX_HOST).toBe("whimsical-kookabura-560.eu-west-1.convex.cloud");
+    for (const production of [
+      "formal-vulture-518.convex.cloud",
+      "impartial-pony-692.convex.cloud",
+      "shocking-squid-243.convex.cloud",
+    ]) {
+      expect(PREVIEW_CONVEX_HOST).not.toBe(production);
+    }
   });
 });

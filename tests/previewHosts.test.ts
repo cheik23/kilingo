@@ -68,21 +68,28 @@ describe("liste blanche Preview", () => {
   });
 
   test("le backend accepté est uniquement la Preview", () => {
-    expect(assertPreviewBackendUrl("https://neat-wombat-556.convex.cloud").hostname).toBe(
-      "neat-wombat-556.convex.cloud",
-    );
-    expect(() =>
-      assertPreviewBackendUrl("https://formal-vulture-518.convex.cloud"),
-    ).toThrow(/interdite/i);
-    expect(() => assertPreviewBackendUrl("https://impartial-pony-692.convex.cloud")).toThrow(
-      /interdite/i,
+    expect(
+      assertPreviewBackendUrl("https://whimsical-kookabura-560.eu-west-1.convex.cloud")
+        .hostname,
+    ).toBe("whimsical-kookabura-560.eu-west-1.convex.cloud");
+    // Tous les backends Production connus restent refusés, sans exception.
+    for (const forbidden of [
+      "formal-vulture-518.convex.cloud",
+      "impartial-pony-692.convex.cloud",
+      "shocking-squid-243.convex.cloud",
+    ]) {
+      expect(() => assertPreviewBackendUrl(`https://${forbidden}`)).toThrow(/interdite/i);
+    }
+    // L'ancien backend Preview n'est plus une cible valide.
+    expect(() => assertPreviewBackendUrl("https://neat-wombat-556.convex.cloud")).toThrow(
+      /backend inattendu/i,
     );
     expect(() => assertPreviewBackendUrl("https://autre-projet.convex.cloud")).toThrow(
       /backend inattendu/i,
     );
-    expect(() => assertPreviewBackendUrl("http://neat-wombat-556.convex.cloud")).toThrow(
-      /HTTPS/,
-    );
+    expect(() =>
+      assertPreviewBackendUrl("http://whimsical-kookabura-560.eu-west-1.convex.cloud"),
+    ).toThrow(/HTTPS/);
   });
 });
 

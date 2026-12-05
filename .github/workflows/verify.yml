@@ -1,25 +1,31 @@
 # ═══════════════════════════════════════════════════════════════════════
-# VÉRIFICATIONS D'INVARIANTS — Node seul, sans navigateur, sans bun
-
-# Ces deux scripts sont des ASSERTIONS sur le code (copy des 12 langues,
-# verrous premium, montants dérivés de lib/pricing, ordre du funnel…). Ils
-# ne pilotent aucun navigateur et n'ont besoin d'aucune dépendance : ils
-# lisent des fichiers et calculent.
+# VÉRIFICATIONS D'INVARIANTS, TYPECHECK, TESTS ET BUILD — Bun 1.4.5
+#
+# Le gestionnaire de paquets de cette branche est Bun (`bun.lock`). Le
+# lockfile npm (`package-lock.json`) est historiquement désynchronisé
+# (Playwright absent) : `npm ci` échoue. L'installation se fait donc avec
+# `bun install --frozen-lockfile`, jamais en réécrivant les lockfiles.
+#
+# `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` : les runners n'ont pas de GPU et le
+# postinstall d'onnxruntime-node tenterait sinon de télécharger un artefact
+# GPU (404). Le mode CPU est celui validé localement ; sans cette variable,
+# l'installation échoue avant même les tests.
 #
 # Volontairement EXCLUS de ce workflow, car ils exigent un navigateur
 # (Playwright/Chromium) qui n'est pas installé ici :
 #   scripts/targeted-browser.cjs, scripts/media-hub-proof.cjs,
 #   scripts/rebrand-verify.cjs, scripts/fallback-proof.cjs,
 #   scripts/local-path-proof.cjs, scripts/final-driver.cjs
+# La recette navigateur vit dans `preview-e2e.yml`, jamais ici.
 #
-# `bun` n'est pas utilisé non plus : la suite d'assertions tourne sur Node
-# (voir package.json → verify:locks / verify:upgrade / verify:honesty).
+# Aucun secret n'est nécessaire : le workflow ne fait que lire le code et
+# compiler. Aucune valeur d'environnement n'est affichée.
 # ═══════════════════════════════════════════════════════════════════════
 name: verify
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/p034-shadow-privacy]
   pull_request:
 
 # Le workflow ne fait que lire le code.
@@ -34,32 +40,37 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+      - name: Setup Bun 1.4.5
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: '24'
-          cache: npm
+          bun-version: "1.4.5"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Installer les dépendances (lockfile figé, ONNX CPU)
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+        run: bun install --frozen-lockfile
 
       - name: Assertions — verrous premium + conversion
-        run: npm run verify:honesty
+        run: bun run verify:honesty
 
       # Slugs uniques dans les seeds d'argot : `slang:seed` déduplique par
       # slug et JETTE les occurrences suivantes en silence (« skipped »).
       # Sans cette étape, deux fiches identiques peuvent être commitées,
       # déployées, et n'en servir qu'une sans que rien ne le signale.
-      # Le script transpile les `slangSeed*.ts` avec le `typescript` du projet
-      # (déjà installé par `npm ci`) : aucune dépendance supplémentaire.
       - name: Assertions — unicité des slugs de seed
-        run: npm run verify:seeds
+        run: bun run verify:seeds
 
       - name: Typecheck
-        run: npx tsc -b --noEmit
+        run: bun run typecheck
+
+      - name: Tests unitaires
+        run: bun test
+
+      - name: Build
+        run: bun run build
