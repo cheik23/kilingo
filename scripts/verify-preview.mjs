@@ -578,6 +578,65 @@ async function run() {
     });
   }
 
+  /* 5ter — Parcours d'apprentissage : tirage quotidien, file et stats. */
+  if (!token) {
+    record(SKIP, "apprentissage.parcours", "session indisponible");
+  } else {
+    await step("apprentissage.parcours", async () => {
+      const drawn = await call(
+        "mutation",
+        "learning:drawNewCards",
+        { language: "en" },
+        token,
+      );
+      invariant(typeof drawn?.drawn === "number", "tirage sans compteur");
+
+      const queue = await call(
+        "query",
+        "learning:reviewQueue",
+        { language: "en" },
+        token,
+      );
+      const queued = Array.isArray(queue) ? queue.length : queue?.cards?.length;
+      invariant(typeof queued === "number", "file de révision illisible");
+
+      const stats = await call("query", "learning:myStats", {}, token);
+      invariant(stats && typeof stats.totalXp === "number", "stats sans totalXp");
+      invariant(typeof stats.totalMinutes === "number", "stats sans totalMinutes");
+
+      return `${drawn.drawn} nouvelles · ${queued} en file · ${stats.totalXp} XP · ${stats.totalMinutes} min`;
+    });
+  }
+
+  /* 5bis — Déconnexion serveur : session supprimée, refresh refusé. */
+  if (!token) {
+    record(SKIP, "auth.deconnexion", "session indisponible");
+  } else {
+    await step("auth.deconnexion", async () => {
+      const fresh = await call("action", "auth:signIn", { provider: "anonymous" });
+      const victimToken = fresh?.tokens?.token;
+      const victimRefresh = fresh?.tokens?.refreshToken;
+      invariant(victimToken && victimRefresh, "seconde identité indisponible");
+
+      const revoked = await call(
+        "mutation",
+        "sessions:revokeAll",
+        {},
+        victimToken,
+      );
+      invariant(
+        (revoked?.revoked ?? 0) >= 1,
+        `aucune session révoquée (${JSON.stringify(revoked)})`,
+      );
+
+      const afterRefresh = await call("action", "auth:signIn", {
+        refreshToken: victimRefresh,
+      });
+      invariant(!afterRefresh?.tokens, "refresh accepté après révocation");
+      return "session supprimée · refresh refusé (jeton d'accès valable jusqu'à exp)";
+    });
+  }
+
   /* 6 — Verrous des fonctions protégées */
   await step("securite.fonctions-internes", async () => {
     const internals = [

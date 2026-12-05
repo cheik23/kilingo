@@ -33,7 +33,12 @@ export function LogoDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-10 w-10">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-10 w-10"
+          aria-label="Menu du compte"
+        >
           <LogoMark className="size-8" />
         </Button>
       </DropdownMenuTrigger>

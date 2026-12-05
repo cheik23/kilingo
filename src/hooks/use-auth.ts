@@ -17,6 +17,9 @@ export function useAuth() {
       await revokeSessions({});
     } catch {
       // Révocation impossible (hors ligne) : la déconnexion locale reste due.
+      // Trace sans donnée personnelle ni jeton, pour ne pas rendre la panne
+      // invisible alors qu'un jeton de rafraîchissement survivrait côté serveur.
+      console.warn("Déconnexion : révocation serveur impossible (réseau).");
     }
     await signOut();
   };
