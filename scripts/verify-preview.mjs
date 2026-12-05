@@ -195,11 +195,28 @@ function assertPreviewTargets() {
 
 function makeConvex(convexUrl) {
   return async function call(kind, path, callArgs = {}, token) {
-    const res = await postJson(
-      `${convexUrl}/api/${kind}`,
-      { path, args: callArgs, format: "json" },
-      token,
-    );
+    // Un hoquet réseau ne doit pas faire tomber huit contrôles en cascade.
+    // Seules les LECTURES sont rejouées : rejouer une mutation ambiguë (le
+    // serveur a-t-il reçu l'écriture ?) pourrait la doubler.
+    let res;
+    let lastError = null;
+    const attempts = kind === "query" ? 3 : 1;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        res = await postJson(
+          `${convexUrl}/api/${kind}`,
+          { path, args: callArgs, format: "json" },
+          token,
+        );
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (attempt === attempts) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+      }
+    }
+    if (!res) throw lastError ?? new Error(`appel ${path} sans réponse`);
     const payload = res.json;
     if (!payload) {
       throw new Error(`HTTP ${res.status} sans corps JSON pour ${path}`);
@@ -579,32 +596,48 @@ async function run() {
   }
 
   /* 5ter — Parcours d'apprentissage : tirage quotidien, file et stats. */
-  if (!token) {
-    record(SKIP, "apprentissage.parcours", "session indisponible");
+  if (!token || !stable) {
+    record(SKIP, "apprentissage.parcours", "session ou expression témoin indisponible");
   } else {
     await step("apprentissage.parcours", async () => {
-      const drawn = await call(
-        "mutation",
-        "learning:drawNewCards",
-        { language: "en" },
-        token,
-      );
-      invariant(typeof drawn?.drawn === "number", "tirage sans compteur");
+      // Une carte témoin est ajoutée : sans elle, `drawNewCards` peut
+      // légitimement rendre 0 et l'étape ne prouverait rien.
+      await call("mutation", "learning:addToSrs", { slangId: stable._id }, token);
+      try {
+        const drawn = await call(
+          "mutation",
+          "learning:drawNewCards",
+          { language: "en" },
+          token,
+        );
+        invariant(typeof drawn?.drawn === "number", "tirage sans compteur");
 
-      const queue = await call(
-        "query",
-        "learning:reviewQueue",
-        { language: "en" },
-        token,
-      );
-      const queued = Array.isArray(queue) ? queue.length : queue?.cards?.length;
-      invariant(typeof queued === "number", "file de révision illisible");
+        const queue = await call(
+          "query",
+          "learning:reviewQueue",
+          { language: "en" },
+          token,
+        );
+        const queued = Array.isArray(queue) ? queue.length : queue?.cards?.length;
+        invariant(typeof queued === "number", "file de révision illisible");
+        invariant(
+          drawn.drawn > 0 || queued > 0,
+          `tirage et file vides (${drawn.drawn}/${queued}) malgré une carte témoin`,
+        );
 
-      const stats = await call("query", "learning:myStats", {}, token);
-      invariant(stats && typeof stats.totalXp === "number", "stats sans totalXp");
-      invariant(typeof stats.totalMinutes === "number", "stats sans totalMinutes");
+        const stats = await call("query", "learning:myStats", {}, token);
+        invariant(stats && typeof stats.totalXp === "number", "stats sans totalXp");
+        invariant(typeof stats.totalMinutes === "number", "stats sans totalMinutes");
 
-      return `${drawn.drawn} nouvelles · ${queued} en file · ${stats.totalXp} XP · ${stats.totalMinutes} min`;
+        return `${drawn.drawn} tirées · ${queued} en file · ${stats.totalXp} XP · ${stats.totalMinutes} min`;
+      } finally {
+        await call(
+          "mutation",
+          "learning:removeFromSrs",
+          { slangId: stable._id },
+          token,
+        ).catch(() => undefined);
+      }
     });
   }
 

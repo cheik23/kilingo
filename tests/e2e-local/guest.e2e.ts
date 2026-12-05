@@ -86,6 +86,24 @@ test("invité : accès, persistance, redémarrage et déconnexion révoquée", a
   await expect(reopenedPage).toHaveURL(/\/app(\/|$)/, { timeout: 30_000 });
   await reopened.close();
 
+  /* 2bis — Le refresh fonctionne AVANT la déconnexion. Sans ce contrôle,
+     un simple renommage de clé rendrait l'assertion d'après vraie sans
+     qu'aucune révocation n'ait eu lieu. */
+  const before = await page.request.post(`${CONVEX_URL}/api/action`, {
+    data: {
+      path: "auth:signIn",
+      args: { refreshToken: refresh },
+      format: "json",
+    },
+  });
+  const beforeBody = await before.json();
+  expect(
+    beforeBody?.value?.tokens?.token,
+    "le jeton de rafraîchissement ne fonctionnait pas avant la déconnexion",
+  ).toBeTruthy();
+  const rotated: string = beforeBody.value.tokens.refreshToken;
+  expect(rotated, "refresh tourné absent").toBeTruthy();
+
   /* 3 — Déconnexion par l'interface */
   await page.getByRole("button", { name: "Menu du compte" }).click();
   await page.getByRole("menuitem", { name: /Sign Out|Se déconnecter/i }).click();
@@ -104,7 +122,7 @@ test("invité : accès, persistance, redémarrage et déconnexion révoquée", a
   const response = await page.request.post(`${CONVEX_URL}/api/action`, {
     data: {
       path: "auth:signIn",
-      args: { refreshToken: refresh },
+      args: { refreshToken: rotated },
       format: "json",
     },
   });

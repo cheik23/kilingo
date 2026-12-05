@@ -212,8 +212,10 @@ recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
   (`internal.slang.seed`, une langue par exécution) est un upsert idempotent ;
   `recomputeAggregates` ne supprime que des compteurs dérivés.
 - Depuis que le catalogue existe, la recette exerce réellement découverte,
-  favoris, SRS et quota avec une identité invitée (`auth.session-invite`) :
-  13 PASS / 0 FAIL / 1 SKIP quand seul l'email est bloqué.
+  favoris, SRS, parcours d'apprentissage et quota avec une identité invitée
+  (`auth.session-invite`), et vérifie la révocation serveur à la déconnexion
+  (`auth.deconnexion`) : 15 PASS / 0 FAIL / 1 SKIP quand seul l'email est
+  bloqué.
 - **Déconnexion** : `auth:signOut` de `@convex-dev/auth` 0.0.96 ne supprime
   rien si le jeton d'accès ne porte pas de claim `sessionId` (constaté : ni la
   session ni le jeton de rafraîchissement ne sont invalidés). `useAuth` appelle
