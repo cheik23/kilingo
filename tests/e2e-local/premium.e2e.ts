@@ -19,11 +19,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openGuest } from "./guestSession";
-
-const CONVEX_URL = "https://whimsical-kookabura-560.eu-west-1.convex.cloud";
-/** Les routes HTTP Convex vivent sur `.convex.site`, pas sur `.cloud`. */
-const CONVEX_SITE_URL =
-  "https://whimsical-kookabura-560.eu-west-1.convex.site";
+import { E2E_CONVEX_SITE_URL, E2E_CONVEX_URL } from "./targets";
 
 test("premium : gratuité réelle, configuration absente et webhook non signé", async ({
   page,
@@ -56,7 +52,7 @@ test("premium : gratuité réelle, configuration absente et webhook non signé",
     const premium = await call("subscriptions:getMyPremiumStatus", {});
     const subs = await call("subscriptions:getMySubscriptions", {});
     return { premium: premium.value, subs: subs.value };
-  }, CONVEX_URL);
+  }, E2E_CONVEX_URL);
 
   expect(state.premium).toMatchObject({
     isPremium: false,
@@ -88,7 +84,7 @@ test("premium : gratuité réelle, configuration absente et webhook non signé",
       value?: { hasApiKey: boolean; hasWebhookSecret: boolean; ok: boolean };
     };
     return body.value;
-  }, CONVEX_URL);
+  }, E2E_CONVEX_URL);
   expect(configured?.hasApiKey, "LEMONSQUEEZY_API_KEY est configurée : le test doit être revu").toBe(false);
   expect(configured?.hasWebhookSecret).toBe(false);
 
@@ -115,13 +111,13 @@ test("premium : gratuité réelle, configuration absente et webhook non signé",
       value?: { ok: boolean; reason?: string; url?: string };
     };
     return body.value;
-  }, CONVEX_URL);
+  }, E2E_CONVEX_URL);
   expect(checkout?.ok).toBe(false);
   expect(checkout?.reason).toBe("not_configured");
   expect(checkout?.url).toBeUndefined();
 
   /* Webhook public : une charge non signée est refusée avant toute écriture. */
-  const unsigned = await page.request.post(`${CONVEX_SITE_URL}/lemonsqueezy/webhook`, {
+  const unsigned = await page.request.post(`${E2E_CONVEX_SITE_URL}/lemonsqueezy/webhook`, {
     data: {
       meta: { event_name: "subscription_created" },
       data: { type: "subscriptions", id: "forged", attributes: { status: "active" } },

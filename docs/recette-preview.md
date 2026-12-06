@@ -219,10 +219,11 @@ ou un rôle admin sont exclues).
 **Résultats complets du 6 décembre** : `playwright test --config=playwright.local.config.ts --workers=4`
 → **71 PASS, 120 SKIP volontaires (projets non concernés), 1 FAIL nommé
 `BLOCKED — OTP`** (envoi refusé faute de `FREEBUFF_EMAIL_OTP_API_KEY`, pas un
-skip). `bun test` → **664 PASS, 2 SKIP, 0 FAIL**. `verify:preview` →
+skip). `bun test` → **675 PASS, 2 SKIP, 0 FAIL**. `verify:preview` →
 **15 PASS, 0 FAIL, 1 SKIP OTP**, code 3. `test:e2e:preview` →
-**4 PASS, 1 FAIL OTP**, code 1 : le parcours email ne peut pas être vert sans
-la clé fournisseur.
+**5 PASS, 1 FAIL OTP**, code 1 : le parcours email ne peut pas être vert sans
+la clé fournisseur ; le parcours invité **profil sur la Preview hébergée**
+passe réellement (édition + reload, 7,7 s).
 
 **Non testé sur appareil physique** : iPhone/Safari réels et installation PWA
 sur l'écran d'accueil ; seuls Chromium et son émulation sont exercés. Les

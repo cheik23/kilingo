@@ -53,9 +53,12 @@ export type Subscription = Doc<"subscriptions">;
  * prestataire considère toujours l'abonnement valide — on contredirait la
  * source de vérité.
  *
- * `currentPeriodEnd` ABSENT = « aucune fin connue » (l'API ne l'a pas
- * donné), PAS « expiré » : on ne retire jamais un accès sur une absence
- * d'information.
+ * `currentPeriodEnd` ABSENT pour un statut qui n'est plus `active` n'est
+ * PAS une preuve de période payée : on refuse l'accès (fail-closed). Une
+ * date manquante est un défaut de webhook/configuration, pas un droit
+ * illimité ; l'abonnement reste visible pour proposer le réabonnement.
+ * `active` et `trialing` restent vrais car le prestataire les déclare
+ * explicitement valides.
  */
 export function isPremiumFor(
   status: PremiumStatus,
@@ -64,9 +67,8 @@ export function isPremiumFor(
 ): boolean {
   if (status === "active" || status === "trialing") return true;
   if (status === "cancelled" || status === "past_due") {
-    // Date absente = information manquante, pas expiration : on conserve
-    // l'accès (voir la règle ci-dessus). Une date passée, elle, le ferme.
-    return currentPeriodEnd === undefined || currentPeriodEnd > now;
+    // Sans date de fin, aucune période payée n'est prouvée : refus.
+    return typeof currentPeriodEnd === "number" && currentPeriodEnd > now;
   }
   return false; // "expired" — le seul état qui ferme l'accès sans délai.
 }

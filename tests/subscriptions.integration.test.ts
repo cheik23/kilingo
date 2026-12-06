@@ -4,8 +4,8 @@
  * `isPremiumFor` est l'unique règle qui décide d'un accès payant. Ce fichier
  * fige les cinq états et les trois cas de date (future, passée, absente) :
  * un abonnement annulé ou en recouvrement garde l'accès jusqu'à sa fin
- * connue ; une date ABSENTE ne retire jamais l'accès (information
- * manquante ≠ expiration) ; seul `expired` ferme immédiatement.
+ * connue ; une date ABSENTE ne prouve aucune période payée et ferme donc
+ * l'accès (fail-closed) ; seul `expired` ferme immédiatement.
  *
  * `getMyPremiumStatus` est aussi exécuté dans `convex-test` pour vérifier
  * qu'il choisit le dernier abonnement, ne lit que celui du compte connecté
@@ -33,10 +33,10 @@ describe("isPremiumFor — matrice des cinq états", () => {
     ["trialing", NOW + DAY, true],
     ["cancelled", NOW + DAY, true],
     ["cancelled", NOW - 1, false],
-    ["cancelled", undefined, true],
+    ["cancelled", undefined, false],
     ["past_due", NOW + DAY, true],
     ["past_due", NOW - 1, false],
-    ["past_due", undefined, true],
+    ["past_due", undefined, false],
     ["expired", undefined, false],
     ["expired", NOW + DAY, false],
   ];

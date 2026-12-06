@@ -27,7 +27,10 @@ Ces faits sont rejoués par `tests/e2e-local/premium.e2e.ts` et par
 d'accès (`active`, `trialing`, `cancelled`, `past_due`, `expired`, avec date
 future/passée/absente) et l'isolation entre comptes sont figées dans
 `tests/subscriptions.integration.test.ts` ; l'allowlist de retour de
-paiement est testée dans `tests/paymentOrigin.test.ts`.
+paiement est testée dans `tests/paymentOrigin.test.ts`. Politique de date :
+un statut `cancelled`/`past_due` **sans date de fin connue refuse l'accès**
+(fail-closed) ; `active` et `trialing` restent autorisés car le prestataire
+les déclare valides.
 
 ## 2. Variables nécessaires (jamais inventées)
 

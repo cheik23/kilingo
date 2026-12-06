@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_CONVEX_URL } from "./targets";
 
 /**
  * Parcours invité réel dans le navigateur.
@@ -10,10 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
  * refusé par le serveur (révocation réelle, pas seulement locale).
  */
 
-const CONVEX_URL =
-  process.env.PREVIEW_CONVEX_URL ??
-  process.env.VITE_CONVEX_URL ??
-  "https://whimsical-kookabura-560.eu-west-1.convex.cloud";
+const CONVEX_URL = E2E_CONVEX_URL;
 
 /** Premier lancement : le parcours réel passe par l'onboarding en 2 étapes. */
 async function completeOnboardingIfAsked(page: Page): Promise<void> {

@@ -17,6 +17,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openGuest } from "./guestSession";
+import { E2E_CONVEX_URL } from "./targets";
 
 test("conversation IA : création, envoi et repli sans fournisseur", async ({
   page,
@@ -74,8 +75,7 @@ test("conversation IA : création, envoi et repli sans fournisseur", async ({
      Convex, avec le VRAI jeton d'accès de cette session invitée. Le jeton
      n'est jamais affiché ni journalisé. Cela prouve que le message et la
      réponse de repli sont en base, pas seulement à l'écran. */
-  const history = await page.evaluate(async () => {
-    const url = "https://whimsical-kookabura-560.eu-west-1.convex.cloud";
+  const history = await page.evaluate(async (url) => {
     const jwtKey = Object.keys(localStorage).find((key) =>
       key.startsWith("__convexAuthJWT_"),
     );
@@ -121,7 +121,7 @@ test("conversation IA : création, envoi et repli sans fournisseur", async ({
       messages: detailBody.value?.messages ?? [],
       status: detailBody.value?.status ?? "",
     };
-  });
+  }, E2E_CONVEX_URL);
   expect(history.count).toBeGreaterThanOrEqual(3); // ouverture + utilisateur + repli
   expect(
     history.messages.some(

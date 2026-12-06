@@ -6,7 +6,7 @@
 > **La Production (`formal-vulture-518`) est hors périmètre et interdite** dans toute
 > procédure décrite ici (voir §11).
 >
-> Dernière vérification : **6 décembre 2026**, commit `88b6049`, Convex CLI `1.46.0`.
+> Dernière vérification : **6 décembre 2026**, code `400237b`, Convex CLI `1.46.0`.
 > La paire `JWT_PRIVATE_KEY` / `JWKS` a depuis été installée sur Development et
 > vérifiée (signature + relecture du JWKS) ; les permissions d'export, de lecture
 > de données et de lecture des variables restent, elles, refusées à la clé.
