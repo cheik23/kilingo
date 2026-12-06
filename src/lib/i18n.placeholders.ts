@@ -17,6 +17,12 @@ export function normalizePlaceholders(
   const expected = placeholderNames(source);
   if (expected.length === 0) return translated;
   const used = new Set<string>();
+  // Réserve d'abord les noms corrects déjà présents, même s'ils apparaissent
+  // après un jeton inconnu : sinon `{x} puis {a}` consommerait `{a}` pour `{x}`
+  // puis ajouterait `{a}` une seconde fois.
+  for (const name of placeholderNames(translated)) {
+    if (expected.includes(name)) used.add(name);
+  }
   const rewritten = translated.replace(
     /\{([^}]+)\}/g,
     (_match, raw: string) => {

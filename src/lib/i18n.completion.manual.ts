@@ -125,7 +125,7 @@ export const COMPLETION_MANUAL: Record<string, Record<string, string>> = {
     "shadow.uploadTooLarge":
       "Mbind bi dafa yaatu lool ({mb} MB) — yam ci 64 MB. Dagg audio bi wala nga soppi ko ci MP3 balaa ngay jéemaat.",
     "shadow.notMediaFile":
-      "“{tur}” du mbind audio walla wideo. Tannal benn MP3, MP4, WAV, MOV...",
+      "“{name}” du mbind audio walla wideo. Tannal benn MP3, MP4, WAV, MOV...",
     "shadow.audioFileTitle": "Mbind audio",
     "shadow.chooseAnotherFile": "Tannal beneen mbind",
     "shadow.ytSubsRecovering": "Defaraat mbindu suuf YouTube...",

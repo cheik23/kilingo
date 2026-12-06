@@ -54,10 +54,12 @@ emprunts affichés dans une phrase allemande.
 ### Qualité brute, pas seulement couverture de clés
 
 Un compteur de clés non vides ne prouve pas une langue naturelle. Une
-détection lexicale des valeurs brutes trouve encore **87 valeurs lingala**
-et **31 valeurs wolof** contenant au moins un mot français, le plus souvent un
-emprunt technique (`fichier`, `serveur`, `sous-titre`, `classement`, `XP`).
-Les variables d'interpolation sont, elles, normalisées dans les valeurs brutes
+la liste versionnée `scripts/i18n-french-loans.ts` signale encore **221 valeurs
+lingala** et **157 valeurs wolof** contenant au moins un mot français, le plus
+souvent un emprunt technique (`fichier`, `serveur`, `sous-titre`, `classement`,
+`XP`). Ce chiffre dépend de la liste et doit être relu par des locuteurs ; ce
+n'est pas une mesure de qualité native.
+Les variables d'interpolation sont, elles, contrôlées dans les valeurs brutes
 comme dans le rendu (`tests/i18nPlaceholders.test.ts`).
 Plusieurs écrans visibles ont été relus et corrigés (accueil, Shadow,
 LSF, boutique, réglages, classement, mémoire), mais les modales secondaires

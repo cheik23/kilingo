@@ -33,7 +33,7 @@ import { getValidationCopy } from "./i18n.validation";
 import { getAdultCopy } from "./i18n.adult";
 import { getShadowCopy } from "./i18n.shadow";
 import { getAtlasUiCopy } from "./i18n.atlas";
-import { COMPLETION, normalizeCompletionPlaceholders } from "./i18n.completion";
+import { COMPLETION } from "./i18n.completion";
 import { normalizePlaceholders } from "./i18n.placeholders";
 import { setScreenCopyLang } from "./i18n.screen";
 import { de as deCore, pt as ptCore, ja as jaCore } from "./i18n.interface";
@@ -898,9 +898,6 @@ export function ensureDictionaryOverlays(): void {
   if (overlaysApplied) return;
   overlaysApplied = true;
   applyDictionaryOverlays();
-  // Normalise aussi les valeurs brutes de la complétion : un test peut les
-  // inspecter avant l'interpolation finale.
-  normalizeCompletionPlaceholders(frenchDictionaryEntries());
 }
 
 function applyDictionaryOverlays(): void {

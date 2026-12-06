@@ -249,7 +249,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Rehearsal in progress…"
  },
  "es": {
-  "Que signifie « {expression} » ?": "¿Qué significa \"{expresión}\"?",
+  "Que signifie « {expression} » ?": "¿Qué significa \"{expression}\"?",
   "3-20 caractères requis": "Se requieren de 3 a 20 caracteres",
   "Réponse non comptée — réessaie dans un instant.": "La respuesta no se cuenta. Inténtalo de nuevo en un momento.",
   "Expression du jour": "Expresión del día",
@@ -372,7 +372,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Ensayo en curso…"
  },
  "zh": {
-  "Que signifie « {expression} » ?": "“{表达式}”是什么意思？",
+  "Que signifie « {expression} » ?": "“{expression}”是什么意思？",
   "3-20 caractères requis": "需要 3-20 个字符",
   "Réponse non comptée — réessaie dans un instant.": "响应未计入 — 稍后再试。",
   "Expression du jour": "当日表达",
@@ -495,7 +495,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️排练中……"
  },
  "ar": {
-  "Que signifie « {expression} » ?": "ماذا يعني \"{تعبير}\"؟",
+  "Que signifie « {expression} » ?": "ماذا يعني \"{expression}\"؟",
   "3-20 caractères requis": "مطلوب 3-20 حرفًا",
   "Réponse non comptée — réessaie dans un instant.": "لم يتم احتساب الرد - حاول مرة أخرى بعد قليل.",
   "Expression du jour": "التعبير عن اليوم",
@@ -618,7 +618,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ جاري التدريب..."
  },
  "ru": {
-  "Que signifie « {expression} » ?": "Что означает «{выражение}»?",
+  "Que signifie « {expression} » ?": "Что означает «{expression}»?",
   "3-20 caractères requis": "Требуется 3-20 символов",
   "Réponse non comptée — réessaie dans un instant.": "Ответ не засчитан — повторите попытку через минуту.",
   "Expression du jour": "Выражение дня",
@@ -987,7 +987,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Ba répétitions ezali kosalama..."
  },
  "ha": {
-  "Que signifie « {expression} » ?": "Menene ma'anar \"{bayani}\"?",
+  "Que signifie « {expression} » ?": "Menene ma'anar \"{expression}\"?",
   "3-20 caractères requis": "Ana buƙatar haruffa 3-20",
   "Réponse non comptée — réessaie dans un instant.": "Ba a ƙidaya martani ba - sake gwadawa nan da ɗan lokaci.",
   "Expression du jour": "Bayyanar ranar",
@@ -1110,7 +1110,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Ana ci gaba da karatun…"
  },
  "yo": {
-  "Que signifie « {expression} » ?": "Kini \"{ikosile}\" tumọ si?",
+  "Que signifie « {expression} » ?": "Kini \"{expression}\" tumọ si?",
   "3-20 caractères requis": "3-20 ohun kikọ ti a beere",
   "Réponse non comptée — réessaie dans un instant.": "Idahun ko ka - gbiyanju lẹẹkansi ni iṣẹju kan.",
   "Expression du jour": "Ikosile ti awọn ọjọ",
@@ -1479,7 +1479,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Repetition en cours..."
  },
  "de": {
-  "Que signifie « {expression} » ?": "Was bedeutet „{Ausdruck}“?",
+  "Que signifie « {expression} » ?": "Was bedeutet „{expression}“?",
   "3-20 caractères requis": "3-20 Zeichen erforderlich",
   "Réponse non comptée — réessaie dans un instant.": "Antwort wurde nicht gezählt – versuchen Sie es gleich noch einmal.",
   "Expression du jour": "Ausdruck des Tages",
@@ -1602,7 +1602,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Probe läuft…"
  },
  "pt": {
-  "Que signifie « {expression} » ?": "O que significa “{expressão}”?",
+  "Que signifie « {expression} » ?": "O que significa “{expression}”?",
   "3-20 caractères requis": "São necessários 3 a 20 caracteres",
   "Réponse non comptée — réessaie dans un instant.": "Resposta não contabilizada. Tente novamente em alguns instantes.",
   "Expression du jour": "Expressão do dia",
@@ -1725,7 +1725,7 @@ export const SCREEN_EXTRA: Record<string, Record<string, string>> = {
   "🗣️ Répétition en cours…": "🗣️ Ensaio em andamento…"
  },
  "ja": {
-  "Que signifie « {expression} » ?": "「{式}」とはどういう意味ですか?",
+  "Que signifie « {expression} » ?": "「{expression}」とはどういう意味ですか?",
   "3-20 caractères requis": "3～20文字が必要です",
   "Réponse non comptée — réessaie dans un instant.": "応答はカウントされません - しばらくしてからもう一度お試しください。",
   "Expression du jour": "その日の表情",

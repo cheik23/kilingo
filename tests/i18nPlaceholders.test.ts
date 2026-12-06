@@ -7,6 +7,7 @@ import {
   translateFor,
 } from "../src/lib/i18n";
 import { COMPLETION } from "../src/lib/i18n.completion";
+import { normalizePlaceholders } from "../src/lib/i18n.placeholders";
 import { SCREEN_COPY, setScreenCopyLang, tx } from "../src/lib/i18n.screen";
 import { SCREEN_EXTRA } from "../src/lib/i18n.screen.extra";
 import { SCREEN_FIXES } from "../src/lib/i18n.screen.fixes";
@@ -45,7 +46,6 @@ describe("interpolation des traductions", () => {
   });
 
   test("les valeurs brutes de la complétion portent les variables françaises", () => {
-    ensureDictionaryOverlays();
     const french = frenchDictionaryEntries();
     for (const lang of SUPPORTED_UI_LANGS) {
       if (lang === "fr") continue;
@@ -71,6 +71,32 @@ describe("interpolation des traductions", () => {
         title: "Badge",
       }),
     ).toBe("Badge に対して 5 を超える");
+  });
+
+  test("un nom correct déjà présent est réservé avant de remplacer l'inconnu", () => {
+    expect(normalizePlaceholders("{a} et {b}", "{x} puis {a}")).toBe(
+      "{b} puis {a}",
+    );
+  });
+
+  test("les valeurs brutes des libellés d'écran portent les variables françaises", () => {
+    const french = {
+      ...SCREEN_EXTRA.fr,
+      ...SCREEN_COPY.fr,
+      ...SCREEN_FIXES.fr,
+    };
+    for (const map of [SCREEN_COPY, SCREEN_EXTRA, SCREEN_FIXES]) {
+      for (const lang of SUPPORTED_UI_LANGS) {
+        if (lang === "fr") continue;
+        for (const [key, value] of Object.entries(map[lang] ?? {})) {
+          const expected = variables(french[key] ?? "");
+          if (expected.length === 0) continue;
+          expect(new Set(variables(value)), `${lang}.raw-screen:${key}`).toEqual(
+            new Set(expected),
+          );
+        }
+      }
+    }
   });
 
   test("chaque variable des libellés d'écran est conservée", () => {
