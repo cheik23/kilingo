@@ -182,6 +182,31 @@ bundle sans désactiver la protection :
 Sans ce secret, l'étape `ui.frontend-heberge` est signalée `SKIP` et la
 recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
 
+## Parcours navigateur locaux (6 décembre 2026)
+
+En plus de la recette API, cinq parcours Playwright tournent sur le build de
+production servi en local (`vite preview`, backend Development) avec une
+**vraie session invitée** — aucun e-mail, aucune clé externe :
+
+| Fichier | Ce qui est réellement exercé | État |
+|---|---|---|
+| `tests/e2e-local/profile.e2e.ts` | profil, édition du pseudo (3–20), objectif quotidien, préférences, focus de langue, isolation de deux invités | PASS |
+| `tests/e2e-local/learning.e2e.ts` | recherche, fiche, favori persistant, ajout SRS, tirage, révision « Acquis », reprise après reload, quiz 5/5 | PASS |
+| `tests/e2e-local/invite.e2e.ts` | lien réel, filleul rattaché et visible, code invalide, isolation des filleuls | PASS |
+| `tests/e2e-local/ai.e2e.ts` | personnage + scénario, création de conversation, envoi, repli « IA indisponible », relecture serveur du fil | PASS (repli = `GROQ_API_KEY` absente) |
+| `tests/e2e-local/media.e2e.ts` | quatre modules du Media Hub, bibliothèque/historique/favoris, fiche inconnue, aucune exception JS | PASS (intégrations externes non exercées) |
+| `tests/e2e-local/premium.e2e.ts` | compte gratuit, configuration prestataire absente, checkout refusé sans clé, webhook non signé refusé | PASS (aucun paiement) |
+
+Le plafond de 10 nouvelles cartes/jour est prouvé dans
+`tests/srs.integration.test.ts` (12 cartes éligibles → 10 tirées, puis 0) ;
+la révocation est prouvée dans `tests/sessionsRevocation.integration.test.ts`
+(propriétaire, autre compte, anonyme, jetons tournés).
+
+**Non testé sur appareil physique** : iPhone/Safari réels et installation PWA
+sur l'écran d'accueil ; seuls Chromium et son émulation sont exercés. Les
+intégrations Deezer/YouTube/TMDB, Groq (traduction, Whisper) et Lemon Squeezy
+restent dépendantes de clés externes absentes.
+
 ## Limites connues
 
 - Pas de navigateur : la recette ne clique pas dans l'interface. Elle prouve
@@ -199,7 +224,7 @@ recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
 - La Preview et son backend doivent rester en place ; la recette ne déploie,
   ne seed et ne migre rien.
 
-## État du déploiement Development (2026-12-05)
+## État du déploiement Development (2026-12-06)
 
 - `JWT_PRIVATE_KEY` et `JWKS` sont installés sur `whimsical-kookabura-560`
   (paire RSA 2048, PKCS8 + JWK public, correspondance vérifiée en signant puis

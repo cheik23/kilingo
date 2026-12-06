@@ -6,7 +6,10 @@
 > **La Production (`formal-vulture-518`) est hors périmètre et interdite** dans toute
 > procédure décrite ici (voir §11).
 >
-> Dernière vérification : **5 décembre 2026**, commit `220de8c`, Convex CLI `1.46.0`.
+> Dernière vérification : **6 décembre 2026**, commit `f60557b`, Convex CLI `1.46.0`.
+> La paire `JWT_PRIVATE_KEY` / `JWKS` a depuis été installée sur Development et
+> vérifiée (signature + relecture du JWKS) ; les permissions d'export, de lecture
+> de données et de lecture des variables restent, elles, refusées à la clé.
 
 Ce document distingue systématiquement :
 
@@ -97,7 +100,7 @@ permissions actuelles. **Ne pas supposer qu'une sauvegarde automatique existe.**
 | `convex import` | `deployment:data:write` + cible dev | **Non disponible** : la clé n'a aucun droit d'écriture de données ; non exécuté (aucune archive à importer) |
 | `convex deployment create` | session compte Convex (`convex login`) | **Non** : pas de session interactive ; non tenté (inutile sans droit d'import) |
 | Export depuis le tableau de bord | compte Convex propriétaire du projet | **Non** depuis cet environnement |
-| `convex env set` / `env list` | `deployment:env:write` / `:view` | **Non** (refusé) |
+| `convex env set` / `env list` | `deployment:env:write` / `:view` | **Partiel** : `env:write` accordé, `env:view` refusé (`You do not have permission … deployment:env:view`) |
 
 Deux voies autorisées, au choix, pour débloquer la sauvegarde :
 
@@ -178,9 +181,16 @@ aucune donnée personnelle, seulement des compteurs).
 
 ### 5.3 Comparaison avec l'état restauré
 
-Comparer, pour 3 tables témoins (par exemple `users`, `slang`, `learningCards`), le
-nombre de documents de l'export et celui du déploiement restauré (§7). Un écart doit
-être expliqué (rétention, purge, écriture postérieure à l'export).
+Comparer, pour 3 tables témoins (par exemple `users`, `slangExpressions`,
+`srsCards`), le nombre de documents de l'export et celui du déploiement restauré
+(§7). Un écart doit être expliqué (rétention, purge, écriture postérieure à
+l'export).
+
+Tables sensibles à contrôler explicitement après restauration : `users`,
+`authSessions`, `authRefreshTokens`, `authAccounts` (les sessions restaurées
+peuvent rester valides ; les invalider est une décision de sécurité à prendre),
+`srsCards`, `learningSessions`, `favorites`/`slangFavorites`, `referrals` et
+`subscriptions` (aucune valeur de paiement, seulement un statut).
 
 ---
 
@@ -258,7 +268,7 @@ refusé (§2.1). Ils sont donc **NON TESTÉS**, pas « conformes ».
 | `SITE_URL` | origine publique du frontend, validée par Convex Auth | Variables du déploiement Convex (dashboard) | Doit être **exactement** l'origine Preview/Production servie |
 | `FREEBUFF_EMAIL_OTP_API_KEY` | clé du fournisseur OTP (`src/convex/auth/emailOtp.ts`) | Variables du déploiement Convex | Absente ⇒ l'envoi OTP échoue explicitement |
 | `JWKS` | clé **publique** servie sur `/.well-known/jwks.json` | Variables du déploiement Convex | Doit correspondre à la clé privée |
-| `JWT_PRIVATE_KEY` | signature RS256 des jetons de session | Variables du déploiement Convex | **Absente sur Development au 05/12/2026** : `auth:signIn` → `Missing environment variable JWT_PRIVATE_KEY` (VÉRIFIÉ) |
+| `JWT_PRIVATE_KEY` | signature RS256 des jetons de session | Variables du déploiement Convex | **Installée et vérifiée au 06/12/2026** (jeton signé puis vérifié contre le JWKS publié) ; à rétablir avec `JWKS` lors d'une restauration |
 | `CONVEX_SITE_URL` | fourni par Convex (routes HTTP) | — | Ne **jamais** le confondre avec `SITE_URL` |
 
 Règles :
@@ -294,6 +304,16 @@ Règles :
 
 - **Aucune sauvegarde automatique vérifiée** : la perte du déploiement Development
   entraînerait la perte des comptes, progressions, favoris et médias téléversés.
+- **Données non couvertes par un export de base** : secrets/variables (couche 4),
+  configuration Vercel (couche 5), et tout ce qui vit uniquement chez un
+  prestataire (abonnements Lemon Squeezy, OTP). Un export ne remplace ni les
+  secrets ni la configuration d'hébergement.
+- **Sessions restaurées** : un export contient `authSessions` et
+  `authRefreshTokens`. Après une restauration, décider explicitement de les
+  conserver (continuité) ou de les purger (invalidation de toutes les sessions) ;
+  ne jamais laisser ce choix implicite.
+- **Médias volumineux** : `--include-file-storage` est obligatoire, et la taille
+  d'un export complet n'a jamais été mesurée (aucun export réussi).
 - Les **seeds ne reconstruisent que le catalogue** (6 601 fiches vérifiées par
   `bun run verify:seeds`) : ils ne remplacent **jamais** une sauvegarde de données
   utilisateur.
@@ -348,4 +368,6 @@ vérifie sur un environnement isolé, jamais en écrasant la Production.
 | Contrôle des données | `deployment:data:view` absent | Même clé ou tableau de bord |
 | Restauration réelle isolée | création d'environnement + `deployment:data:write` indisponibles | Session compte Convex (`convex login`) ou clé écriture, sur un déploiement **dev** neuf |
 | Rétention / sauvegardes plateforme | tableau de bord inaccessible | Relever la politique de rétention affichée dans le projet Convex |
-| `JWT_PRIVATE_KEY` / `JWKS` | variables absentes du déploiement Development | Les poser dans *Settings → Environment Variables* (paire générée ensemble) |
+| Lecture des variables | `deployment:env:view` absent de la clé | Accord requis pour inventorier les secrets avant une reprise |
+| `FREEBUFF_EMAIL_OTP_API_KEY` | absente du déploiement Development | La poser dans *Settings → Environment Variables* (aucune valeur inventée) |
+| `JWT_PRIVATE_KEY` / `JWKS` | installées le 06/12/2026 | Rien à faire sur Development ; les rétablir sur tout environnement restauré |
