@@ -4138,15 +4138,23 @@ export function normalizePlaceholders(
 ): string {
   const expected = placeholders(source);
   if (expected.length === 0) return translated;
-  let index = 0;
-  // Remplace les noms traduits dans l'ordre, puis ajoute les variables que
-  // la traduction aurait supprimées. Jamais de français imposé pour autant.
-  const rewritten = translated.replace(/\{[^}]+\}/g, () =>
-    index < expected.length ? `{${expected[index++]}}` : "",
-  );
-  if (index === expected.length) return rewritten;
-  const missing = expected.slice(index).map((name) => `{${name}}`).join(" ");
-  return `${rewritten.trim()} ${missing}`.trim();
+  const used = new Set<string>();
+  const rewritten = translated.replace(/\{([^}]+)\}/g, (_match, raw: string) => {
+    const name = raw.trim();
+    // Un nom déjà correct est conservé, même si la langue a réordonné la
+    // phrase : renommer par position inverserait les valeurs (5 / Badge).
+    if (expected.includes(name)) {
+      used.add(name);
+      return `{${name}}`;
+    }
+    const replacement = expected.find((candidate) => !used.has(candidate));
+    if (!replacement) return "";
+    used.add(replacement);
+    return `{${replacement}}`;
+  });
+  const missing = expected.filter((name) => !used.has(name));
+  if (missing.length === 0) return rewritten;
+  return `${rewritten.trim()} ${missing.map((name) => `{${name}}`).join(" ")}`.trim();
 }
 
 export function translateFor(

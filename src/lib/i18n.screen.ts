@@ -7385,13 +7385,21 @@ export function setScreenCopyLang(lang: string): void {
 function withFrenchPlaceholders(source: string, translated: string): string {
   const expected = [...source.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
   if (expected.length === 0) return translated;
-  let index = 0;
-  const rewritten = translated.replace(/\{[^}]+\}/g, () =>
-    index < expected.length ? `{${expected[index++]}}` : "",
-  );
-  if (index === expected.length) return rewritten;
-  const missing = expected.slice(index).map((name) => `{${name}}`).join(" ");
-  return `${rewritten.trim()} ${missing}`.trim();
+  const used = new Set<string>();
+  const rewritten = translated.replace(/\{([^}]+)\}/g, (_match, raw: string) => {
+    const name = raw.trim();
+    if (expected.includes(name)) {
+      used.add(name);
+      return `{${name}}`;
+    }
+    const replacement = expected.find((candidate) => !used.has(candidate));
+    if (!replacement) return "";
+    used.add(replacement);
+    return `{${replacement}}`;
+  });
+  const missing = expected.filter((name) => !used.has(name));
+  if (missing.length === 0) return rewritten;
+  return `${rewritten.trim()} ${missing.map((name) => `{${name}}`).join(" ")}`.trim();
 }
 
 export function tx(

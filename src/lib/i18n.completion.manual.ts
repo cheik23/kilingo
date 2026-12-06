@@ -21,6 +21,30 @@ export const COMPLETION_MANUAL: Record<string, Record<string, string>> = {
     "mediaHub.platforms": "Ba nzela ya media",
     "mediaHub.legendPlatforms":
       "Ba nzela ya media: ba liste, ba video na ba eloko oyo ebetamaka na Deezer, YouTube na TMDB — eloko moko te ebombami.",
+    "mediaHub.tabs.screen": "Ba Films / Sériɛ",
+    "media.tabs.screen": "🎬 Ba Films / Sériɛ",
+    "media.panelEmpty":
+      "Salelá « Tala media oyo » to kotisa SRT/VTT mpo na kotondisa etanda oyo.",
+    "media.searchSerie": "Sériɛ moko... (ndakisa Peaky Blinders, Mr Robot)",
+    "media.emptySeries":
+      "Tala etape moko na nzela ya makomi ya nse na yango",
+    "media.emptySeriesHint":
+      "Pona sériɛ moko, zua .srt ya etape, mpe tala oyo etikali.",
+    "media.transcribeLong": "Kokoma (eloko ya molai).",
+    "media.stepDownload": "Kozwa eloko...",
+    "leaderboard.fullRanking": "Molɔngɔ mobimba · 11 na 100",
+    "review.nothingHint":
+      "Deck na yo ezali na ntango. Yeba ba expression ya sika to ba contenus ya shadow.",
+    "bridges.loading": "Kofungola ba pont culturel...",
+    "customization.eyebrow": "Bokɔti na yo",
+    "atlas.ui.slangRegister": "Argot & kokoma",
+    "space.rpm.fallback": "Studio 3D ezo charger te na kotala oyo.",
+    "invite.yourLink": "Nzela ya invitation na yo",
+    "invite.empty": "Moto moko te nanu. Kabola nzela na yo.",
+    "invite.qrHint": "Fungola nzela mpe sangana na biso.",
+    "shadow.panelLabel": "Makomi ya nse ebongisami",
+    "shadow.subtitles": "Makomi ya nse",
+    "shadow.noSubtitles": "Makomi ya nse te pona media oyo.",
     "theme.title": "Langi ya mbongwana",
     "leaderboard.emptyBody": "Longa XP na pɔsɔ oyo po ozua esika ya liboso.",
     "achievements.title": "Ba mbano",
@@ -78,6 +102,37 @@ export const COMPLETION_MANUAL: Record<string, Record<string, string>> = {
     "mediaHub.platforms": "Jumtukaay",
     "mediaHub.legendPlatforms":
       "Jumtukaay yi: tablo yi, wideo yi ak mbind yi ñuy woote ci Deezer, YouTube ak TMDB — dara ñu denc.",
+    "mediaHub.tabs.screen": "Filmu / Seri",
+    "media.tabs.screen": "🎬 Filmu / Seri",
+    "media.searchSerie": "Benn seri... (lu melni Peaky Blinders, M. Robot)",
+    "media.emptySeries": "Xoolat benn episod ci mbindu suuf",
+    "leaderboard.fullRanking": "Njiit bu mat · 11 ci 100",
+    "media.transcribeLong": "Bind (mbind bu gudd)",
+    "media.stepDownload": "Yebbi mbind bi...",
+    "invite.empty": "Ba tay kenn. Séddoo sa jokkoo.",
+    "invite.qrHint": "Ubbi jokkoo bi nga bokk ci nun.",
+    "memory.empty":
+      "Ba leegi sa miir amul dara — jàngal expression yi ci Discovery walla Search.",
+    "shadow.panelLabel": "Mbindu suuf buñ boole",
+    "shadow.subtitles": "Mbindu suuf",
+    "shadow.noSubtitles": "Amul mbindu suuf ngir media bii.",
+    "shadow.completeDescription": "{n} mbindu suuf buñ boole",
+    "shadow.sourceVideoSubs": "mbindu suuf wideo",
+    "shadow.sourceVideoSubsRecovered": "Mbindu suuf wideo yiñ jëlee",
+    "shadow.stagePublish": "Publikasooŋ mbindu suuf...",
+    "shadow.srtReplaceTitle":
+      "Dugalal ab mbind SRT/VTT ngir wecci mbindu suuf yii",
+    "shadow.uploadTooLarge":
+      "Mbind bi dafa yaatu lool ({mb} MB) — yam ci 64 MB. Dagg audio bi wala nga soppi ko ci MP3 balaa ngay jéemaat.",
+    "shadow.notMediaFile":
+      "“{tur}” du mbind audio walla wideo. Tannal benn MP3, MP4, WAV, MOV...",
+    "shadow.audioFileTitle": "Mbind audio",
+    "shadow.chooseAnotherFile": "Tannal beneen mbind",
+    "shadow.ytSubsRecovering": "Defaraat mbindu suuf YouTube...",
+    "shadow.linkSavedYt":
+      "Jokkoo biñ denc — mbindu suuf YouTube ñu ngi ci defaraat",
+    "shadow.directLimited":
+      "Woofté direct liir — jëfandikoo « Yebbi mbind » ngir xool bu mat.",
     "theme.title": "Tema bu soppi",
     "achievements.title": "Njureef",
     "achievements.filters": "Segg njureef yi",

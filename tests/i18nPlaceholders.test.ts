@@ -26,15 +26,35 @@ describe("interpolation des traductions", () => {
       for (const key of keys) {
         const expected = variables(french[key]);
         const template = translateFor(lang, key);
-        expect(variables(template), `${lang}.${key}`).toEqual(expected);
-        const rendered = translateFor(
-          lang,
-          key,
-          Object.fromEntries(expected.map((name) => [name, "X"])),
+        // L'ordre peut changer avec la grammaire ; l'ensemble des variables
+        // doit être exactement celui du français.
+        expect(new Set(variables(template)), `${lang}.${key}`).toEqual(
+          new Set(expected),
         );
+        const values = Object.fromEntries(
+          expected.map((name, index) => [name, `VAL${index}`]),
+        );
+        const rendered = translateFor(lang, key, values);
         expect(rendered, `${lang}.${key}`).not.toContain("{");
+        for (const value of Object.values(values)) {
+          expect(rendered, `${lang}.${key}`).toContain(value);
+        }
       }
     }
+  });
+
+  test("une langue qui réordonne les variables garde leur nom sémantique", () => {
+    // Le japonais place {title} avant {x} ; renommer par position inverserait
+    // « Badge » et « 5 ». Les noms restent donc ceux de la source.
+    expect(translateFor("ja", "achievementReminders.almost")).toBe(
+      "{title} に対して {x} を超える",
+    );
+    expect(
+      translateFor("ja", "achievementReminders.almost", {
+        x: 5,
+        title: "Badge",
+      }),
+    ).toBe("Badge に対して 5 を超える");
   });
 
   test("chaque variable des libellés d'écran est conservée", () => {
@@ -50,8 +70,8 @@ describe("interpolation des traductions", () => {
       setScreenCopyLang(lang);
       for (const key of keys) {
         const template = tx(key);
-        expect(variables(template), `${lang}.tx:${key}`).toEqual(
-          variables(french[key]),
+        expect(new Set(variables(template)), `${lang}.tx:${key}`).toEqual(
+          new Set(variables(french[key])),
         );
       }
     }

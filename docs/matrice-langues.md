@@ -51,6 +51,21 @@ signal restant est le faux positif allemand ci-dessus, revu manuellement :
 « Pause », « Prof », « Slang » et « Studieren » sont des mots allemands ou des
 emprunts affichés dans une phrase allemande.
 
+### Qualité brute, pas seulement couverture de clés
+
+Un compteur de clés non vides ne prouve pas une langue naturelle. Une
+détection lexicale des valeurs brutes trouve encore **105 valeurs lingala**
+et **55 valeurs wolof** contenant au moins un mot français, le plus souvent un
+emprunt technique (`fichier`, `serveur`, `sous-titre`, `classement`, `XP`).
+Plusieurs écrans visibles ont été relus et corrigés (accueil, Shadow,
+LSF, boutique, réglages, classement, mémoire), mais les modales secondaires
+et certains états vides gardent des formulations hybrides. La matrice
+ci-dessus mesure la **couverture**, pas une validation par un locuteur natif.
+
+Les parcours Shadow et les captures mobiles sont des preuves séparées :
+`tests/e2e-local/shadow-full.e2e.ts`, `tests/e2e-local/mobile-player.e2e.ts`
+et `artifacts/` (non versionné).
+
 ## 3. Ce qui a été traduit dans cette clôture
 
 - **Complétion de masse** : 1 097 clés françaises par langue, y compris les
