@@ -21,12 +21,13 @@ destructif n'a été effectué ; les travaux antérieurs ont été conservés.
 
 | Rôle | Commit |
 |---|---|
-| Correctifs et tests | `3b1c5541225d911c64bf22249adbab10d5408ddf` — `fix(i18n): traduire la page de connexion dans les neuf langues` |
+| Correctifs et tests | `0702bc5c5ed626d76a4c1343a9d8ba97dcef1e70` — `fix(i18n): ne plus ouvrir la porte pendant la restauration de session` |
 | Documentation de clôture | ce commit (voir `git log -1`) |
 
 La branche a été poussée sur `origin` ; ce commit correspond au déploiement
-Preview Vercel `3b1c554` (deployment `dpl_CaY94jAP1D8FUUX3mGdWaw1sZtyd`,
-état READY, alias de branche assigné).
+Preview Vercel `0702bc5` (deployment `dpl_HMa3RTtp8zC4dymosNuQzwRSAFQh`,
+état READY, alias de branche assigné). Les correctifs cumulés de la clôture
+sont `ef14b6f`, `fa2f3c3`, `3b1c554` et `0702bc5`.
 
 ## 3. État de la branche
 
@@ -110,6 +111,15 @@ Vercel et documentation de sauvegarde/restauration.
 - Matrice de couverture générée par script (littéraux d'une seule ligne) et
   documentée ; aucune langue déclarée complète à tort.
 
+Trois audits indépendants successifs ont été réalisés (`fa2f3c3`, puis
+`5208a85`, puis `abb0474`). Ils ont
+fait corriger : le rapport périmé et ses chiffres, le libellé de fermeture des
+dialogues, le helper E2E dépendant du français, le lien entre les raisons
+d'Atlas et le moteur, la mesure de la matrice, la page de connexion entière
+et le flash de la porte pour une session restaurée. La traduction des écrans
+secondaires (médias, openverse, tableaux de bord) reste hors de cette passe et
+est documentée comme repli français.
+
 ## 8. Fichiers modifiés
 
 `src/lib/i18n.shadow.ts`, `src/lib/i18n.atlas.ts`,
@@ -148,17 +158,17 @@ Vercel et documentation de sauvegarde/restauration.
   catalogue anonyme refusé, job propriétaire isolé, quota Shadow par fuseau,
   déconnexion avec refus du refresh, bundle lié au Development.
 
-## 10. Tests exécutés (commit `3b1c554`)
+## 10. Tests exécutés (commit `0702bc5`)
 
 | Commande | Résultat |
 |---|---|
 | `bun run typecheck` | **PASS** (0 erreur) |
 | `bun test` | **PASS** — 829 pass / 2 skip / 0 fail (54 fichiers, 16,3 s) |
-| `bun run build` | **PASS** — Vite en 25,6 s ; `dist` 55 Mo, index 1,88 Mo / 587 kB gzip |
+| `bun run build` | **PASS** — Vite en 29,7 s ; `dist` 55 Mo, index 1,88 Mo / 587 kB gzip |
 | `bun run verify:honesty` | **PASS** — 0 écart |
 | `bun run verify:seeds` | **PASS** — 6 601 entrées, 6 601 slugs uniques |
 | `bun run verify:preview` | **PASS partiel** — 15 PASS / 0 FAIL / 1 SKIP, code 3 (dépendance de vérification e-mail) |
-| `playwright test -c playwright.local.config.ts` | 72 PASS / 1 FAIL (OTP bloqué) / 131 SKIP, 5,7 min |
+| `playwright test -c playwright.local.config.ts` | 72 PASS / 1 FAIL (OTP bloqué) / 131 SKIP, 6,1 min |
 | `playwright test -c playwright.media.config.ts` | **PASS** — 15/15 |
 | `test:e2e:preview` (parcours invité + garde-fous) | **PASS** — 6/6 sur la Preview hébergée |
 | `test:e2e:preview` (spec OTP complète) | **FAIL explicite** — refus du fournisseur en quelques secondes, classé BLOCKED |
@@ -184,10 +194,10 @@ concernent pas (exécution unique par projet dédié), pas des tests évités.
 
 ## 15. Résultats de la CI
 
-Workflow `verify.yml` sur `3b1c554` (run 77, id 47655061645) : **succès**,
+Workflow `verify.yml` sur `0702bc5` (run 79, id 47657048996) : **succès**,
 deux jobs verts — `verify` (assertions premium, unicité des slugs, typecheck,
 829 tests, build) et « Responsive, mobile émulé et PWA » (dix largeurs, PWA
-hors ligne). Le workflow `preview-e2e.yml` (run 30, id 47655265280) échoue à
+hors ligne). Le workflow `preview-e2e.yml` (run 32, id 47657257180) échoue à
 ses deux étapes (recette API et navigateur). Ce commit contient la traversée
 de la porte par la spec navigateur ; la recette restante dépend de la
 vérification e-mail absente, comme le montrent les exécutions locales et
@@ -199,7 +209,8 @@ explicite.
 
 ## 16. État du déploiement Preview
 
-Preview du commit `3b1c554` : déploiement Vercel READY, alias de branche
+Preview du commit `0702bc5` (deployment `dpl_HMa3RTtp8zC4dymosNuQzwRSAFQh`) :
+déploiement Vercel READY, alias de branche
 `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` assigné. Le chunk
 `Auth` servi par la Preview contient les libellés anglais et français, ainsi
 que la borne d'authentification. Sur cette Preview : garde-fous de cible 4/4
