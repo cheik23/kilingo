@@ -55,6 +55,19 @@ async function seek(page: Page, t: number) {
   await expect
     .poll(async () => (await state(page)).time, { timeout: 5_000 })
     .toBeCloseTo(t, 1);
+  // `currentTime` change avant les événements `seeking`/`seeked` : le texte
+  // affiché est mis à jour par l'horloge au tick suivant. Attendre le temps
+  // RENDU évite de lire un état d'une frame antérieure (le test porte sur
+  // le texte, pas sur la rapidité de la boucle rAF).
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() =>
+          Number(document.getElementById("root")?.dataset.time ?? "NaN"),
+        ),
+      { timeout: 5_000 },
+    )
+    .toBeCloseTo(t, 1);
 }
 
 async function play(page: Page) {
