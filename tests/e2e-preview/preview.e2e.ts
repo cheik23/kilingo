@@ -11,6 +11,7 @@ import {
   expectNoBrowserErrors,
   test,
 } from "./fixtures";
+import { dismissInterfaceLanguageGate } from "../e2e-local/guestSession";
 import { listMailIds, mailToken, waitForOtp } from "./mail";
 import {
   BYPASS_SECRET,
@@ -109,6 +110,10 @@ async function signInThroughUi(page: Page): Promise<void> {
   const since = Date.now();
 
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  // Première ouverture : la porte de langue rend la page inerte. Sans la
+  // fermer, `fill` attend jusqu'au timeout du test (180 s) sans jamais
+  // atteindre la demande OTP.
+  await dismissInterfaceLanguageGate(page);
   assertNotSso(page);
   await expect(
     page.getByRole("heading", { name: /Entre dans le mouvement/i }),

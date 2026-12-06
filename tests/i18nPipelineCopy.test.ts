@@ -8,6 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { CORRECTION_REASONS } from "../src/lib/atlasLinguistics";
 import {
   getAtlasReasonCopy,
   translateAtlasReason,
@@ -41,6 +42,21 @@ describe("Atlas — raisons de correction traduites", () => {
       for (const key of REASON_KEYS) {
         expect(copy[key], `${lang}.${key}`).toBeTruthy();
         expect(copy[key].trim().length, `${lang}.${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("toutes les raisons du moteur sont couvertes par le mapping", () => {
+    // Lien direct avec atlasLinguistics : une nouvelle raison non mappée
+    // échoue ici au lieu de retomber silencieusement en français.
+    expect(CORRECTION_REASONS.length).toBeGreaterThanOrEqual(14);
+    for (const lang of LANGS) {
+      for (const reason of CORRECTION_REASONS) {
+        const translated = translateAtlasReason(reason, lang);
+        expect(translated.trim().length, `${lang} · ${reason}`).toBeGreaterThan(0);
+        if (lang !== "fr") {
+          expect(translated, `${lang} · ${reason}`).not.toBe(reason);
+        }
       }
     }
   });

@@ -16,21 +16,32 @@ import { expect, type Page } from "@playwright/test";
  * traverser explicitement.
  */
 export async function dismissInterfaceLanguageGate(page: Page): Promise<void> {
-  const later = page.getByRole("button", { name: /Plus tard/i });
-  const guest = page.getByRole("button", { name: /Continuer en invité/i });
-  // La modale est rendue dès le premier rendu ; on attend quand même l'une
-  // des deux issues (porte ou bouton invité) pour ne pas dépendre du timing
-  // de chargement du bundle.
-  await Promise.race([
-    later.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined),
-    guest.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined),
-  ]);
-  if (await later.isVisible().catch(() => false)) {
-    await later.click();
+  // La porte est identifiable par sa liste de langues, pas par ses libellés :
+  // ceux-ci changent avec `ui_lang` (« Later », « Plus tard », « Später »…).
+  const gate = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("listbox") })
+    .first();
+  const visible = await gate
+    .waitFor({ state: "visible", timeout: 2_500 })
+    .then(() => true)
+    .catch(() => false);
+  if (!visible) return;
+  // Échap ferme la modale sans dépendre de la langue et déclenche le même
+  // enregistrement du choix courant que « Plus tard ».
+  await page.keyboard.press("Escape");
+  const closed = await expect(gate)
+    .toBeHidden({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!closed) {
+    await page
+      .locator('[data-slot="dialog-close"]')
+      .first()
+      .click()
+      .catch(() => undefined);
   }
-  await expect(page.getByRole("dialog").first())
-    .toBeHidden({ timeout: 15_000 })
-    .catch(() => undefined);
+  await expect(gate).toBeHidden({ timeout: 15_000 }).catch(() => undefined);
 }
 
 export async function openGuest(

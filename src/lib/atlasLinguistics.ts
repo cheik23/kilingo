@@ -535,6 +535,19 @@ const SUFFIX_PATTERNS: Array<{ re: RegExp; reason: string }> = [
   { re: /\s+(signification|traduction)\s*\?*$/i, reason: "Formule de recherche retirée." },
 ];
 
+/**
+ * Toutes les raisons de correction réellement produites par le moteur.
+ * Exporté pour que la traduction d'Atlas soit liée à la source : une raison
+ * ajoutée ici sans correspondance fera échouer `tests/i18nPipelineCopy`.
+ */
+export const CORRECTION_REASONS: readonly string[] = Array.from(
+  new Set([
+    ...Object.values(PHRASE_CORRECTIONS).map((rule) => rule.reason),
+    ...PREFIX_PATTERNS.map((rule) => rule.reason),
+    ...SUFFIX_PATTERNS.map((rule) => rule.reason),
+  ]),
+);
+
 function capitalizeFirst(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
