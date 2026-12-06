@@ -15,6 +15,13 @@ test.describe.configure({ mode: "serial" });
 
 // Micro synthétique pour exercer réellement Flow Check (aucun périphérique
 // physique n'existe dans la VM). Le score reste celui du moteur, pas un faux.
+test.beforeEach(({}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "w1280",
+    "parcours Shadow exécuté une seule fois (pas sur les 11 largeurs)",
+  );
+});
+
 test.use({
   permissions: ["microphone"],
   launchOptions: {

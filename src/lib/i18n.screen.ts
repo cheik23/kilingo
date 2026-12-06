@@ -7382,6 +7382,18 @@ export function setScreenCopyLang(lang: string): void {
 
 /** Traduit un libellé français exact ; repli français si absent.
     `params` remplit les jetons `{nom}` après traduction. */
+function withFrenchPlaceholders(source: string, translated: string): string {
+  const expected = [...source.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+  if (expected.length === 0) return translated;
+  let index = 0;
+  const rewritten = translated.replace(/\{[^}]+\}/g, () =>
+    index < expected.length ? `{${expected[index++]}}` : "",
+  );
+  if (index === expected.length) return rewritten;
+  const missing = expected.slice(index).map((name) => `{${name}}`).join(" ");
+  return `${rewritten.trim()} ${missing}`.trim();
+}
+
 export function tx(
   french: string,
   params?: Record<string, string | number>,
@@ -7394,8 +7406,12 @@ export function tx(
     SCREEN_EXTRA.fr?.[french] ??
     SCREEN_FIXES.fr?.[french] ??
     french;
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+  const safe =
+    activeScreenLang === "fr"
+      ? template
+      : withFrenchPlaceholders(french, template);
+  if (!params) return safe;
+  return safe.replace(/\{(\w+)\}/g, (_, key: string) =>
     key in params ? String(params[key]) : `{${key}}`,
   );
 }

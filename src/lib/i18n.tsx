@@ -4125,15 +4125,41 @@ function interpolate(
  * Exportée pour que les tests vérifient le VRAI contenu des dictionnaires
  * (et pas seulement la présence d'un code dans une liste).
  */
+function placeholders(text: string): string[] {
+  return [...text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+}
+
+/** Une traduction automatique peut renommer `{amount}` en `{montant}`.
+    On réinjecte les noms français dans l'ordre ; si le nombre de variables
+    diffère, on préfère le français complet à une interpolation cassée. */
+export function normalizePlaceholders(
+  source: string,
+  translated: string,
+): string {
+  const expected = placeholders(source);
+  if (expected.length === 0) return translated;
+  let index = 0;
+  // Remplace les noms traduits dans l'ordre, puis ajoute les variables que
+  // la traduction aurait supprimées. Jamais de français imposé pour autant.
+  const rewritten = translated.replace(/\{[^}]+\}/g, () =>
+    index < expected.length ? `{${expected[index++]}}` : "",
+  );
+  if (index === expected.length) return rewritten;
+  const missing = expected.slice(index).map((name) => `{${name}}`).join(" ");
+  return `${rewritten.trim()} ${missing}`.trim();
+}
+
 export function translateFor(
   lang: UiLang,
   key: string,
   params?: Params,
 ): string {
   ensureDictionaryOverlays();
+  const source = resolve(fr, key) || key;
   const override = COMPLETION[lang]?.[key]?.trim();
-  const hit = override || resolve(DICTS[lang], key) || resolve(fr, key) || key;
-  return interpolate(hit, params);
+  const hit = override || resolve(DICTS[lang], key) || source;
+  const safe = lang === "fr" ? hit : normalizePlaceholders(source, hit);
+  return interpolate(safe, params);
 }
 
 /* ── Context & provider ────────────────────────────────────────────── */

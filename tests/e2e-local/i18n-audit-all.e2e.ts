@@ -84,10 +84,21 @@ for (const [index, group] of GROUPS.entries()) {
       }
       console.log(`\n[${lang}] ${report.length} route(s) avec français résiduel`);
       for (const r of report) console.log(`${r.route}: ${r.text}`);
+      // Le seul faux positif connu est allemand : « Uni-Pause », « Prof
+      // Slang » et « Studieren » sont du texte allemand. Toute autre route
+      // signalée fait échouer l'audit, même une seule.
+      const unexpected = report.filter(
+        (r) =>
+          !(
+            lang === "de" &&
+            r.route === "/app/conversation" &&
+            /Uni-Pause|Prof Slang|Studieren/.test(r.text)
+          ),
+      );
       expect(
-        report.length,
-        `${lang}: bascule inopérante sur toutes les routes`,
-      ).toBeLessThan(ROUTES.length);
+        unexpected,
+        `${lang}: français résiduel hors faux positif allemand`,
+      ).toEqual([]);
     }
   });
 }

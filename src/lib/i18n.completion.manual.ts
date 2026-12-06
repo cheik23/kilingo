@@ -31,6 +31,10 @@ export const COMPLETION_MANUAL: Record<string, Record<string, string>> = {
     "achievements.categories.streak": "Ba nsinga ya mikolo",
     "achievements.categories.explore": "Bolukiluki",
     "achievements.categories.collect": "Bokɔti",
+    "space.collectionHint": "50 avatar · 15 kofii · 10 lunɛt · 10 mindɛlɛ",
+    "customization.unlock": "Fungola · {amount} 💎",
+    "achievements.subtitle":
+      "Mbano 150 ya kozwa. Etanda moko na moko emonisaka ndenge otamboli.",
     "space.title": "Esika na ngai",
     "space.guest": "Mbala ya bapaya",
     "space.identity": "Nkombo oyo emonanaka",
@@ -43,6 +47,19 @@ export const COMPLETION_MANUAL: Record<string, Record<string, string>> = {
     "space.rpm.useLink": "Salelá nzela oyo",
     "space.rpm.badLink": "Nzela oyo ezali ya avatar Ready Player Me te.",
     "space.rpm.openTab": "Fungola na nzela ya sika",
+  },
+  ha: {
+    "customization.tabs.avatar": "Siffofi",
+    "customization.rarity.rare": "Ba safai ba",
+    "shadow.placeDescription":
+      "Aika tsattsauran ra'ayi, liƙa hanyar haɗi ko rubutu. Fassara ta atomatik, tsinkayar tsinkaya da karatun aiki tare - ba tare da maɓallin biya ba.",
+  },
+  sw: {
+    "space.rpm.studio": "Studio ya avatar",
+  },
+  yo: {
+    "achievements.subtitle":
+      "150 ẹbun lati gba. Ọ̀pá kọ̀ọ̀kan sọ ìtẹ̀síwájú rẹ.",
   },
   wo: {
     "nav.store": "Butik",
