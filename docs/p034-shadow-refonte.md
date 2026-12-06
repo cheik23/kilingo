@@ -2,13 +2,16 @@
 
 Branche : `work/p034-shadow-privacy`
 Base : `a13ce5c5274560441b3186464b560d93403aa61d`
-Commits de la mission : `918352f` (code) et `449c8da` (stabilisation du banc média).
-Ce document et les captures sont ajoutés dans le commit de documentation qui suit.
+Commits de la mission : `918352f` (code), `449c8da` (stabilisation du banc
+média), `eda4f80` (premier rapport), `18e8727` et `7baf6c3` (correctifs), puis le
+commit de documentation courant (rapport et captures finaux).
 
 Toutes les vérifications ci-dessous ont été exécutées le 2026-12-06 dans le
 workspace local, contre le backend **Development** `whimsical-kookabura-560`.
-Aucune requête d'écriture, aucun déploiement et aucune fusion n'a visé la
-Production (`formal-vulture-518`, `kilingo-ten.vercel.app`) ni `main`.
+Des données de test ont été créées uniquement sur ce backend Development
+(comptes invités, textes importés, préférences). Aucune écriture, aucun
+déploiement et aucune fusion n'a visé la Production (`formal-vulture-518`,
+`kilingo-ten.vercel.app`) ni `main`.
 
 ## 1. Diagnostics et causes racines
 
@@ -88,7 +91,11 @@ Cas obligatoire vérifié dans le navigateur, cible anglais :
 - expression corrigée « Comment ça va ? » ;
 - « How are you? » ;
 - variante « How's it going? » ;
-- aucune occurrence de vodka / jus d'orange / cocktail.
+- aucune occurrence de vodka / jus d'orange / cocktail ;
+- interface en anglais : « Corrected expression », « Actual meaning »,
+  « Natural translation », « Verified entry », cible « English » — aucun
+  `ATLAS.UI.*` brut. La raison de correction (« Accents et ponctuation
+  rétablis. ») reste le texte du moteur linguistique, non un libellé d'UI.
 
 ### D. Langue de l'interface
 
@@ -116,11 +123,25 @@ Premium, PWA…). Elles sont maintenant incluses ; un test unitaire le couvre,
 et le navigateur affiche bien « Shadow-Inhalt » / « Übersetzen nach » en
 allemand.
 
-**Limite honnête** : les écrans historiques gardent des libellés français
-codés en dur (carte « Défi du jour » de l'accueil, titres du profil, titres de
-sections des réglages Openverse). La préférence fonctionne, les menus et la
-surface Shadow sont traduits, mais **l'interface entière n'est pas encore
-intégralement traduite**. Ce point n'est pas déclaré PASS.
+**Couverture déclarée honnêtement** : seul `fr` est marqué « complet ».
+`en`, `es`, `zh`, `ar` et `ru` étaient déclarés « full » alors que des écrans
+historiques gardent des libellés français ; ils sont désormais « partiels »,
+comme `de`, `pt`, `ja` et les six langues africaines. Le panneau de réglages et
+la première ouverture affichent cet état, au lieu de promettre une traduction
+exhaustive.
+
+Les libellés de la fiche Atlas (sens, traduction, exemples, variantes, argot,
+contexte culturel, provenance) sont maintenant traduits pour `en`, `es`, `de`,
+`pt`, `ja`, `zh`, `ar` et `ru` via `i18n.atlas.ts`, fusionné sous `atlas.ui`
+(un test couvre ce point de fusion). Les langues africaines retombent
+explicitement sur le français.
+
+**Limite restante** : les raisons de correction d'Atlas, les valeurs de
+registre venant de la base (« courant ») et plusieurs écrans historiques
+(accueil, profil, réglages Openverse) gardent du français. La préférence
+fonctionne, les menus, Shadow et la fiche Atlas sont traduits, mais
+**l'interface entière n'est pas encore intégralement traduite**. Ce point
+reste partiel et n'est pas déclaré PASS.
 
 ### E. Écran turquoise bloqué
 
@@ -142,26 +163,53 @@ indéfiniment.
 
 **Reproduction** : le chunk `Atlas.tsx` a été suspendu volontairement. Le
 navigateur affiche d'abord `data-phase="loading"`, puis après 12 s
-`data-phase="error"`, avec les deux actions. La condition réseau exacte de la
-capture d'origine n'a pas pu être rejouée ; c'est le chemin de blocage commun
-qui est reproduit et corrigé.
+`data-phase="error"`, avec les deux actions. Un chunk **rejeté** (deux échecs
+puis rechargement borné) aboutit à l'`ErrorBoundary` : « Une erreur est
+survenue », « Réessayer » et « Retour à l'accueil », sans pile technique. La
+capture `boot-chunk-error-390.png` montre cet état final ; la condition réseau
+exacte de la capture d'origine n'a pas pu être rejouée.
+
+### F. Corrections issues de l'audit #1
+
+- **Qualité de timeline honnête** : le bandeau ne dit plus « aucun
+  chevauchement » après une réparation. Il s'appuie sur `auditTimeline()` :
+  segments supprimés, chevauchements et fins ajustées déclenchent le message
+  « synchronisation ajustée » ; le cas sain seul affiche le message positif.
+- **Erreur récupérable** : `ErrorBoundary` et `RootErrorBoundary` proposent
+  « Réessayer » et « Retour à l'accueil », sans pile technique ; le chemin de
+  chunk rejeté est couvert par une capture navigateur.
+- **Volume à 320 px** : le contrôle n'est plus masqué sous 380 px
+  (`w-12 min-[380px]:w-14`).
+- **Défilement automatique** : la position est calculée avec
+  `getBoundingClientRect()` dans le bon repère, plus avec `offsetTop`.
+- **YouTube** : la durée réelle remonte par `onDuration` au lieu d'une valeur
+  proxy ; le lecteur affiche la durée du média quand elle est connue.
+- **Dailymotion** : aucun panneau de sous-titres figé à 0:00 ; une notice
+  explicite indique que l'horloge locale n'est pas branchée sur cet embed.
+- **Code mort** : `subsClockRef`, `flowOpen`, `ficheOpen`, l'effet
+  `activeSubtitle` et la durée factice ont été supprimés.
+- **Couverture** : voir D ; les langues non françaises ne sont plus déclarées
+  complètes.
 
 ## 2. Résultats des tests (réels)
 
 | Vérification | Résultat |
 |---|---|
 | `bun run typecheck` | **0 erreur**, code 0 |
-| `bun test` | **807 PASS / 2 SKIP / 0 FAIL**, 809 tests, 50 fichiers |
-| Atlas | **63 PASS** |
+| `bun test` | **810 PASS / 2 SKIP / 0 FAIL**, 812 tests, 51 fichiers |
+| Atlas (moteur + libellés) | **66 PASS** |
 | Timeline sous-titres | **35 PASS** |
 | Horloge média | **10 PASS** |
 | Langue d'interface (dont overlay 15 langues) | **19 PASS** |
-| Build production local | **code 0**, `vite build` 15,03 s |
+| Build production local | **code 0**, `vite build` 11,78 s |
 | Banc média Playwright | **14/14 PASS**, 3 exécutions consécutives |
 | Responsive navigateur (320/360/375/390/414/768/1280) | aucun débordement horizontal, aucun contrôle hors écran |
 | Atlas navigateur, cible EN | corrigé + « How are you? » + « How's it going? », aucune mention cocktail |
 | Allemand navigateur | « Shadow-Inhalt », « Übersetzen nach », conservé après reload |
 | Boot suspendu | `loading` → `error` après 12 s, Réessayer + accueil présents |
+| Chunk rejeté | `ErrorBoundary` récupérable, Réessayer + accueil, aucune stack |
+| Langue d'interface | bascule FR→EN réelle ; toast « Interface language saved » en anglais |
+| Atlas EN | libellés traduits, cible « English », aucun `ATLAS.UI.*` brut |
 
 Les deux SKIP sont les tests du pipeline ASR réel (worker et word timestamps)
 qui exigent les moteurs/clés externes ; ils ne sont pas comptés comme PASS.
@@ -180,7 +228,7 @@ l'avoir fait.
 ### Non-régression
 
 Les tests existants (auth, favoris, SRS, premium, sécurité Convex, PWA,
-onboarding, paiements, maintenance, seeds) restent dans les 807 PASS. Le
+onboarding, paiements, maintenance, seeds) restent dans les 810 PASS. Le
 parcours invité réel a été exercé dans Chromium : connexion, onboarding,
 pseudo, import Shadow, changement de langue, reload. Aucune donnée n'a été
 supprimée.
@@ -193,17 +241,20 @@ pleine page peuvent montrer la barre de navigation fixe au milieu de l'image
 
 | Capture | Contenu |
 |---|---|
-| `captures/shadow-en-top-390.png` | en-tête, section A, import texte compact |
-| `captures/shadow-en-subtitles-390.png` | phrase active + traduction, section B |
-| `captures/shadow-en-subtitles-320.png` | même écran à 320 px |
-| `captures/shadow-en-expressions-390.png` | section C dépliée, recherche/fiche |
-| `captures/shadow-mobile-390.png` | vue complète en français |
-| `captures/shadow-mobile-320.png` | vue complète à 320 px |
+| `captures/shadow-mobile-390.png` | en-tête final, titre d'import non dupliqué, section A |
+| `captures/shadow-mobile-320.png` | même vue à 320 px |
+| `captures/shadow-subtitles-390.png` | phrase active + traduction, section B |
+| `captures/shadow-subtitles-320.png` | section B à 320 px, aucun contrôle hors écran |
+| `captures/shadow-transcript-390.png` | liste et défilement automatique |
 | `captures/shadow-tablet-768.png` / `shadow-desktop-1280.png` | tablette / desktop |
-| `captures/atlas-acceptance-en-390.png` | fiche Atlas du cas obligatoire |
-| `captures/settings-interface-language-en-390.png` | panneau permanent de langue |
+| `captures/atlas-top-en-390.png` | Atlas en anglais, en-tête + correction |
+| `captures/atlas-acceptance-en-390.png`, `atlas-acceptance-en-details-390.png` | fiche Atlas, sens et traduction anglais |
+| `captures/language-gate-390.png` | première ouverture, langues partielles annoncées |
+| `captures/settings-interface-language-fr-390.png` | panneau permanent, français complet |
+| `captures/settings-interface-language-en-partial-390.png` | anglais déclaré partiel |
+| `captures/settings-language-toast-en-390.png` | toast dans la langue choisie |
+| `captures/boot-chunk-error-390.png` | chunk rejeté, écran récupérable |
 | `captures/boot-loading-390.png` / `boot-error-390.png` | écran borné avant/après 12 s |
-| `captures/en-app-390.png` | accueil avec interface anglaise |
 
 ## 4. Bloqués / non testés
 
