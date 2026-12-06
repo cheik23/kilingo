@@ -32,6 +32,13 @@ un statut `cancelled`/`past_due` **sans date de fin connue refuse l'accès**
 (fail-closed) ; `active` et `trialing` restent autorisés car le prestataire
 les déclare valides.
 
+Les points d'entrée réels sont exercés dans
+`tests/premiumGates.integration.test.ts` : `aiConversation.startConversation`
+refuse un personnage verrouillé, `learning.setFocus` refuse deux langues à un
+compte gratuit sans écrire, et le quota Shadow s'arrête à cinq analyses. Un
+changement de fuseau après usage ne rouvre pas un second quota le même jour
+UTC.
+
 ## 2. Variables nécessaires (jamais inventées)
 
 | Variable | Rôle | Obligatoire |

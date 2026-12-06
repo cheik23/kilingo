@@ -31,6 +31,8 @@ const modules = {
   "_generated/api.ts": () => import("../src/convex/_generated/api"),
   "premium.ts": () => import("../src/convex/premium"),
   "subscriptions.ts": () => import("../src/convex/subscriptions"),
+  "learning.ts": () => import("../src/convex/learning"),
+  "aiConversation.ts": () => import("../src/convex/aiConversation"),
 };
 
 const makeApp = () => convexTest(schema, modules);
@@ -124,6 +126,23 @@ describe("guardShadowQuota", () => {
     const t = makeApp();
     await t.run((ctx) => guardShadowQuota(ctx, null));
   });
+
+  test("changer de fuseau après usage n'ouvre pas un second quota", async () => {
+    const t = makeApp();
+    const user = await makeUser(t, "Fuseau");
+    for (let i = 0; i < FREE_SHADOW_PER_DAY; i += 1) {
+      await t.run((ctx) => guardShadowQuota(ctx, user));
+    }
+    const registered = await t
+      .withIdentity({ subject: user })
+      .mutation(api.premium.registerTimezone, {
+        timezone: "Pacific/Kiritimati",
+      });
+    expect(registered.stored).toBe(false);
+    await expect(
+      t.run((ctx) => guardShadowQuota(ctx, user)),
+    ).rejects.toThrow(SHADOW_QUOTA_ERROR);
+  });
 });
 
 describe("activeLanguageCap", () => {
@@ -154,6 +173,77 @@ describe("activeLanguageCap", () => {
     expect(
       activeLanguageCap(true, [{ language: "en", active: true }]),
     ).toBe(2);
+  });
+});
+
+describe("handlers réels — le verrou n'est pas seulement un helper", () => {
+  test("startConversation refuse un personnage verrouillé", async () => {
+    const t = makeApp();
+    const user = await makeUser(t, "IA gratuite");
+    await expect(
+      t.withIdentity({ subject: user }).mutation(
+        api.aiConversation.startConversation,
+        {
+          characterId: "dj_vibes",
+          scenarioId: "soiree_owambe",
+          language: "en",
+        },
+      ),
+    ).rejects.toThrow("character_locked");
+    const conversations = await t.run(async (ctx) =>
+      ctx.db.query("aiConversations").collect(),
+    );
+    expect(conversations).toHaveLength(0);
+  });
+
+  test("startConversation ouvre un personnage gratuit et persiste le fil", async () => {
+    const t = makeApp();
+    const user = await makeUser(t, "IA offerte");
+    const result = await t.withIdentity({ subject: user }).mutation(
+      api.aiConversation.startConversation,
+      {
+        characterId: "baba_street",
+        scenarioId: "dans_danfo",
+        language: "en",
+      },
+    );
+    expect(result.conversationId).toBeTruthy();
+    expect(result.firstMessage.length).toBeGreaterThan(10);
+    const conversation = await t.run(async (ctx) =>
+      ctx.db.get(result.conversationId),
+    );
+    expect(conversation?.userId).toBe(user);
+    expect(conversation?.characterId).toBe("baba_street");
+  });
+
+  test("setFocus refuse deux langues à un compte gratuit, sans écriture", async () => {
+    const t = makeApp();
+    const user = await makeUser(t, "Langues");
+    await expect(
+      t
+        .withIdentity({ subject: user })
+        .mutation(api.learning.setFocus, { languages: ["en", "es"] }),
+    ).rejects.toThrow(/language_cap/);
+    const rows = await t.run(async (ctx) =>
+      ctx.db.query("userLanguages").collect(),
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  test("setFocus accepte une langue gratuite puis deux avec Premium actif", async () => {
+    const t = makeApp();
+    const user = await makeUser(t, "Langues Premium");
+    await t
+      .withIdentity({ subject: user })
+      .mutation(api.learning.setFocus, { languages: ["en"] });
+    await makePremium(t, user);
+    await t
+      .withIdentity({ subject: user })
+      .mutation(api.learning.setFocus, { languages: ["en", "es"] });
+    const rows = await t.run(async (ctx) =>
+      ctx.db.query("userLanguages").collect(),
+    );
+    expect(rows.filter((row) => row.active)).toHaveLength(2);
   });
 });
 

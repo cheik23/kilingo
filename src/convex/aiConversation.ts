@@ -3,6 +3,7 @@ import { action, mutation, query } from "./_generated/server";
 import { api } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { premiumStatusFor } from "./subscriptions";
+import { guardCharacters } from "./premium";
 import { isCharacterLocked } from "../lib/premiumLimits";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -340,8 +341,8 @@ export const startConversation = mutation({
     // `sendMessage` couperait une conversation EN COURS — c'est-à-dire
     // retirer un contenu déjà acquis, exactement ce que ce lot interdit.
     {
-      const { isPremium } = await premiumStatusFor(ctx, userId);
-      if (isCharacterLocked(character.id, isPremium)) {
+      const locked = await guardCharacters(ctx, userId, [character.id]);
+      if (locked.has(character.id)) {
         throw new Error(CHARACTER_LOCKED_ERROR);
       }
     }

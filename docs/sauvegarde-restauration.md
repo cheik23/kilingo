@@ -6,10 +6,11 @@
 > **La Production (`formal-vulture-518`) est hors périmètre et interdite** dans toute
 > procédure décrite ici (voir §11).
 >
-> Dernière vérification : **6 décembre 2026**, code `db02da6`, Convex CLI `1.46.0`.
+> Dernière vérification : **6 décembre 2026**, HEAD final de la branche
+> `work/p034-shadow-privacy`, Convex CLI `1.46.0`.
 > La paire `JWT_PRIVATE_KEY` / `JWKS` a depuis été installée sur Development et
-> vérifiée (signature + relecture du JWKS) ; les permissions d'export, de lecture
-> de données et de lecture des variables restent, elles, refusées à la clé.
+> vérifiée (signature + relecture du JWKS) ; l'export et la lecture des variables
+> restent refusés à la clé, tandis que la lecture des données est accordée.
 
 Ce document distingue systématiquement :
 
@@ -34,7 +35,7 @@ couches 1, 4 et 5 ont leurs propres mécanismes (§4, §8, §9).
 
 ---
 
-## 2. État réel des sauvegardes au 5 décembre 2026
+## 2. État réel des sauvegardes au 6 décembre 2026
 
 ### 2.1 VÉRIFIÉ — lecture possible, export snapshot toujours refusé
 
@@ -384,7 +385,7 @@ vérifie sur un environnement isolé, jamais en écrasant la Production.
 
 ---
 
-## 13. Ce qui reste bloqué (au 5 décembre 2026)
+## 13. Ce qui reste bloqué (au 6 décembre 2026)
 
 | Élément | Blocage | Action minimale attendue |
 |---------|---------|--------------------------|

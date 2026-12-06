@@ -48,6 +48,32 @@ test("Preview hébergée : invité, profil modifié et persistant", async ({
     timeout: 30_000,
   });
 
+  await page.goto("/app/space", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Objectif 20 minutes" }).click();
+  await expect(
+    page.getByRole("img", { name: /Objectif : \d+ minutes sur 20/ }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("img", { name: /Objectif : \d+ minutes sur 20/ }),
+  ).toBeVisible({ timeout: 30_000 });
+
+  await page.goto("/app/settings", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Langue de traduction").selectOption("es");
+  await expect(page.getByText("Préférences enregistrées ✓")).toBeVisible({
+    timeout: 20_000,
+  });
+  const autoplay = page.getByLabel(/Lecture automatique/);
+  const wasChecked = await autoplay.isChecked();
+  await autoplay.click();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByLabel("Langue de traduction")).toHaveValue("es", {
+    timeout: 30_000,
+  });
+  await expect(page.getByLabel(/Lecture automatique/)).toBeChecked({
+    checked: !wasChecked,
+  });
+
   expectCleanNetwork(net);
   expectNoBrowserErrors(net);
 });

@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  completeNicknameIfAsked,
+  completeOnboardingIfAsked,
+} from "./guestSession";
 import { E2E_CONVEX_URL } from "./targets";
 
 /**
@@ -13,41 +17,15 @@ import { E2E_CONVEX_URL } from "./targets";
 
 const CONVEX_URL = E2E_CONVEX_URL;
 
-/** Premier lancement : le parcours réel passe par l'onboarding en 2 étapes. */
-async function completeOnboardingIfAsked(page: Page): Promise<void> {
-  const focus = page.getByRole("heading", { name: /Choisis ton focus/i });
-  const shown = await focus
-    .waitFor({ state: "visible", timeout: 12_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!shown) return;
-
-  await page.getByRole("button", { name: /Anglais/i }).first().click();
-  await page.getByRole("button", { name: /^Continuer/ }).click();
-  await page.getByRole("button", { name: /Lancer mon premier jour/i }).click();
-  await expect(focus).toBeHidden({ timeout: 30_000 });
-}
-
-async function completeNicknameIfAsked(page: Page): Promise<void> {
-  const dialog = page.getByRole("dialog", {
-    name: /Comment tu veux qu'on te nomme/i,
-  });
-  const shown = await dialog
-    .waitFor({ state: "visible", timeout: 8_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!shown) return;
-  await dialog.getByRole("textbox").fill(`Invite${Date.now().toString(36).slice(-4)}`);
-  await page.getByRole("button", { name: /Valider mon pseudo/i }).click();
-  await expect(dialog).toBeHidden({ timeout: 30_000 });
-}
-
 async function openGuestApp(page: Page): Promise<string> {
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /Continuer en invité/i }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 45_000 });
   await completeOnboardingIfAsked(page);
-  await completeNicknameIfAsked(page);
+  await completeNicknameIfAsked(
+    page,
+    `Invite${Date.now().toString(36).slice(-4)}`,
+  );
 
   // Le jeton de rafraîchissement est la preuve que la session est persistée ;
   // il n'est jamais affiché ni journalisé.

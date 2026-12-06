@@ -80,6 +80,17 @@ export const saveTimezone = internalMutation({
     if (!isValidTimezone(args.timezone)) return;
     const user = await ctx.db.get(args.userId);
     if (!user || user.timezone === args.timezone) return;
+    /* Anti-contournement du quota : une fois qu'une analyse a été comptée
+       dans la journée UTC courante, le fuseau ne peut plus être déplacé.
+       Sans cela, passer de UTC à UTC+14 après cinq analyses ouvrait un
+       « nouveau jour local » et cinq créneaux supplémentaires. */
+    const utcStart = new Date();
+    utcStart.setUTCHours(0, 0, 0, 0);
+    const usedToday = await ctx.db
+      .query("shadowQuota")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    if (usedToday.some((row) => row.updatedAt >= utcStart.getTime())) return;
     await ctx.db.patch(user._id, { timezone: args.timezone });
   },
 });
@@ -97,7 +108,11 @@ export const registerTimezone = mutation({
       userId,
       timezone: args.timezone,
     });
-    return { timezone: args.timezone, stored: true };
+    const stored = await ctx.db.get(userId);
+    return {
+      timezone: timezoneOf(stored),
+      stored: stored?.timezone === args.timezone,
+    };
   },
 });
 
