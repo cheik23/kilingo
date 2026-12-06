@@ -70,6 +70,13 @@ export const trackReferral = mutation({
     if (referredId === null) throw new Error("Not signed in");
     const ref = args.refCode.trim();
     if (!ref) return { ok: true, alreadyTracked: false };
+    // Un identifiant Convex est une chaîne de 32 caractères base36. Sans ce
+    // filtre, `ctx.db.get` LÈVE sur une valeur malformée : le client ne
+    // recevait pas `invalid_referral` mais une exception opaque. Un code
+    // inconnu mais bien formé continue de renvoyer `invalid_referral`.
+    if (!/^[a-z0-9]{32}$/.test(ref)) {
+      return { ok: false, reason: "invalid_referral" as const };
+    }
     const referrer = await ctx.db.get(ref as Id<"users">);
     if (!referrer) return { ok: false, reason: "invalid_referral" as const };
     if (referrer._id === referredId) return { ok: false, reason: "self_referral" as const };
@@ -98,12 +105,13 @@ export const trackReferral = mutation({
     // PAS de crédit ici : la récompense est paresseuse, déclenchée par le
     // premier quiz du filleul (`settleReferralOnFirstQuiz`). On prévient
     // quand même le referrer que l'invitation a été acceptée.
-    if (referredUser?.name) {
+    const referredDisplay = referredUser?.displayName ?? referredUser?.name;
+    if (referredDisplay) {
       await insertNotification(ctx, {
         userId: referrer._id,
         kind: "achievement",
         title: "Nouveau filleul",
-        body: `${referredUser.name} a rejoint Kilingo grâce à ton lien.`,
+        body: `${referredDisplay} a rejoint Kilingo grâce à ton lien.`,
       });
     }
     return { ok: true, alreadyTracked: false };
@@ -156,7 +164,10 @@ export const getMyReferrals = query({
       const user = await ctx.db.get(row.referredId);
       return {
         id: row.referredId,
-        name: user?.name ?? "Kilingo",
+        // Les invités n'ont pas de `name` : leur pseudo vit dans
+        // `displayName`. Sans ce repli, tout filleul invité s'affichait
+        // « Kilingo » dans la liste du parrain.
+        name: user?.displayName ?? user?.name ?? "Kilingo",
         email: user?.email ?? "",
         joinedAt: row.createdAt,
         rewarded: row.rewarded,

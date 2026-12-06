@@ -60,8 +60,13 @@ export function ProfileView() {
   const deck = useQuery(api.learning.myDeck);
   const leaderboard = useQuery(api.leaderboard.getCurrentLeaderboard, {});
   const removeFromSrs = useMutation(api.learning.removeFromSrs);
+  const updateDisplayName = useMutation(api.users.updateDisplayName);
   const [customizationOpen, setCustomizationOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
   const { user } = useAuth();
   const customization = useQuery(api.customization.getMyCustomization, { lang: "fr" });
   const referrals = useQuery(api.referrals.getMyReferrals);
@@ -101,6 +106,37 @@ export function ProfileView() {
         year: "numeric",
       })
     : "—";
+
+  const openNameEditor = () => {
+    setNameDraft(user?.displayName ?? user?.name ?? "");
+    setNameError(null);
+    setNameOpen(true);
+  };
+
+  const saveDisplayName = async () => {
+    if (nameSaving) return;
+    const trimmed = nameDraft.trim();
+    if (trimmed.length < 3 || trimmed.length > 20) {
+      setNameError("Entre 3 et 20 caractères.");
+      return;
+    }
+    setNameSaving(true);
+    setNameError(null);
+    try {
+      await updateDisplayName({ displayName: trimmed });
+      setNameOpen(false);
+      toast.success("Pseudo mis à jour");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      setNameError(
+        message.includes("display_name_invalid")
+          ? "Entre 3 et 20 caractères."
+          : "Impossible d'enregistrer le pseudo.",
+      );
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -179,6 +215,14 @@ export function ProfileView() {
               </button>
               <button
                 type="button"
+                onClick={openNameEditor}
+                className="flex items-center gap-2 rounded-xl border border-white/12 px-5 py-2.5 text-sm font-semibold text-ink-2 transition-colors hover:border-gold/35 hover:text-gold"
+              >
+                <Pencil className="size-4" aria-hidden />
+                Modifier le nom
+              </button>
+              <button
+                type="button"
                 onClick={() => setShareOpen(true)}
                 className="flex items-center gap-2 rounded-xl border border-gold/35 px-5 py-2.5 text-sm font-semibold text-gold"
               >
@@ -193,6 +237,63 @@ export function ProfileView() {
                 Paramètres
               </Link>
             </div>
+
+            {nameOpen && (
+              <form
+                className="mt-4 rounded-2xl border border-gold/25 bg-noir/50 p-4 text-left"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveDisplayName();
+                }}
+              >
+                <label
+                  htmlFor="profile-display-name"
+                  className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3"
+                >
+                  Pseudo public (3 à 20 caractères)
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    id="profile-display-name"
+                    type="text"
+                    value={nameDraft}
+                    maxLength={20}
+                    autoFocus
+                    onChange={(event) => {
+                      setNameDraft(event.target.value);
+                      setNameError(null);
+                    }}
+                    aria-invalid={nameError !== null}
+                    aria-describedby={nameError ? "profile-name-error" : undefined}
+                    className="min-w-0 flex-1 rounded-xl border border-white/12 bg-noir px-3 py-2 text-sm text-ink"
+                  />
+                  <button
+                    type="submit"
+                    disabled={nameSaving}
+                    className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-4 py-2 text-sm font-semibold text-noir disabled:opacity-50"
+                  >
+                    {nameSaving ? "Enregistrement…" : "Enregistrer"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNameOpen(false)}
+                    disabled={nameSaving}
+                    className="rounded-xl border border-white/12 px-4 py-2 text-sm text-ink-2 disabled:opacity-50"
+                  >
+                    Annuler
+                  </button>
+                </div>
+                {nameError && (
+                  <p
+                    id="profile-name-error"
+                    role="alert"
+                    className="mt-2 text-xs text-red-300"
+                  >
+                    {nameError}
+                  </p>
+                )}
+              </form>
+            )}
           </div>
         </div>
       </section>

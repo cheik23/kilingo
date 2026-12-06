@@ -42,13 +42,14 @@
    4. `isPremium` N'EST STOCKÉ NULLE PART — voir `subscriptions.ts`.
    ═══════════════════════════════════════════════════════════════════════ */
 
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { envValue } from "./ovEnv";
+import { verifyWebhookSignature } from "./webhookSignature";
 import { PREMIUM } from "../lib/pricing";
 import { normalizeStatus, type PremiumStatus, type Subscription } from "./subscriptions";
 
@@ -585,19 +586,6 @@ function digest(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
-/**
- * Comparaison à temps constant. `timingSafeEqual` lève si les deux tampons
- * n'ont pas la même LONGUEUR : on compare donc les longueurs d'abord, puis
- * le contenu.
- */
-function signatureMatches(raw: string, signature: string, secret: string): boolean {
-  const expected = createHmac("sha256", secret).update(raw).digest("hex");
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(signature, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
-
 /** ISO 8601 → ms epoch, ou `undefined`. */
 function isoMs(value: unknown): number | undefined {
   if (typeof value !== "string" || value.length === 0) return undefined;
@@ -853,7 +841,7 @@ export const processWebhook = action({
       };
     }
 
-    if (!signatureMatches(args.payload, args.signature, secret)) {
+    if (!verifyWebhookSignature(args.payload, args.signature, secret)) {
       return {
         ok: false,
         code: "bad_signature",

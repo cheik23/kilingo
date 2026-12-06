@@ -92,12 +92,21 @@ export const getConversation = query({
   returns: v.union(v.null(), conversationViewValidator),
 });
 
-/** Banque d'argot de la conversation (expressions + sens). */
+/**
+ * Banque d'argot de la conversation (expressions + sens).
+ *
+ * Comme `getConversation`, cette lecture est réservée au propriétaire : le
+ * pool révèle les expressions ciblées et les objectifs d'une conversation
+ * privée. Sans contrôle, un simple identifiant suffisait à lire le pool d'un
+ * autre compte (et la query répondait même sans être connecté).
+ */
 export const getPoolFor = query({
   args: { conversationId: v.id("aiConversations") },
   handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
     const conv = await ctx.db.get(args.conversationId);
-    if (!conv) return [];
+    if (!conv || conv.userId !== userId) return [];
     return conv.pool.map((p) => ({
       expression: p.expression,
       meaning: p.meaning,

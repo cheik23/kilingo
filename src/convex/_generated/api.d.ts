@@ -147,6 +147,7 @@ import type * as subscriptions from "../subscriptions.js";
 import type * as subtitles from "../subtitles.js";
 import type * as textTranslate from "../textTranslate.js";
 import type * as users from "../users.js";
+import type * as webhookSignature from "../webhookSignature.js";
 import type * as youtubePipeline from "../youtubePipeline.js";
 
 import type {
@@ -295,6 +296,7 @@ declare const fullApi: ApiFromModules<{
   subtitles: typeof subtitles;
   textTranslate: typeof textTranslate;
   users: typeof users;
+  webhookSignature: typeof webhookSignature;
   youtubePipeline: typeof youtubePipeline;
 }>;
 
