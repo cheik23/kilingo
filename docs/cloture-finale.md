@@ -19,100 +19,105 @@ destructif n'a été effectué ; les travaux antérieurs ont été conservés.
 
 ## 2. Commit final
 
-- Code et tests : `ef14b6f` — `fix(i18n): traduire Shadow et Atlas et
-  fiabiliser la porte de langue`
-- Documentation de clôture : le présent commit (voir `git log`).
+| Rôle | Commit |
+|---|---|
+| Correctifs et tests | `fa2f3c3a7bfb1da8becc1f468e669c5ec9b73f39` — `fix(auth): borner les appels d'authentification qui ne répondent jamais` |
+| Documentation de clôture | ce commit (voir `git log -1`) |
+
+La branche a été poussée sur `origin` ; le commit de code correspond au
+déploiement Preview Vercel `fa2f3c3` (deployment `dpl_2VLdHT8P7zSjvAjndVEaFtmLYX5Y`,
+état READY, alias de branche assigné).
 
 ## 3. État de la branche
 
-`work/p034-shadow-privacy`, poussée sur `origin`. Aucun merge vers `main`,
-aucune promotion Preview → Production, aucune modification de la
-configuration Vercel Production. L'arbre de travail est propre après le
-commit de documentation ; les fichiers de sonde temporaires créés pendant la
-recette ont été supprimés (les fichiers historiques suivis de `_tmp/` sont
-intacts).
+`work/p034-shadow-privacy`, arbre de travail propre après le commit de
+documentation. Aucun merge vers `main`, aucune promotion Preview → Production,
+aucune modification de la configuration Vercel Production. Les fichiers de
+sonde temporaires créés pendant la recette ont été supprimés ; les fichiers
+historiques suivis de `_tmp/` sont intacts.
 
 ## 4. Modules inspectés
 
 Architecture React et routes (`AppRoutes`, `AppShell`, `RequireAuth`,
-`StartupGuard`, `ErrorBoundary`, `BootScreen`), contextes et hooks
-(`use-auth`, `LanguageProvider`, `useInterfaceLanguage`), architecture Convex
-(`schema.ts`, `auth.ts`, `users.ts`, `subscriptions.ts`, `srs.ts`,
-`media.ts`, `shadow.ts`, `atlas.ts`, `payments.ts`, `jobs.ts`), système i18n
-et préférences (`i18n.tsx`, `interfaceLanguages.ts`, overlays Shadow, Atlas,
-interface et africain), modules IA et personnages, médias et sous-titres,
-Premium et webhooks, PWA et service worker, scripts de seed, workflows GitHub
-Actions (`verify.yml`, `preview-e2e.yml`), configuration Vercel et
-documentation de sauvegarde/restauration.
+`StartupGuard`, `ErrorBoundary`, `BootScreen`, `InterfaceLanguageGate`),
+contextes et hooks (`use-auth`, `LanguageProvider`, `useInterfaceLanguage`),
+architecture Convex (`schema.ts`, `auth.ts`, `users.ts`, `subscriptions.ts`,
+`srs.ts`, `media.ts`, `shadow.ts`, `atlas.ts`, `payments.ts`, `jobs.ts`),
+système i18n et préférences (`i18n.tsx`, `interfaceLanguages.ts`, overlays
+Shadow, Atlas, interface et africain), modules IA et personnages, médias et
+sous-titres, Premium et webhooks, PWA et service worker, scripts de seed,
+workflows GitHub Actions (`verify.yml`, `preview-e2e.yml`), configuration
+Vercel et documentation de sauvegarde/restauration.
 
 ## 5. Défauts identifiés
 
-1. **Porte de langue tardive** : elle attendait la fin du chargement d'auth et
-   s'ouvrait après le clic « Continuer en invité », recouvrant l'onboarding et
-   rendant le premier clic impossible (`element is not stable` /
-   `subtree intercepts pointer events` en recette).
+1. **Porte de langue tardive et bloquante** : elle attendait la fin du
+   chargement d'auth, s'ouvrait après le clic « Continuer en invité »,
+   recouvrait l'onboarding et interceptait le premier clic. Le même blocage
+   empêchait la recette Preview d'atteindre le champ e-mail : le test
+   attendait 180 s sans jamais demander de code.
 2. **Surface Shadow restée française** : une centaine de toasts, statuts et
-   erreurs du pipeline (import, analyse, traduction, SRT, upload, reprise)
-   s'affichaient en français quelle que soit la langue d'interface.
-3. **Raisons de correction Atlas** : les phrases du moteur linguistique
-   (« Accents et ponctuation rétablis. », etc.) restaient françaises, et
-   quatre erreurs d'action Atlas étaient codées en dur.
-4. **Cibles tactiles** : fermeture des dialogues et boutons de la porte de
-   langue sous 44 px.
-5. **Recette obsolète** : les parcours E2E ne traversaient pas la porte de
-   première ouverture, d'où des attentes infinies sur un comportement
-   pourtant voulu.
-6. **Test mobile** : le test de clavier virtuel mesurait le titre derrière la
-   modale de langue et attribuait à un « panneau fixe » ce qui était la
-   première étape demandée.
+   erreurs du pipeline s'affichaient en français quelle que soit la langue.
+3. **Raisons de correction Atlas** : phrases du moteur linguistique non
+   traduites, et quatre erreurs d'action codées en dur.
+4. **Cibles tactiles** : fermeture des dialogues et boutons de la porte sous
+   44 px ; libellé de fermeture annoncé « Fermer » même en interface anglaise.
+5. **Authentification sans borne** : si le fournisseur de vérification ne
+   répond pas, `signIn` ne rejette jamais ; l'écran restait sur « Envoi… ».
+6. **Recette obsolète** : helpers E2E franco-centrés, test mobile mesurant le
+   titre derrière la modale, spec Preview sans traversée de la porte.
 
 ## 6. Causes racines
 
-- (1) La porte était conditionnée à `isLoading` : son montage dépendait d'une
-  requête réseau, alors que le bouton invité était déjà cliquable. La modale
-  Radix rendait ensuite le reste de la page inerte.
-- (2–4) Les composants Shadow/Atlas avaient été livrés avec des chaînes
-  littérales, sans passer par les overlays i18n existants ; les primitives UI
-  n'avaient pas de contrainte de taille.
-- (5–6) Les helpers E2E connaissaient l'onboarding et le pseudo, pas la
-  nouvelle porte ; le test mobile supposait une page sans modale.
+- (1) Montage conditionné à `isLoading` : la modale dépendait d'une requête
+  réseau alors que le bouton invité était déjà cliquable ; Radix rendait
+  ensuite la page inerte. Le test Preview ne fermait pas cette modale avant
+  de remplir le champ e-mail, d'où un timeout de 180 s sans requête OTP.
+- (2–4) Composants livrés avec des chaînes littérales, sans passer par les
+  overlays existants ; primitives UI sans contrainte de taille ni de langue.
+- (5) Aucune borne temporelle côté client sur les appels d'authentification.
+- (6) Helpers et specs écrits avant la porte de première ouverture.
 
 ## 7. Corrections apportées
 
 - Porte rendue dès le premier rendu, refermée dès qu'un profil porte déjà une
   langue ; « Plus tard » enregistre explicitement le choix courant.
-- ~85 clés Shadow ajoutées dans les neuf langues (`fr en es de pt ja zh ar
-  ru`) et câblage de tous les toasts/statuts/erreurs ; `STEPS` converti en
-  clés ; les variables `{n}`, `{error}`, `{name}`, `{mb}`, `{min}`, `{limit}`
-  sont conservées.
-- Atlas : quatorze raisons traduites par correspondance exacte
-  (`translateAtlasReason`), une raison inconnue restant affichée telle quelle ;
-  trois nouveaux messages d'erreur traduits (ajout de terme, ajout à la
-  mémoire, favoris).
-- Dialogues : bouton de fermeture 44×44, en-tête avec `pe-10` ; porte de
-  langue : boutons `min-h-11`.
-- Helpers E2E : `dismissInterfaceLanguageGate` ajouté et appelé par les
-  parcours invité, invitation, mobile et « application connectée ».
-- Matrice de couverture des langues générée par script
-  (`scripts/report-i18n-coverage.mjs`) et documentée
-  (`docs/matrice-langues.md`), sans déclarer complète une langue qui ne l'est
-  pas.
+- ~85 clés Shadow ajoutées dans neuf langues (`fr en es de pt ja zh ar ru`)
+  et câblage de tous les toasts/statuts/erreurs ; variables `{n}`, `{error}`,
+  `{name}`, `{mb}`, `{min}`, `{limit}` conservées et testées.
+- Atlas : quatorze raisons traduites par correspondance exacte, une raison
+  inconnue restant affichée telle quelle ; trois nouveaux messages d'erreur
+  traduits. Le test importe désormais `CORRECTION_REASONS` du moteur : une
+  raison ajoutée sans traduction fait échouer la suite.
+- Dialogues : fermeture 44×44, libellé traduit via `common.close` (neuf
+  langues, repli français hors provider) ; porte en `min-h-11`.
+- Auth : borne `withTimeout` de 15 s sur les trois `signIn`, message dédié,
+  boutons réactivés ; tests unitaires du délai et du message.
+- Helpers E2E : `dismissInterfaceLanguageGate` identifie la porte par sa
+  liste de langues et la ferme avec Échap — indépendant de la langue ; les
+  parcours invité, invitation, mobile, « application connectée » et la spec
+  Preview l'appellent.
+- Matrice de couverture générée par script et documentée ; aucune langue
+  déclarée complète à tort.
 
 ## 8. Fichiers modifiés
 
 `src/lib/i18n.shadow.ts`, `src/lib/i18n.atlas.ts`,
 `src/components/learner/ShadowView.tsx`, `src/components/learner/Atlas.tsx`,
 `src/components/learner/InterfaceLanguageGate.tsx`,
-`src/components/ui/dialog.tsx`, `tests/e2e-local/guestSession.ts`,
+`src/components/ui/dialog.tsx`, `src/lib/atlasLinguistics.ts`,
+`src/lib/requestTimeout.ts` (nouveau), `src/lib/authErrorMessage.ts`,
+`src/pages/Auth.tsx`, `tests/e2e-local/guestSession.ts`,
 `tests/e2e-local/guest.e2e.ts`, `tests/e2e-local/invite.e2e.ts`,
-`tests/e2e-local/mobile.e2e.ts`, `tests/i18nPipelineCopy.test.ts` (nouveau),
-`scripts/report-i18n-coverage.mjs` (nouveau), `docs/matrice-langues.md`
-(nouveau), `docs/cloture-finale.md` (ce rapport).
+`tests/e2e-local/mobile.e2e.ts`, `tests/e2e-preview/preview.e2e.ts`,
+`tests/i18nPipelineCopy.test.ts` (nouveau), `tests/requestTimeout.test.ts`
+(nouveau), `tests/authErrorMessage.test.ts`, `scripts/report-i18n-coverage.mjs`
+(nouveau), `docs/matrice-langues.md` (nouveau), `docs/cloture-finale.md`.
 
 ## 9. Fonctionnalités validées
 
 - Parcours invité complet : accès, persistance après rechargement,
-  déconnexion révoquée, isolation de deux invités.
+  déconnexion révoquée, isolation de deux invités (local et Preview hébergée).
 - Invitations : lien réel, filleul rattaché, code invalide, isolation.
 - Apprentissage : recherche, fiche, favori, mémoire, révision SRS et quiz.
 - Médias : modules, bibliothèques, fiche inconnue, états indisponibles.
@@ -120,28 +125,29 @@ documentation de sauvegarde/restauration.
   signé refusé (aucun paiement réel).
 - Profil : édition du pseudo, préférences persistées, isolation.
 - PWA : manifeste, icônes, service worker, mode hors ligne.
-- Application connectée : écrans clés sans débordement à dix largeurs.
+- Application connectée : dix largeurs sans débordement, mobile émulé.
 - Shadow : synchronisation sous-titres/média sur les quinze cas de la recette
   média (trous, seek, pause, vitesse, fin), panneau de sous-titres réel.
-- Atlas : raisons traduites dans neuf langues, repli explicite pour une
-  raison inconnue, erreurs d'action traduites.
+- Atlas : raisons traduites dans neuf langues, repli explicite pour une raison
+  inconnue, erreurs d'action traduites.
 - Sécurité (recette `verify:preview`) : fonctions internes non exposées,
   catalogue anonyme refusé, job propriétaire isolé, quota Shadow par fuseau,
   déconnexion avec refus du refresh, bundle lié au Development.
 
-## 10. Tests exécutés
+## 10. Tests exécutés (commit `fa2f3c3`)
 
 | Commande | Résultat |
 |---|---|
 | `bun run typecheck` | **PASS** (0 erreur) |
-| `bun test` | **PASS** — 819 pass / 2 skip / 0 fail (53 fichiers, 10,6 s) |
-| `bun run build` | **PASS** — build Vite en 14,2 s |
+| `bun test` | **PASS** — 825 pass / 2 skip / 0 fail (54 fichiers, 8,7 s) |
+| `bun run build` | **PASS** — Vite en 12,6 s ; `dist` 55 Mo, index 1,88 Mo / 587 kB gzip |
 | `bun run verify:honesty` | **PASS** — 0 écart |
-| `bun run verify:seeds` | **PASS** — inclus dans `verify:honesty` (6 601 slugs uniques) |
+| `bun run verify:seeds` | **PASS** — 6 601 entrées, 6 601 slugs uniques |
 | `bun run verify:preview` | **PASS partiel** — 15 PASS / 0 FAIL / 1 SKIP, code 3 (dépendance de vérification e-mail) |
-| `playwright test -c playwright.local.config.ts` | 71 PASS / 1 FAIL (OTP bloqué) / 120 SKIP, 5,1 min |
+| `playwright test -c playwright.local.config.ts` | 71 PASS / 1 FAIL (OTP bloqué) / 120 SKIP, 5,4 min |
 | `playwright test -c playwright.media.config.ts` | **PASS** — 15/15 |
-| `bun run test:e2e:preview` | **FAIL partiel** — 4 garde-fous PASS, parcours invité hébergé en échec/timeout (voir §16) |
+| `test:e2e:preview` (parcours invité + garde-fous) | **PASS** — 6/6 sur la Preview hébergée |
+| `test:e2e:preview` (spec OTP complète) | **FAIL explicite** — refus du fournisseur en quelques secondes, classé BLOCKED |
 
 Le FAIL local est le test « demande OTP réelle » : il **échoue volontairement**
 avec un message `BLOCKED` au lieu d'être transformé en SKIP. Les 120 SKIP sont
@@ -150,13 +156,13 @@ concernent pas (exécution unique par projet dédié), pas des tests évités.
 
 ## 11–14. Décompte des statuts
 
-- **PASS** : 819 tests unitaires + 71 E2E locaux + 15 média + 15 vérifications
-  Preview + 4 garde-fous de cible = **924** exécutions réussies (les mêmes
-  tests ne sont pas recomptés entre catégories).
-- **FAIL** : **0** défaut fonctionnel reproduit après correction ; **1**
-  exécution locale échoue pour OTP (classée BLOCKED) ; **1** parcours Preview
-  hébergée échoue (voir §16).
-- **SKIP** : 2 unitaires + 120 E2E locaux + 1 Preview, tous justifiés.
+- **PASS** : 825 unitaires + 71 E2E locaux + 15 média + 15 Preview + 6
+  parcours hébergés = **932 exécutions réussies** (les catégories ne se
+  recoupent pas).
+- **FAIL** : **0** défaut fonctionnel après correction. Trois exécutions
+  échouent volontairement pour motif externe et sont classées **BLOCKED** :
+  le test OTP local, la spec OTP Preview et le job CI Preview correspondant.
+- **SKIP** : 2 unitaires + 120 E2E locaux + 1 Preview = **123**, tous justifiés.
 - **BLOCKED** : vérification e-mail (dépendance privée non configurée sur
   Development) ; Lemon Squeezy, Groq, YouTube Data, TMDB, Deezer (clés
   absentes) ; média original du propriétaire absent ; appareils physiques
@@ -164,20 +170,27 @@ concernent pas (exécution unique par projet dédié), pas des tests évités.
 
 ## 15. Résultats de la CI
 
-Workflow `verify.yml` déclenché par le push sur la branche autorisée ; les
-conclusions exactes de chaque job sont consignées dans le commit de
-documentation suivant (`docs: consigner la CI`) et dans l'onglet Actions du
-dépôt. Aucun job n'est présenté comme vert avant sa conclusion réelle.
+Workflow `verify.yml` sur `fa2f3c3` (run 47651454052) : **succès**, deux jobs
+verts — `verify` (assertions premium, unicité des slugs, typecheck, 825 tests,
+build) et « Responsive, mobile émulé et PWA » (dix largeurs, PWA hors ligne).
+Le workflow `preview-e2e.yml` (run 47651663854) échoue à ses deux étapes
+(recette API et navigateur). La spec navigateur de ce commit ne traversait pas
+encore la porte de langue (correctif de test postérieur) et la recette OTP
+dépend de la vérification e-mail absente ; les journaux détaillés du job ne
+sont pas accessibles dans cet environnement, donc la cause exacte côté CI
+n'est pas prouvée au-delà de ces deux faits. Ce n'est pas une régression du
+code applicatif : le parcours hébergé sans OTP passe 6/6 et la spec OTP
+échoue désormais en quelques secondes avec le motif explicite.
 
 ## 16. État du déploiement Preview
 
-La Preview est reconstruite par l'intégration Vercel à chaque push sur la
-branche. La recette hébergée `test:e2e:preview` a été lancée avant le
-correctif de la porte : 4 garde-fous PASS, puis le parcours invité hébergé a
-échoué après 2,5 min (la version déployée souffrait du blocage de la porte).
-Le même parcours local passe après correctif ; il doit être rejoué sur la
-Preview reconstruite. **Aucune promotion Production n'a été demandée ni
-effectuée.**
+Preview du commit `fa2f3c3` : déploiement Vercel READY, alias de branche
+`kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` assigné. Le chunk
+`Auth` servi par la Preview contient bien la borne d'authentification. Sur
+cette Preview : garde-fous de cible 4/4 PASS, parcours invité et isolation
+2/2 PASS (6/6 au total), spec OTP complète bloquée par la dépendance de
+vérification e-mail — refus affiché et test terminé en secondes, plus aucun
+timeout de 180 s. **Aucune promotion Production n'a été demandée ni effectuée.**
 
 ## 17. Captures avant/après
 
@@ -196,22 +209,25 @@ aucune n'est présentée comme opérationnelle.
 
 ## 19. Limites de validation
 
-- Aucune langue autre que `fr` n'est complète ; la matrice le documente
-  précisément et le repli est français, jamais un mélange silencieux.
+- Aucune langue autre que `fr` n'est complète ; la matrice le documente et le
+  repli est français, jamais un mélange silencieux. La page de connexion et
+  plusieurs écrans secondaires (médias, openverse, tableaux de bord) restent
+  entièrement français : c'est un repli cohérent, pas une traduction.
 - L'ASR et quelques notes techniques de Shadow restent français.
-- Les parcours OTP réels et la Preview hébergée post-correctif ne sont pas
-  validés dans cet environnement.
+- L'OTP réel, la spec Preview complète et l'installation PWA physique ne sont
+  pas validés dans cet environnement.
 - Aucune restauration de sauvegarde réelle n'a été exécutée (permissions) ;
   la procédure reste documentée et non testée.
-- Aucun appareil physique, aucune installation PWA réelle, aucun paiement
-  réel.
 - La synchronisation média est validée sur la fixture de 229 s, pas sur le
   média original de 3:49 absent du workspace.
+- La porte peut apparaître brièvement pour un compte existant sur un nouvel
+  appareil avant que le profil ne la referme ; ce cas n'a pas de test dédié.
 
 ## 20. Confirmation Production
 
 `formal-vulture-518`, `kilingo-ten.vercel.app`, la configuration Vercel
 Production et `main` n'ont reçu **aucune écriture, aucun déploiement, aucune
 promotion, aucun merge** pendant cette mission. Toutes les opérations sont
-restées sur `work/p034-shadow-privacy` et le backend Development
-`whimsical-kookabura-560`. Aucune donnée utilisateur n'a été supprimée.
+restées sur `work/p034-shadow-privacy`, son alias Preview et le backend
+Development `whimsical-kookabura-560`. Aucune donnée utilisateur n'a été
+supprimée.

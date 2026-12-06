@@ -45,7 +45,8 @@ français ; elles ne sont pas déclarées complètes.
 Inventaire heuristique des chaînes littérales françaises dans
 `src/components`, `src/pages` et `src/main.tsx` :
 
-**220 occurrences** au total, réparties sur 38 fichiers. Les plus denses :
+**220 occurrences** au total, réparties sur 73 fichiers (le script compte aussi
+les `.ts` de `src/components`). Les plus denses :
 
 | Fichier | Occurrences |
 |---|---:|
@@ -69,8 +70,17 @@ Inventaire heuristique des chaînes littérales françaises dans
 
 Le compteur inclut des libellés d'accessibilité (`aria-label`), des messages
 techniques du panneau de diagnostic ASR et des valeurs internes qui ne sont
-pas tous visibles. Il **prouve** en revanche qu'aucune langue autre que le
-français ne peut être déclarée complète aujourd'hui.
+pas tous visibles. Il sous-estime en revanche les pages entièrement rédigées
+en français dont les phrases ne contiennent aucun mot-clé de la liste : c'est
+le cas de `src/pages/Auth.tsx` (connexion, code, bouton invité), des écrans
+médias (`MediaHub*`, `MediaRoomView`), d'`openverse/*` et des tableaux de
+bord (`StatsDashboard`, `RankingDashboard`, `AchievementsView`, `SleepView`).
+Ces pages restent françaises quelle que soit la langue choisie : c'est un
+repli cohérent, pas une traduction complète, et elles ne sont donc pas
+déclarées couvertes.
+
+Il **prouve** en revanche qu'aucune langue autre que le français ne peut être
+déclarée complète aujourd'hui.
 
 ## 3. Ce qui a été corrigé dans cette clôture
 
