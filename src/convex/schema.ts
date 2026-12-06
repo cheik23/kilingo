@@ -80,6 +80,15 @@ const schema = defineSchema(
        */
       timezone: v.optional(v.string()),
       displayName: v.optional(v.string()),
+
+      /**
+       * Langue de l'INTERFACE (fr, en, es, de, pt, ar, zh, ja, ru, sw, ln,
+       * ha, yo, zu, wo). Préférence DISTINCTE des langues d'apprentissage
+       * (`learning.myLanguages`) : changer l'interface ne doit jamais
+       * changer ce que l'utilisateur étudie. Validée côté serveur par
+       * `users.setInterfaceLanguage`.
+       */
+      interfaceLanguage: v.optional(v.string()),
     })
       .index("email", ["email"]) // index for the email. do not remove or modify
       /* P0.2 — l'amorçage administrateur doit savoir s'il existe DÉJÀ un

@@ -31,6 +31,16 @@ import { getSignsCopy } from "./i18n.signs";
 import { getFlowCopy } from "./i18n.flow";
 import { getValidationCopy } from "./i18n.validation";
 import { getAdultCopy } from "./i18n.adult";
+import { getShadowCopy } from "./i18n.shadow";
+import { de as deCore, pt as ptCore, ja as jaCore } from "./i18n.interface";
+import {
+  INTERFACE_LANGUAGE_META,
+  INTERFACE_LANGUAGE_ORDER,
+  browserInterfaceLanguage,
+  persistInterfaceLanguageChoice,
+  readStoredInterfaceLanguage,
+  type InterfaceLanguageMeta,
+} from "./interfaceLanguages";
 // Overlays are resolved after the base dictionaries so newly-added modules
 // remain localized without rewriting the large historical dictionary.
 
@@ -53,29 +63,40 @@ export const UI_LANGS = [
   "zu",
   "wo",
 ] as const;
-export type UiLang = (typeof UI_LANGS)[number];
+
+/* Trois langues d'interface SUPPLÉMENTAIRES, à couverture partielle
+   (noyau traduit + repli français explicite). Elles ne rejoignent pas
+   UI_LANGS : les contrôles d'honnêteté du dépôt garantissent que les 12
+   langues de UI_LANGS portent une copie COMPLÈTE (Premium, Flow, PWA…).
+   Les ajouter à UI_LANGS sans leur copie complète ferait échouer — à juste
+   titre — ces contrôles. */
+export const UI_LANG_PARTIAL = ["de", "pt", "ja"] as const;
+export type UiLang =
+  | (typeof UI_LANGS)[number]
+  | (typeof UI_LANG_PARTIAL)[number];
+
+/** Les 15 langues réellement sélectionnables, dans l'ordre d'affichage. */
+export const SUPPORTED_UI_LANGS = INTERFACE_LANGUAGE_ORDER as readonly UiLang[];
 
 /* ── Langues de contenu SANS traduction d'interface — PHASE 9 ------------
-   Ces 18 codes (les 30 du catalogue moins UI_LANGS) n'ont PAS leurs
+   Ces 15 codes (les 30 du catalogue moins les 15 langues d'interface)
+   n'ont PAS leurs
    libellés UI traduits : elles n'apparaissent donc JAMAIS dans UI_LANGS
    (sélecteur d'interface). Elles ne servent qu'à l'affichage glacier/natatif
    des chips de l'Atlas, des badges et des listes de contenu — d'où une méta
-   distincte, étanchée des 12 d'interface. Fa et Ourdou sont RTL.
+   distincte, étanchée des langues d'interface. Fa et Ourdou sont RTL.
    Mêmes règles que UI_LANG_META : nom natif + drapeau, jamais inventé. */
 export const UI_LANG_EXTRA = [
   "am",
   "bn",
-  "de",
   "el",
   "fa",
   "hi",
   "id",
   "ig",
   "it",
-  "ja",
   "ko",
   "pl",
-  "pt",
   "th",
   "tl",
   "tr",
@@ -87,17 +108,14 @@ export type UiLangExtra = (typeof UI_LANG_EXTRA)[number];
 export const UI_LANG_EXTRA_META: Record<UiLangExtra, { native: string; flag: string; dir: "ltr" | "rtl" }> = {
   am: { native: "አማርኛ", flag: "🇪🇹", dir: "ltr" },
   bn: { native: "বাংলা", flag: "🇧🇩", dir: "ltr" },
-  de: { native: "Deutsch", flag: "🇩🇪", dir: "ltr" },
   el: { native: "Ελληνικά", flag: "🇬🇷", dir: "ltr" },
   fa: { native: "فارسی", flag: "🇮🇷", dir: "rtl" },
   hi: { native: "हिन्दी", flag: "🇮🇳", dir: "ltr" },
   id: { native: "Bahasa Indonesia", flag: "🇮🇩", dir: "ltr" },
   ig: { native: "Asụsụ Igbo", flag: "🇳🇬", dir: "ltr" },
   it: { native: "Italiano", flag: "🇮🇹", dir: "ltr" },
-  ja: { native: "日本語", flag: "🇯🇵", dir: "ltr" },
   ko: { native: "한국어", flag: "🇰🇷", dir: "ltr" },
   pl: { native: "Polski", flag: "🇵🇱", dir: "ltr" },
-  pt: { native: "Português", flag: "🇵🇹", dir: "ltr" },
   th: { native: "ภาษาไทย", flag: "🇹🇭", dir: "ltr" },
   tl: { native: "Tagalog", flag: "🇵🇭", dir: "ltr" },
   tr: { native: "Türkçe", flag: "🇹🇷", dir: "ltr" },
@@ -105,51 +123,41 @@ export const UI_LANG_EXTRA_META: Record<UiLangExtra, { native: string; flag: str
   vi: { native: "Tiếng Việt", flag: "🇻🇳", dir: "ltr" },
 };
 
-export const UI_LANG_META: Record<UiLang, { native: string; flag: string; dir: "ltr" | "rtl" }> = {
-  fr: { native: "Français", flag: "🇫🇷", dir: "ltr" },
-  en: { native: "English", flag: "🇬🇧", dir: "ltr" },
-  es: { native: "Español", flag: "🇪🇸", dir: "ltr" },
-  zh: { native: "中文", flag: "🇨🇳", dir: "ltr" },
-  ar: { native: "العربية", flag: "🇸🇦", dir: "rtl" },
-  ru: { native: "Русский", flag: "🇷🇺", dir: "ltr" },
-  sw: { native: "Kiswahili", flag: "🇰🇪", dir: "ltr" },
-  ln: { native: "Lingála", flag: "🇨🇩", dir: "ltr" },
-  ha: { native: "Hausa", flag: "🇳🇬", dir: "ltr" },
-  yo: { native: "Yorùbá", flag: "🇳🇬", dir: "ltr" },
-  zu: { native: "isiZulu", flag: "🇿🇦", dir: "ltr" },
-  wo: { native: "Wolof", flag: "🇸🇳", dir: "ltr" },
-};
+/** Métadonnées des 15 langues d'interface (source unique : interfaceLanguages). */
+export const UI_LANG_META: Record<UiLang, InterfaceLanguageMeta> =
+  INTERFACE_LANGUAGE_META as Record<UiLang, InterfaceLanguageMeta>;
 
-const UI_LANG_KEY = "ui_lang"; // persisted UI language
 
 /** Meta de langue avec repli fr — aucune UI ne peut crasher sur une valeur
     localStorage ancienne ou inconnue (métas garanties non-undefined).
     PHASE 9 : consulte d'abord la méta d'interface (12 traduites), puis la
     méta de contenu (18 affichage seul), puis replie sur fr. */
-export function uiLangMeta(lang: string): {
-  native: string;
-  flag: string;
-  dir: "ltr" | "rtl";
-} {
-  if ((UI_LANGS as readonly string[]).includes(lang)) {
+export function uiLangMeta(lang: string): InterfaceLanguageMeta {
+  if ((SUPPORTED_UI_LANGS as readonly string[]).includes(lang)) {
     return UI_LANG_META[lang as UiLang];
   }
   if ((UI_LANG_EXTRA as readonly string[]).includes(lang)) {
-    return UI_LANG_EXTRA_META[lang as UiLangExtra];
+    const extra = UI_LANG_EXTRA_META[lang as UiLangExtra];
+    return { code: lang, coverage: "partial", ...extra };
   }
   return UI_LANG_META.fr;
 }
 
+/** Couverture réelle d'une langue d'interface — jamais devinée. */
+export function uiLangCoverage(
+  lang: string,
+): "full" | "partial" {
+  return uiLangMeta(lang).coverage;
+}
+
 export function loadUiLang(): UiLang {
-  try {
-    const raw = localStorage.getItem(UI_LANG_KEY);
-    if (raw && (UI_LANGS as readonly string[]).includes(raw)) {
-      return raw as UiLang;
-    }
-  } catch {
-    /* ignore */
-  }
-  return "fr";
+  // 1. Choix déjà enregistré sur cet appareil (le plus spécifique).
+  const stored = readStoredInterfaceLanguage();
+  if (stored) return stored as UiLang;
+  // 2. Première ouverture : langue du navigateur SI elle est prise en
+  //    charge. Aucune langue inventée pour un navigateur nl-NL : fr.
+  const detected = browserInterfaceLanguage();
+  return (detected as UiLang | null) ?? "fr";
 }
 
 /* ── Cible de traduction « TRADUIRE VERS » (LOT UI 2) ──
@@ -167,7 +175,12 @@ export function loadStoredTargetLang(): UiLang {
   } catch {
     /* ignore */
   }
-  return loadUiLang();
+  // La cible de traduction reste limitée aux 12 langues proposées par les
+  // sélecteurs existants (Shadow, MediaRoom). Une interface partielle
+  // (de/pt/ja) ne doit pas produire une valeur absente des <option> — le
+  // sélecteur apparaîtrait vide. Repli historique : français.
+  const ui = loadUiLang();
+  return ((UI_LANGS as readonly string[]).includes(ui) ? ui : "fr") as UiLang;
 }
 
 export function storeTargetLang(lang: UiLang): void {
@@ -411,6 +424,21 @@ const fr = {
     noResults: "Aucun résultat pour « {q} »",
     defLang: "Langue des définitions",
     uiLang: "Langue de l'interface",
+    uiLangTitle: "Langue de l'interface",
+    uiLangPrompt: "Dans quelle langue souhaites-tu utiliser KILINGO ?",
+    uiLangHint:
+      "Cette langue change l'interface — pas les langues que tu apprends.",
+    uiLangLater: "Plus tard",
+    uiLangConfirm: "Utiliser cette langue",
+    uiLangPartial: "partiel",
+    uiLangPartialNote:
+      "Interface partiellement traduite : les textes non traduits s'affichent en français.",
+    uiLangSaved: "Langue de l'interface enregistrée",
+    uiLangChangeFailed:
+      "Impossible d'enregistrer la langue sur ton compte — le choix reste actif sur cet appareil.",
+    uiLangLearningNote:
+      "Les langues d'apprentissage se choisissent séparément, plus bas dans « Profil & langues ».",
+    learningLanguages: "Langues d'apprentissage",
     loading: "Chargement…",
     close: "Fermer",
     all: "TOUTES",
@@ -854,8 +882,12 @@ function mergeInto(target: Record<string, unknown>, overlay: unknown): void {
 const PRUNED_NAV_KEYS = ["sleepshadow"] as const;
 
 function applyDictionaryOverlays(): void {
-  for (const lang of UI_LANGS) {
-    const dict = DICTS[lang] as unknown as Record<string, unknown>;
+  // TOUTES les langues sélectionnables, pas seulement les douze noyaux :
+  // de/pt/ja sont des noyaux partiels mais reçoivent eux aussi les overlays
+  // (Shadow, Premium, PWA…). Sans cela, ces trois langues retombaient sur le
+  // français pour tout module récent alors que leur bloc existe.
+  for (const lang of INTERFACE_LANGUAGE_ORDER) {
+    const dict = DICTS[lang as UiLang] as unknown as Record<string, unknown>;
     mergeInto(dict, getMod6Copy(lang));
     mergeInto(dict, getTier3Copy(lang));
     // L'UNIVERS — les neuf lieux (kicker, ambiance, phrase de vide).
@@ -893,6 +925,9 @@ function applyDictionaryOverlays(): void {
     // L'avertissement « contenu adulte » — même couverture (fr/en/es/zh/ar/ru),
     // même repli français assumé (voir i18n.adult.ts).
     mergeInto(dict, getAdultCopy(lang));
+    // La refonte Shadow (sections vidéo / sous-titres / expressions) —
+    // neuf langues, repli français pour les six langues africaines.
+    mergeInto(dict, getShadowCopy(lang));
     for (const key of PRUNED_NAV_KEYS) {
       const nav = dict.nav;
       if (nav && typeof nav === "object") {
@@ -1137,6 +1172,21 @@ const en: Dict = {
     noResults: "No results for “{q}”",
     defLang: "Definition language",
     uiLang: "Interface language",
+    uiLangTitle: "Interface language",
+    uiLangPrompt: "Which language would you like to use KILINGO in?",
+    uiLangHint:
+      "This changes the interface — not the languages you are learning.",
+    uiLangLater: "Later",
+    uiLangConfirm: "Use this language",
+    uiLangPartial: "partial",
+    uiLangPartialNote:
+      "Partially translated interface: untranslated text is shown in French.",
+    uiLangSaved: "Interface language saved",
+    uiLangChangeFailed:
+      "Could not save the language to your account — the choice stays active on this device.",
+    uiLangLearningNote:
+      "Learning languages are chosen separately, below in “Profile & languages”.",
+    learningLanguages: "Learning languages",
     loading: "Loading…",
     close: "Close",
     all: "ALL",
@@ -1760,6 +1810,20 @@ const es: Dict = {
     noResults: "Sin resultados para «{q}»",
     defLang: "Idioma de las definiciones",
     uiLang: "Idioma de la interfaz",
+    uiLangTitle: "Idioma de la interfaz",
+    uiLangPrompt: "¿En qué idioma quieres usar KILINGO?",
+    uiLangHint: "Esto cambia la interfaz, no los idiomas que aprendes.",
+    uiLangLater: "Más tarde",
+    uiLangConfirm: "Usar este idioma",
+    uiLangPartial: "parcial",
+    uiLangPartialNote:
+      "Interfaz parcialmente traducida: los textos sin traducir se muestran en francés.",
+    uiLangSaved: "Idioma de la interfaz guardado",
+    uiLangChangeFailed:
+      "No se pudo guardar el idioma en tu cuenta: la elección sigue activa en este dispositivo.",
+    uiLangLearningNote:
+      "Los idiomas de aprendizaje se eligen por separado, más abajo en «Perfil e idiomas».",
+    learningLanguages: "Idiomas de aprendizaje",
     loading: "Cargando…",
     close: "Cerrar",
     all: "TODOS",
@@ -2341,6 +2405,17 @@ const zh: Dict = {
     noResults: "没有找到“{q}”的结果",
     defLang: "释义语言",
     uiLang: "界面语言",
+    uiLangTitle: "界面语言",
+    uiLangPrompt: "你想用哪种语言使用 KILINGO？",
+    uiLangHint: "这会更改界面语言，不会更改你正在学习的语言。",
+    uiLangLater: "稍后",
+    uiLangConfirm: "使用此语言",
+    uiLangPartial: "部分",
+    uiLangPartialNote: "界面已部分翻译：未翻译的文本以法语显示。",
+    uiLangSaved: "界面语言已保存",
+    uiLangChangeFailed: "无法将语言保存到你的账户——此设备上的选择仍然有效。",
+    uiLangLearningNote: "学习语言可在下方「个人资料与语言」中单独选择。",
+    learningLanguages: "学习语言",
     loading: "加载中…",
     close: "关闭",
     all: "全部",
@@ -2889,6 +2964,19 @@ const ar: Dict = {
     noResults: "لا نتائج لـ «{q}»",
     defLang: "لغة التعريفات",
     uiLang: "لغة الواجهة",
+    uiLangTitle: "لغة الواجهة",
+    uiLangPrompt: "بأي لغة تريد استخدام KILINGO؟",
+    uiLangHint: "يغيّر هذا الواجهة، لا اللغات التي تتعلمها.",
+    uiLangLater: "لاحقًا",
+    uiLangConfirm: "استخدام هذه اللغة",
+    uiLangPartial: "جزئي",
+    uiLangPartialNote: "واجهة مترجمة جزئيًا: تظهر النصوص غير المترجمة بالفرنسية.",
+    uiLangSaved: "تم حفظ لغة الواجهة",
+    uiLangChangeFailed:
+      "تعذّر حفظ اللغة في حسابك — يظل الاختيار مفعّلًا على هذا الجهاز.",
+    uiLangLearningNote:
+      "تُختار لغات التعلم بشكل منفصل، في الأسفل ضمن «الملف واللغات».",
+    learningLanguages: "لغات التعلم",
     loading: "جارٍ التحميل…",
     close: "إغلاق",
     all: "الكل",
@@ -3438,6 +3526,20 @@ const ru: Dict = {
     noResults: "Нет результатов для «{q}»",
     defLang: "Язык определений",
     uiLang: "Язык интерфейса",
+    uiLangTitle: "Язык интерфейса",
+    uiLangPrompt: "На каком языке вы хотите использовать KILINGO?",
+    uiLangHint: "Это меняет интерфейс, а не языки, которые вы изучаете.",
+    uiLangLater: "Позже",
+    uiLangConfirm: "Использовать этот язык",
+    uiLangPartial: "частично",
+    uiLangPartialNote:
+      "Интерфейс переведён частично: непереведённые тексты показываются на французском.",
+    uiLangSaved: "Язык интерфейса сохранён",
+    uiLangChangeFailed:
+      "Не удалось сохранить язык в аккаунте — выбор остаётся активным на этом устройстве.",
+    uiLangLearningNote:
+      "Языки обучения выбираются отдельно, ниже в разделе «Профиль и языки».",
+    learningLanguages: "Языки обучения",
     loading: "Загрузка…",
     close: "Закрыть",
     all: "ВСЕ",
@@ -3874,6 +3976,10 @@ const DICTS: Record<UiLang, Dict> = {
   yo: fill(yoDict, fr),
   zu: fill(zuDict, fr),
   wo: fill(woDict, fr),
+  /* Noyaux partiels — toute clé absente retombe sur le français via fill(). */
+  de: fill(deCore, fr),
+  pt: fill(ptCore, fr),
+  ja: fill(jaCore, fr),
 };
 
 /* ── Resolution ────────────────────────────────────────────────────── */
@@ -3902,6 +4008,20 @@ function interpolate(
   );
 }
 
+/**
+ * Traduction pure, hors React : `DICTS[lang]` puis repli français puis clé.
+ * Exportée pour que les tests vérifient le VRAI contenu des dictionnaires
+ * (et pas seulement la présence d'un code dans une liste).
+ */
+export function translateFor(
+  lang: UiLang,
+  key: string,
+  params?: Params,
+): string {
+  const hit = resolve(DICTS[lang], key) ?? resolve(fr, key) ?? key;
+  return interpolate(hit, params);
+}
+
 /* ── Context & provider ────────────────────────────────────────────── */
 
 type I18nContextValue = {
@@ -3918,11 +4038,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLang = useCallback((l: UiLang) => {
     setLangState(l);
-    try {
-      localStorage.setItem(UI_LANG_KEY, l);
-    } catch {
-      /* best effort */
-    }
+    // Persiste `ui_lang` ET le marqueur de choix explicite — jamais la
+    // langue de traduction, ni les langues d'apprentissage.
+    persistInterfaceLanguageChoice(l);
   }, []);
 
   // RTL automatique pour l'arabe, LTR sinon.
@@ -3936,10 +4054,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const t = useCallback(
-    (key: string, params?: Params): string => {
-      const hit = resolve(DICTS[lang], key) ?? resolve(fr, key) ?? key;
-      return interpolate(hit, params);
-    },
+    (key: string, params?: Params): string => translateFor(lang, key, params),
     [lang],
   );
 

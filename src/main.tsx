@@ -21,6 +21,10 @@ import {
 } from "@/pages/AppRoutes";
 import { InstrumentationProvider } from "./instrumentation";
 import { LanguageProvider } from "@/lib/i18n";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import { BootScreen } from "@/components/BootScreen";
+import { StartupGuard } from "@/components/StartupGuard";
+import { InterfaceLanguageGate, InterfaceLanguageSync } from "@/components/learner/InterfaceLanguageGate";
 import { useAuth } from "@/hooks/use-auth";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { rememberReferral } from "@/lib/shareEngine";
@@ -29,66 +33,67 @@ import { PwaRuntime } from "@/components/PwaRuntime";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
-import React, { StrictMode, useEffect, lazy, Suspense } from "react";
-import { MascotSprite } from "./components/three/MascotSprite";
+import React, { StrictMode, useEffect, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router";
 import "./index.css";
 
 // Lazy load route components for better code splitting
-const AnalyticsDashboard = lazy(
+const AnalyticsDashboard = lazyWithRetry(
   () => import("@/components/learner/AnalyticsDashboard").then((m) => ({ default: m.AnalyticsDashboard })),
 );
-const StatsDashboard = lazy(
+const StatsDashboard = lazyWithRetry(
   () => import("@/components/learner/StatsDashboard").then((m) => ({ default: m.StatsDashboard })),
 );
-const QuizRoom = lazy(
+const QuizRoom = lazyWithRetry(
   () => import("@/components/learner/QuizRoom").then((m) => ({ default: m.QuizRoom })),
 );
-const AIConversationRoom = lazy(
+const AIConversationRoom = lazyWithRetry(
   () => import("@/components/learner/AIConversationRoom").then((m) => ({ default: m.AIConversationRoom })),
 );
-const Atlas = lazy(
+const Atlas = lazyWithRetry(
   () => import("@/components/learner/Atlas").then((m) => ({ default: m.Atlas })),
 );
-const CultureView = lazy(
+const CultureView = lazyWithRetry(
   () => import("@/components/learner/CultureView").then((m) => ({ default: m.CultureView })),
 );
-const ConceptDetailView = lazy(
+const ConceptDetailView = lazyWithRetry(
   () => import("@/components/learner/ConceptDetailView").then((m) => ({ default: m.ConceptDetailView })),
 );
-const StoreView = lazy(
+const StoreView = lazyWithRetry(
   () => import("@/components/learner/StoreView").then((m) => ({ default: m.StoreView })),
 );
-const RankingDashboard = lazy(
+const RankingDashboard = lazyWithRetry(
   () => import("@/components/learner/RankingDashboard").then((m) => ({ default: m.RankingDashboard })),
 );
-const AchievementsView = lazy(
+const AchievementsView = lazyWithRetry(
   () => import("@/components/learner/AchievementsView").then((m) => ({ default: m.AchievementsView })),
 );
-const InviteView = lazy(
+const InviteView = lazyWithRetry(
   () => import("@/components/learner/InviteView").then((m) => ({ default: m.InviteView })),
 );
-const SignLanguageView = lazy(
+const SignLanguageView = lazyWithRetry(
   () => import("@/components/learner/SignLanguageView").then((m) => ({ default: m.SignLanguageView })),
 );
-const SignCreditsView = lazy(
+const SignCreditsView = lazyWithRetry(
   () => import("@/components/learner/SignCreditsView").then((m) => ({ default: m.SignCreditsView })),
 );
-const Landing = lazy(() => import("./pages/Landing.tsx").then((m: any) => ({ default: m.default })));
-const AuthPage = lazy(() => import("./pages/Auth.tsx"));
-const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
-const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const Landing = lazyWithRetry(() => import("./pages/Landing.tsx").then((m: any) => ({ default: m.default })));
+const AuthPage = lazyWithRetry(() => import("./pages/Auth.tsx"));
+const Dashboard = lazyWithRetry(() => import("./pages/Dashboard.tsx"));
+const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 
-// Simple loading fallback for route transitions
+// Fallback de route BORNÉ : au-delà de 12 s, l'écran de démarrage propose
+// un réessai, un nettoyage des caches techniques et un retour à l'accueil.
+// C'est la correction du « fond turquoise avec la mascotte seule » : le
+// fallback Suspense n'était auparavant relié à aucune issue.
 function RouteLoading() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3">
-      {/* Jabari danse pendant le chargement — pas de WebGL ici, on est
-          déjà dans un fallback : le sprite 2D suffit et coûte rien. */}
-      <MascotSprite state="dance" className="size-20" />
-      <p className="animate-pulse text-sm text-ink-3">Un instant…</p>
-    </div>
+    <BootScreen
+      label="Chargement de l'écran…"
+      detail={`Préparation de « ${window.location.pathname} » et de tes données.`}
+      timeoutMs={12_000}
+    />
   );
 }
 
@@ -253,6 +258,14 @@ createRoot(rootEl).render(
       </ToolbarErrorBoundary>
       <ConvexAuthProvider client={convexResult.client}>
         <LanguageProvider>
+          {/* Restauration de la langue de l'interface depuis le profil —
+              ne touche jamais aux langues d'apprentissage. */}
+          <InterfaceLanguageSync />
+          {/* Première ouverture : demande la langue de l'interface. */}
+          <InterfaceLanguageGate />
+          {/* Un démarrage d'auth qui ne se règle jamais devient un écran
+              récupérable après 15 s, pas une mascotte éternelle. */}
+          <StartupGuard>
           <ThemeRuntime />
           <PwaRuntime />
           <BrowserRouter>
@@ -465,6 +478,7 @@ createRoot(rootEl).render(
             </Suspense>
             </LenisProvider>
           </BrowserRouter>
+          </StartupGuard>
         </LanguageProvider>
         <Toaster />
       </ConvexAuthProvider>

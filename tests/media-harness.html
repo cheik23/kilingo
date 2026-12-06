@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Banc média — synchronisation Shadow</title>
+    <style>
+      body { background:#17484a; color:#fff8ef; font-family: system-ui, sans-serif; margin:0; padding:24px; }
+      main { max-width: 720px; margin: 0 auto; }
+      h1 { font-size: 1.1rem; color:#42cdba; letter-spacing:.12em; text-transform:uppercase; }
+      audio { width:100%; margin:12px 0; }
+      .card { border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:16px; background:#1f5a5c; }
+      .row { display:flex; justify-content:space-between; gap:12px; font-family:ui-monospace, monospace; font-size:.75rem; opacity:.75; }
+      #original { font-size:1.05rem; font-weight:600; margin:10px 0 4px; }
+      #translation { color:#a7e8d6; margin:0; }
+      #missing { color:#ffd08a; font-size:.8rem; }
+      button { background:#42cdba; color:#17484a; border:0; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }
+      dl { display:grid; grid-template-columns: auto 1fr; gap:4px 12px; font-size:.8rem; }
+      dt { opacity:.65; } dd { margin:0; font-family:ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Banc média — 3 min 49</h1>
+      <p>
+        Média déterministe (bips aux repères). Aucun fichier utilisateur n'est
+        utilisé : le média original n'était pas présent dans le workspace.
+      </p>
+      <audio id="media" controls preload="auto" data-testid="media"></audio>
+      <button id="play" type="button">Lire</button>
+      <p id="ready" data-testid="ready">loading</p>
+
+      <section class="card" id="root" data-testid="sync" data-active-id="" data-time="0" data-paused="true" data-ended="false">
+        <div class="row">
+          <span data-testid="time">0:00</span>
+          <span data-testid="duration">0:00</span>
+          <span data-testid="rate">1×</span>
+        </div>
+        <p id="original" data-testid="original">—</p>
+        <p id="translation" data-testid="translation">—</p>
+        <p id="missing" data-testid="missing" hidden>Traduction indisponible</p>
+      </section>
+
+      <section class="card" style="margin-top:16px">
+        <div class="row"><span>Contrôle horodatages</span><span data-testid="quality">—</span></div>
+        <dl>
+          <dt>Segments</dt><dd data-testid="segments">0</dd>
+          <dt>Actif</dt><dd data-testid="active-id">—</dd>
+          <dt>Erreur média</dt><dd data-testid="error">aucune</dd>
+        </dl>
+      </section>
+    </main>
+    <script type="module" src="/tests/media-harness.ts"></script>
+  </body>
+</html>

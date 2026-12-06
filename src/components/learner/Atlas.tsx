@@ -28,6 +28,13 @@ import { PlaceEmpty, PlaceHeader } from "@/components/fx/PlaceHeader";
 import { Card3D } from "@/components/fx/Card3D";
 import { normWord, resolveInLang, type LocalizedEntry } from "@/lib/dictionary";
 import {
+  analyzeAtlasQuery,
+  correctQuery,
+  detectLanguage,
+  findAtlasReference,
+  type AtlasExample,
+} from "@/lib/atlasLinguistics";
+import {
   loadDefLang,
   saveDefLang,
   UI_LANGS,
@@ -50,20 +57,30 @@ import { displayContext } from "@/lib/pedagogicalContext";
    sur données vides : hooks toujours inconditionnels, fallbacks partout.
    ═══════════════════════════════════════════════════════════════════ */
 
-/** Déduit la langue d'un terme non latin depuis son écriture. */
-function guessLang(q: string): string {
-  for (const ch of q) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp >= 0x4e00 && cp <= 0x9fff) return "zh";
-    if (cp >= 0x0600 && cp <= 0x06ff) return "ar";
-    if (cp >= 0x0400 && cp <= 0x04ff) return "ru";
-    if (cp >= 0x3040 && cp <= 0x30ff) return "ja";
-    if (cp >= 0xac00 && cp <= 0xd7af) return "ko";
-  }
-  return "en";
-}
-
 const SLANG_REGISTERS = new Set(["street", "vulgar", "internet"]);
+
+/**
+ * Les fiches de référence emploient les mots français « familier », « argot »,
+ * « vulgaire » ; les données historiques emploient « casual », « street »…
+ * On projette les premiers sur les identifiants i18n existants — jamais de
+ * registre traduit par approximation.
+ */
+function registerI18nKey(register: string): string | null {
+  const direct = registerKey(register);
+  if (direct) return direct;
+  switch (register) {
+    case "argot":
+      return "urban";
+    case "familier":
+      return "colloquial";
+    case "vulgaire":
+      return "unfiltered";
+    case "internet":
+      return "trending";
+    default:
+      return null;
+  }
+}
 
 /**
  * Une phrase de contexte est RÉELLE (jamais un libellé d'import type
@@ -119,6 +136,46 @@ function Field({
       </p>
       <div className="mt-1.5 text-sm leading-relaxed text-ink-2">{children}</div>
     </div>
+  );
+}
+
+/**
+ * Exemple d'une fiche de référence : originale (gris) puis traduction
+ * (or). La traduction éditoriale est prioritaire ; à défaut, la cascade
+ * existante est utilisée et son échec est DIT, jamais masqué.
+ */
+function ReferenceExample({
+  example,
+  sourceLang,
+  target,
+}: {
+  example: AtlasExample;
+  sourceLang: string;
+  target: UiLang;
+}) {
+  const curated =
+    target === "fr" ? example.translation?.fr : example.translation?.en;
+  const auto = useLocalizedText(
+    curated ? undefined : example.text,
+    sourceLang,
+    target,
+  );
+  const automatic =
+    auto.value && normWord(auto.value) !== normWord(example.text)
+      ? auto.value
+      : undefined;
+  const translation = curated ?? automatic;
+  return (
+    <span className="block space-y-0.5">
+      <span className="block text-xs italic text-ink-3">« {example.text} »</span>
+      {translation ? (
+        <span className="block text-sm font-medium text-gold">« {translation} »</span>
+      ) : sourceLang !== target ? (
+        <span className="block text-[0.6875rem] text-ink-3">
+          traduction indisponible pour cette langue
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -297,6 +354,20 @@ export function Atlas() {
     saveDefLang(l);
   }, []);
 
+  /* ── COUCHE LINGUISTIQUE (P0.3.15) ─────────────────────────────────
+     La requête est corrigée AVANT tout appel externe. La langue est
+     détectée, jamais supposée anglaise : c'est ce qui envoyait
+     « Comment ça vas » à Urban Dictionary et affichait la définition
+     d'un cocktail (jus d'orange + vodka) comme le sens du français. */
+  const correction = useMemo(() => correctQuery(query), [query]);
+  const corrected = correction.corrected || query.trim();
+  const detection = correction.detection;
+  const lookupLang = detection.lang === "unknown" ? "en" : detection.lang;
+  const referencePreview = useMemo(
+    () => findAtlasReference(corrected),
+    [corrected],
+  );
+
   /* ── Ponts culturels : lecture seule côté client ────────────────────
      PHASE 11 (C-3) — le seed n'est plus déclenché depuis l'interface :
      `seedCrossConcepts` est passé en fonction interne (exploitation via
@@ -326,7 +397,7 @@ export function Atlas() {
 
   const localRows = useQuery(
     api.slang.searchLocal,
-    query.length >= 2 ? { query, limit: 20 } : "skip",
+    corrected.length >= 2 ? { query: corrected, limit: 20 } : "skip",
   ) as SlangRow[] | undefined;
 
   const favoriteIds = useQuery(api.favorites.favoriteSlangIds);
@@ -356,7 +427,13 @@ export function Atlas() {
   useEffect(() => {
     // Le dictionnaire dynamique n'est appelé qu'une fois la base locale
     // RÉELLEMENT répondu (localRows défini) — sinon on attend sa réponse.
-    if (query.length < 2) {
+    if (corrected.length < 2) {
+      setDyn({ status: "idle" });
+      return;
+    }
+    // Une fiche de référence vérifiée n'a besoin d'aucun dictionnaire
+    // communautaire : on ne déclenche même pas l'appel.
+    if (referencePreview) {
       setDyn({ status: "idle" });
       return;
     }
@@ -367,7 +444,7 @@ export function Atlas() {
     }
     let cancelled = false;
     setDyn({ status: "loading" });
-    lookupDynamic({ text: query, targetLang: defLang })
+    lookupDynamic({ text: corrected, targetLang: defLang })
       .then((res) => {
         if (!cancelled)
           setDyn({
@@ -386,7 +463,7 @@ export function Atlas() {
     return () => {
       cancelled = true;
     };
-  }, [query, defLang, localRows, lookupDynamic]);
+  }, [corrected, defLang, localRows, lookupDynamic, referencePreview]);
 
   const searchUniversal = useAction(api.ovSearch.searchUniversal);
 
@@ -406,7 +483,7 @@ export function Atlas() {
     }
     let cancelled = false;
     setLoadingDict(true);
-    resolveInLang(query, guessLang(query), defLang)
+    resolveInLang(corrected, lookupLang, defLang)
       .then((entry) => {
         if (!cancelled) setDict(entry);
       })
@@ -419,7 +496,7 @@ export function Atlas() {
     return () => {
       cancelled = true;
     };
-  }, [query, defLang]);
+  }, [corrected, defLang, lookupLang]);
 
   useEffect(() => {
     if (query.length < 2) {
@@ -516,51 +593,30 @@ export function Atlas() {
     })();
   };
 
-  /* ── Le mot recherché : base locale d'abord, dictionnaire ensuite ─ */
-  const head = useMemo(() => {
-    const first = (localRows ?? [])[0];
-    if (first) {
-      // resolveInLang a déjà traduit le sens de la base vers la langue cible
-      // quand elle couvre la même expression : on l'affiche, sinon sens brut.
-      const localized =
-        dict && normWord(dict.entry.expression) === normWord(first.expression)
-          ? dict.entry.meaning
-          : undefined;
-      return {
-        expression: first.expression,
-        literal: first.literal,
-        meaning: localized ?? first.meaning,
-        example: undefined as string | undefined,
-        // Phrase de contexte RÉELLE uniquement (jamais un libellé d'import).
-        context: isRealSentence(first.context) ? first.context : undefined,
-        // Langue du sens stocké : "en" pour les imports UD, "fr" base seedée.
-        meaningLang: first.meaningLang ?? "fr",
-        register: first.register,
-        region: first.region,
-        language: first.language,
-        fromBase: true,
-      };
-    }
-    if (!dict) return null;
-    return {
-      expression: dict.entry.expression || query,
-      literal: undefined,
-      meaning: dict.entry.meaning,
-      example: dict.entry.example,
-      context: dict.entry.context,
-      // UD répond en anglais ; les sources locales en français ; wiki dans
-      // la langue de la requête (approximée par l'écriture du terme).
-      meaningLang:
-        dict.entry._src === "ud" ? "en" : dict.entry._src === "local" ? "fr" : guessLang(query),
-      register: dict.entry.register,
-      region: dict.entry.region,
-      language: undefined,
-      fromBase: false,
-    };
-  }, [localRows, dict, query]);
+  /* ── Le mot recherché : analyse déterministe ──────────────────────
+     Référence vérifiée > base locale réellement correspondante >
+     dictionnaire dont la langue ET le sujet correspondent. Une source
+     hors sujet est écartée, pas maquillée en définition. */
+  const analysis = useMemo(
+    () =>
+      analyzeAtlasQuery({
+        raw: query,
+        baseRows: localRows,
+        dictEntry: dict?.entry ?? null,
+        dictionaryLanguage: lookupLang,
+        targetLang: defLang,
+      }),
+    [query, localRows, dict, lookupLang, defLang],
+  );
+  const head = analysis.entry;
+  const isReference = analysis.status === "reference";
 
-  // Langue du terme : celle de la base quand elle est connue, sinon l'écriture.
-  const headLang = head?.language ?? (head ? guessLang(head.expression) : guessLang(query));
+  // Langue du terme : fiche/base quand elle est connue, sinon détection
+  // réelle. Jamais un « en » par défaut (c'était la cause du cocktail).
+  const detectedHead = head ? detectLanguage(head.expression) : detection;
+  const headLang =
+    head?.language ??
+    (detectedHead.lang === "unknown" ? lookupLang : detectedHead.lang);
 
   /* ── A2 : le sens ET la phrase de contexte suivent la langue cible ──
      Traduction à la volée (cascade client MyMemory, cache 24 h) quand la
@@ -568,6 +624,37 @@ export function Atlas() {
      texte original conservé en repli (italique gris).                  */
   const headSourceLang = head?.meaningLang ?? "fr";
   const headMeaning = useLocalizedText(head?.meaning, headSourceLang, defLang);
+  /* Traduction NATURELLE de l'expression (pas le sens) : « How are you? »
+     pour « Comment ça va ? ». Les fiches de référence la fournissent dans
+     la langue cible quand elle existe ; sinon la cascade habituelle prend
+     le relais, sans jamais inventer. */
+  const natural = useLocalizedText(
+    head?.naturalTranslation,
+    head?.naturalTranslationLang ?? "en",
+    defLang,
+  );
+  const naturalShown =
+    natural.value &&
+    headLang !== defLang &&
+    normWord(natural.value) !== normWord(head?.expression ?? "")
+      ? natural.value
+      : undefined;
+  /* Explication contextuelle : déjà dans la langue cible quand la source
+     correspond (fiche fr/en) ; sinon traduite, et masquée si la traduction
+     échoue — jamais un texte dans une langue non annoncée. */
+  const contextualAuto = useLocalizedText(
+    head?.contextual,
+    head?.meaningLang ?? headLang,
+    defLang,
+  );
+  const contextualShown =
+    head?.contextual && (head?.meaningLang ?? headLang) === defLang
+      ? head.contextual
+      : contextualAuto.value &&
+          contextualAuto.value !== head?.contextual &&
+          normWord(contextualAuto.value) !== normWord(head?.contextual ?? "")
+        ? contextualAuto.value
+        : undefined;
   /* BOUCLIER — seules les VALEURS DE PRÉSENTATION passent par
      displayContext() : gabarit de provenance avec exemple complet (MIXED)
      → l'exemple SEUL, gabarit sans exemple exploitable
@@ -577,7 +664,7 @@ export function Atlas() {
      rendus ici : leur valeur reste réservée à la logique métier. La
      priorité exemple éditorial > contexte est conservée (le candidat
      contexte n'est examiné qu'en l'absence d'exemple). */
-  const exampleCandidate = head ? displayContext(head.example) : null;
+  const exampleCandidate = head && !isReference ? displayContext(head.example) : null;
   const contextCandidate =
     head && !exampleCandidate ? displayContext(head.context) : null;
   const exampleRaw =
@@ -597,6 +684,15 @@ export function Atlas() {
   const defLangName = LANGS.find((l) => l.code === defLang)?.label ?? defLang;
 
   const loading = (loadingDict || loadingContent) && !head;
+
+  /* Une définition communautaire anglaise ne peut pas expliquer une phrase
+     française : on l'écarte au lieu de l'afficher comme un sens. */
+  const dynRejected =
+    dyn.status === "done" && dyn.content
+      ? dyn.origin === "urban" &&
+        detection.lang !== "en" &&
+        detection.lang !== "unknown"
+      : false;
 
   const contentGroups = CONTENT_GROUPS.map((group) => ({
     ...group,
@@ -847,11 +943,36 @@ export function Atlas() {
                   {t("atlas.search")}
                 </p>
 
+                {/* Correction assumée : on montre ce qui a été corrigé et
+                    pourquoi, au lieu de faire comme si la saisie était
+                    juste. */}
+                {analysis.correction.changed && (
+                  <div className="mt-3 flex flex-wrap items-start gap-2 rounded-xl border border-gold/30 bg-gold/5 px-3.5 py-2.5">
+                    <span className="rounded-full bg-gold/15 px-2 py-0.5 font-mono text-[0.5625rem] tracking-wider text-gold uppercase">
+                      Expression corrigée
+                    </span>
+                    <p className="min-w-0 flex-1 text-sm text-ink">
+                      <span className="font-semibold text-gold">
+                        « {analysis.corrected} »
+                      </span>
+                      {analysis.correction.reason && (
+                        <span className="text-ink-3">
+                          {" "}— {analysis.correction.reason}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-wrap items-center gap-4">
                   <h2 className="font-display text-4xl leading-tight font-semibold italic text-ink">
-                    {head?.expression ?? query}
+                    {head?.expression ?? analysis.corrected ?? query}
                   </h2>
-                  <SpeakButton text={head?.expression ?? query} language={headLang} size="lg" />
+                  <SpeakButton
+                    text={head?.expression ?? analysis.corrected ?? query}
+                    language={headLang}
+                    size="lg"
+                  />
                 </div>
 
                 {/* La langue reste visible, quoi qu'affiche la traduction. */}
@@ -862,8 +983,9 @@ export function Atlas() {
                   </span>
                   {head?.register && (
                     <span className="rounded-full border border-white/10 px-3 py-1 text-[0.6875rem] text-ink-2">
-                      Registre : {registerKey(head.register)
-                        ? t(`registers.${registerKey(head.register)}`)
+                      Registre :{" "}
+                      {registerI18nKey(head.register)
+                        ? t(`registers.${registerI18nKey(head.register)}`)
                         : head.register}
                     </span>
                   )}
@@ -872,20 +994,54 @@ export function Atlas() {
                       Région : {head.region}
                     </span>
                   )}
+                  {isReference && head?.verified && (
+                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[0.6875rem] text-emerald-300">
+                      Fiche vérifiée
+                    </span>
+                  )}
+                  {head?.community && (
+                    <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[0.6875rem] text-amber-200">
+                      Source communautaire — non vérifiée
+                    </span>
+                  )}
+                  {analysis.contextDependent && (
+                    <span className="rounded-full border border-white/10 px-3 py-1 text-[0.6875rem] text-ink-2">
+                      Sens dépendant du contexte
+                    </span>
+                  )}
                 </div>
 
+                {/* Avertissement explicite (terme offensant, usage risqué). */}
+                {head?.warning && (
+                  <p className="mt-3 rounded-xl border border-terracotta/35 bg-terracotta/5 px-3.5 py-2.5 text-sm text-terracotta-ink">
+                    <span aria-hidden className="me-1.5">⚠</span>
+                    {head.warning}
+                  </p>
+                )}
+
                 {/* ── RÉSULTAT HORS BASE (dictionnaire dynamique) ────────── */}
-                {dyn.status === "loading" && (
+                {!isReference && dyn.status === "loading" && (
                   <p className="mt-5 flex items-center gap-2 text-sm text-ink-3">
                     <Loader2 className="size-4 animate-spin" /> Recherche élargie pour « {query} »…
                   </p>
                 )}
-                {dyn.status === "done" && dyn.content && (
+                {dyn.status === "done" && dyn.content && dynRejected && (
+                  <p className="mt-5 rounded-xl border border-white/10 bg-noir px-4 py-3 text-sm text-ink-3">
+                    Une définition communautaire a été écartée : elle ne
+                    correspond pas à « {analysis.corrected || query} ». Aucun
+                    contenu hors sujet n'est affiché.
+                  </p>
+                )}
+                {dyn.status === "done" && dyn.content && !isReference && !dynRejected && (
                   <div className="mt-5 rounded-xl border border-white/10 bg-noir p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[0.6875rem] text-ink-2">
                         <Globe className="size-3.5" />
-                        Hors base
+                        {dyn.origin === "urban"
+                          ? "Définition communautaire"
+                          : dyn.origin === "translated"
+                            ? "Traduction automatique"
+                            : "Hors base"}
                       </span>
                       <button
                         type="button"
@@ -919,7 +1075,7 @@ export function Atlas() {
                           </div>
                         )}
                         <p className="mt-2 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                          Définition Urban Dictionary
+                          Source Urban Dictionary — non vérifiée
                         </p>
                       </div>
                     ) : (
@@ -940,41 +1096,85 @@ export function Atlas() {
                     <Loader2 className="size-4 animate-spin" /> Recherche de « {query} »…
                   </p>
                 ) : !head ? (
-                  dyn.status === "done" && dyn.content ? null : (
-                    <p className="mt-5 text-sm text-ink-2">
-                      Aucune définition trouvée pour « {query} ». Essaie une orthographe
-                      proche, ou cherche le mot dans une autre langue.
+                  <div className="mt-5 space-y-2">
+                    <p className="text-sm text-ink-2">
+                      <span className="font-semibold text-ink">
+                        Je n'ai pas de fiche fiable pour « {analysis.corrected || query} ».
+                      </span>{" "}
+                      {analysis.detection.lang !== "unknown" && (
+                        <>
+                          Langue détectée : {langLabel(analysis.detection.lang)}.{" "}
+                        </>
+                      )}
+                      Essaie une orthographe proche, ou cherche le mot dans une
+                      autre langue.
                     </p>
-                  )
+                    {dyn.status === "done" && dyn.content && !dynRejected && (
+                      <p className="text-xs text-ink-3">
+                        La définition ci-dessus vient d'une source communautaire :
+                        elle n'a pas été vérifiée.
+                      </p>
+                    )}
+                    {analysis.rejected.length > 0 && (
+                      <p className="text-xs text-ink-3">
+                        {analysis.rejected.length} source
+                        {analysis.rejected.length > 1 ? "s" : ""} écartée
+                        {analysis.rejected.length > 1 ? "s" : ""} :{" "}
+                        {analysis.rejected
+                          .map((r) => r.reason)
+                          .join(" · ")}
+                        . Aucune définition hors sujet n'est affichée.
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <div className="mt-5 grid gap-x-8 lg:grid-cols-2">
                     <div>
-                      <Field label="Traduction">
+                      {naturalShown && (
+                        <Field label="Traduction naturelle">
+                          <span className="text-base font-medium text-gold">
+                            {naturalShown}
+                          </span>
+                          <span className="mt-1 block font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
+                            vers {targetMeta?.flag ?? "🌐"} {defLangName}
+                          </span>
+                        </Field>
+                      )}
+
+                      <Field label={isReference ? "Sens réel" : "Définition"}>
                         {headMeaning.loading ? (
                           <span className="flex items-center gap-2 text-sm text-ink-3">
                             <Loader2 className="size-3.5 animate-spin" />
                             Traduction en cours…
                           </span>
                         ) : (
-                          <span className="text-base font-medium text-gold">
-                            {headMeaning.value}
+                          <span className="text-base text-ink">
+                            {headMeaning.value ?? head.meaning}
                           </span>
                         )}
-                        {/* Repli visible : texte original dans sa langue source. */}
-                        {!headMeaning.loading && headSourceLang !== defLang && (
-                          <span className="mt-1 block text-xs text-ink-3 italic">
-                            traduction indisponible — original : « {head.meaning} »
-                          </span>
-                        )}
-                        <span className="mt-1 block font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                          vers {targetMeta?.flag ?? "🌐"} {defLangName}
-                        </span>
+                        {/* Repli visible : la traduction a échoué, le sens
+                            original reste lisible et SIGNALÉ comme tel. */}
+                        {!headMeaning.loading &&
+                          headSourceLang !== defLang &&
+                          normWord(headMeaning.value ?? "") ===
+                            normWord(head.meaning) && (
+                            <span className="mt-1 block text-xs italic text-ink-3">
+                              traduction automatique indisponible — original : «{" "}
+                              {head.meaning} »
+                            </span>
+                          )}
                         {head.literal && (
-                          <span className="mt-1 block text-xs text-ink-3 italic">
+                          <span className="mt-1 block text-xs italic text-ink-3">
                             littéralement : « {head.literal} »
                           </span>
                         )}
                       </Field>
+
+                      {contextualShown && (
+                        <Field label="Explication contextuelle">
+                          {contextualShown}
+                        </Field>
+                      )}
 
                       <Field label="Prononciation">
                         <span className="flex flex-wrap items-center gap-2">
@@ -984,15 +1184,22 @@ export function Atlas() {
                           </span>
                         </span>
                       </Field>
-
-                      <Field label="Définition">
-                        {head.meaning}
-                      </Field>
                     </div>
 
                     <div>
                       <Field label="Exemples">
-                        {exampleOriginal ? (
+                        {isReference && (head.examples?.length ?? 0) > 0 ? (
+                          <span className="space-y-2">
+                            {head.examples!.slice(0, 2).map((ex, i) => (
+                              <ReferenceExample
+                                key={`${ex.text}-${i}`}
+                                example={ex}
+                                sourceLang={headLang}
+                                target={defLang}
+                              />
+                            ))}
+                          </span>
+                        ) : exampleOriginal ? (
                           <span className="space-y-1.5">
                             {/* Phrase réelle en double : originale (gris) puis
                                 traduite dans la cible (or), même cascade + cache. */}
@@ -1017,6 +1224,39 @@ export function Atlas() {
                           </span>
                         )}
                       </Field>
+
+                      {(head.variants?.length ?? 0) > 0 && (
+                        <Field label="Variantes">
+                          <span className="flex flex-wrap gap-1.5">
+                            {head.variants!.map((variant) => {
+                              const known = findAtlasReference(variant);
+                              return known ? (
+                                <button
+                                  key={variant}
+                                  type="button"
+                                  onClick={() => run(variant)}
+                                  className="rounded-full border border-white/10 px-3 py-1 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
+                                >
+                                  {variant}
+                                </button>
+                              ) : (
+                                <span
+                                  key={variant}
+                                  className="rounded-full border border-white/10 px-3 py-1 text-xs text-ink-2"
+                                >
+                                  {variant}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        </Field>
+                      )}
+
+                      {head.origin && (
+                        <Field label="Origine">
+                          <span className="text-sm text-ink-2">{head.origin}</span>
+                        </Field>
+                      )}
 
                       <Field label="Expressions">
                         {expressions.length > 0 ? (
@@ -1044,8 +1284,8 @@ export function Atlas() {
                           <span className="flex flex-wrap items-center gap-2">
                             {head.register && (
                               <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-[0.6875rem]">
-                                {registerKey(head.register)
-                                  ? t(`registers.${registerKey(head.register)}`)
+                                {registerI18nKey(head.register)
+                                  ? t(`registers.${registerI18nKey(head.register)}`)
                                   : head.register}
                               </span>
                             )}

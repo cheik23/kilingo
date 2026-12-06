@@ -234,7 +234,7 @@ export function ProfileView() {
                 className="flex items-center gap-2 rounded-xl border border-white/12 px-5 py-2.5 text-sm font-semibold text-ink-2 transition-colors hover:border-gold/35 hover:text-gold"
               >
                 <Settings2 className="size-4" aria-hidden />
-                Paramètres
+                {t("nav.settings")}
               </Link>
             </div>
 

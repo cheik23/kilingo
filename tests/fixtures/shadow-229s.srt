@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:04,200
+On commence au début
+
+2
+00:00:10,000 --> 00:00:14,500
+Dix secondes plus tard
+
+3
+00:00:59,000 --> 00:01:03,400
+Cinquante-neuf secondes
+
+4
+00:01:33,000 --> 00:01:37,200
+Une minute trente-trois
+
+5
+00:02:09,000 --> 00:02:13,800
+Deux minutes neuf
+
+6
+00:02:24,000 --> 00:02:28,100
+Deux minutes vingt-quatre
+
+7
+00:03:45,000 --> 00:03:49,000
+La fin du média

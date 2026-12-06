@@ -22,6 +22,7 @@ import type { Content } from "@/openverse/model";
 import { RollingCounter } from "@/components/fx/rewards";
 import { DashboardView } from "./DashboardView";
 import { ProfileView } from "./ProfileView";
+import { InterfaceLanguageSettings } from "./InterfaceLanguageSettings";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { AvatarPicker, SelectedAvatar } from "./AvatarPicker";
@@ -300,6 +301,9 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
 
         {tab === "profile" && (
           <div className="space-y-6">
+            {/* Langue de l'INTERFACE — préférence distincte des langues
+                d'apprentissage affichées juste en dessous. */}
+            <InterfaceLanguageSettings />
             <ProfileView />
 
             {/* Expressions mises de côté : ranger est distinct d'apprendre. */}

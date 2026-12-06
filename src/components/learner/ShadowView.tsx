@@ -63,6 +63,8 @@ import {
 } from "@/lib/transcript";
 import { registerBuiltinTranscriptProviders } from "@/lib/transcriptProviders";
 import { SubtitlePanel } from "./SubtitlePanel";
+import { ShadowTranscript } from "./ShadowTranscript";
+import { ShadowExpressions } from "./ShadowExpressions";
 import { PronunciationCheck } from "./PronunciationCheck";
 import { ExpressionDetailCard } from "./ExpressionDetailCard";
 import {
@@ -203,6 +205,9 @@ export function ShadowView() {
   const burstRef = useRef(0);
   // Playback clock of the active media (sampled / virtual for text).
   const [playbackTime, setPlaybackTime] = useState(0);
+  // Vrai pendant la lecture RÉELLE du média actif — le panneau de
+  // sous-titres ne maintient la dernière phrase qu'en pause.
+  const [mediaPlaying, setMediaPlaying] = useState(false);
   // Disposition des sous-titres — persistée (shadow.layout : side | stacked).
   // Mobile (<1024px) reste toujours empilé, quel que soit l'état.
   const [sideBySide, setSideBySide] = useState(() => {
@@ -405,6 +410,14 @@ export function ShadowView() {
           : dailymotionId
             ? "dailymotion"
             : "file";
+
+  /** Pause réelle, par lecteur : YouTube, TikTok ou média natif. */
+  const playbackPaused =
+    activeKind === "youtube"
+      ? !ytPlaying
+      : activeKind === "tiktok"
+        ? !tt.playing
+        : !mediaPlaying;
 
   // ── Couche TranscriptProvider (indépendante du player) ──
   // La résolution suit la priorité §7 (captions natives → captions →
@@ -969,10 +982,10 @@ export function ShadowView() {
       <div className="space-y-6">
         <PlaceHeader
           place="shadow"
-          title="Shadow un contenu"
+          title={t("shadow.placeTitle")}
           icon={Clapperboard}
           motif="halftone"
-          description="Envoie un extrait de série ou un podcast dans ta langue focus, colle un lien YouTube — ou colle simplement un texte. Tout reste lisible et synchronisé ici : traduction automatique, argot repéré dans notre base, lecture au rythme du média — sans aucune clé payante."
+          description={t("shadow.placeDescription")}
         />
 
         {/* MODULE B — le quota est affiché AVANT toute analyse, jamais au
@@ -999,7 +1012,7 @@ export function ShadowView() {
             htmlFor="target-lang"
             className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3"
           >
-            Traduire vers
+            {t("shadow.translateTo")}
           </label>
           <div className="relative">
             <select
@@ -1066,10 +1079,10 @@ export function ShadowView() {
           <div className="flex rounded-xl border border-white/10 bg-noir-2/60 p-1">
             {(
               [
-                { key: "url", label: "Coller un lien", icon: Link2 },
-                { key: "file", label: "Fichier", icon: Upload },
-                { key: "text", label: "Texte", icon: FileText },
-                { key: "subs", label: "Sous-titres (SRT/VTT)", icon: Captions },
+                { key: "url", label: t("shadow.modeLink"), icon: Link2 },
+                { key: "file", label: t("shadow.modeFile"), icon: Upload },
+                { key: "text", label: t("shadow.modeText"), icon: FileText },
+                { key: "subs", label: t("shadow.modeSubs"), icon: Captions },
               ] as const
             ).map((m) => (
               <button
@@ -1110,7 +1123,7 @@ export function ShadowView() {
                 ? t("premium.lock.shadow.cta")
                 : localStage
                   ? "Moteur local…"
-                  : "Upload fichier"}
+                  : t("shadow.uploadCta")}
             </button>
           )}
         </div>
@@ -1240,7 +1253,7 @@ export function ShadowView() {
                     )}
                     {quotaExhausted
                       ? t("premium.lock.shadow.cta")
-                      : "Analyser le texte"}
+                      : t("shadow.analyseText")}
                   </button>
                 </div>
               </motion.div>
@@ -1371,7 +1384,14 @@ export function ShadowView() {
     <div className="space-y-6">
       <PlaceHeader
         place="shadow"
-        title={status.title}
+        // Un import texte porte la première phrase comme titre : sur mobile,
+        // ce titre brut occupait quatre lignes et repoussait le lecteur hors
+        // de l'écran. Le texte reste lisible dans le lecteur ci-dessous.
+        title={
+          status.mediaType === "text"
+            ? `${t("shadow.textImportedTitle")} · ${formatTimestamp(status.durationSeconds ?? 0)}`
+            : status.title
+        }
         icon={Clapperboard}
         motif="halftone"
         actions={
@@ -1385,9 +1405,9 @@ export function ShadowView() {
             }`}
           >
             {status.status === "completed"
-              ? "terminé"
+              ? t("shadow.statusDone")
               : status.status === "failed"
-                ? "échec"
+                ? t("shadow.statusFailed")
                 : "processing…"}
           </span>
         }
@@ -1547,6 +1567,36 @@ export function ShadowView() {
         </div>
       )}
 
+      {/* ── SECTION A — VIDÉO. Le lecteur est monté ici, à la même
+          position de l'arbre React pendant TOUT le pipeline : l'iframe
+          n'est jamais détruite quand les sous-titres arrivent. ── */}
+      {status.status !== "failed" && (
+        <div className="mx-auto flex w-full max-w-[880px] items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.18em] text-gold uppercase">
+            <span className="flex size-5 items-center justify-center rounded-full border border-gold/40 bg-gold/10 font-sans text-[0.625rem] font-bold">
+              A
+            </span>
+            {t("shadow.video")}
+            <span className="font-sans text-[0.625rem] tracking-normal text-ink-3 normal-case">
+              {activeKind === "youtube"
+                ? "YouTube"
+                : activeKind === "tiktok"
+                  ? "TikTok"
+                  : activeKind === "dailymotion"
+                    ? "Dailymotion"
+                    : activeKind === "text"
+                      ? "Texte importé"
+                      : status.mediaType === "video"
+                        ? "Fichier vidéo"
+                        : "Fichier audio"}
+            </span>
+          </h3>
+          <span className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 font-mono text-[0.5625rem] text-ink-3">
+            {activeKind === "text" ? "horloge du texte" : "currentTime"}
+          </span>
+        </div>
+      )}
+
       {/* ── Lecteurs embed — UN SEUL point de montage, tous les états ── */}
       {/* YouTube (API IFrame) et TikTok (lecteur officiel) restent à la même
           position de l'arbre React entre « processing » et « completed » :
@@ -1588,7 +1638,7 @@ export function ShadowView() {
             mediaUrl={directPlayableUrl}
             mediaType={status.mediaType}
             onTime={setPlaybackTime}
-            onPlayingChange={() => {}}
+            onPlayingChange={setMediaPlaying}
             onEnded={() => {}}
             onError={() => toast.error("Lecture directe indisponible pour le moment.")}
             controlsRef={fileControlsRef}
@@ -1694,7 +1744,7 @@ export function ShadowView() {
             mediaUrl={status.mediaUrl}
             mediaType={status.mediaType}
             onTime={setPlaybackTime}
-            onPlayingChange={() => {}}
+            onPlayingChange={setMediaPlaying}
             onEnded={() => {}}
             onError={() => toast.error("Lecture indisponible pour le moment.")}
             controlsRef={fileControlsRef}
@@ -1717,407 +1767,224 @@ export function ShadowView() {
       )}
 
       {status.status === "completed" && (
-        // LOT C — Desktop 1024px et plus : video a gauche, transcription
-        // et traduction a droite. Mobile : layout empile inchangé.
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
-          {/* Colonne gauche : lecteur, transport, argot. */}
-          <div className="min-w-0">
-              {/* Célébration d'analyse terminée — burst doré one-shot. */}
-              <GoldBurst trigger={burstTick} className="sr-only" aria-hidden="true">
-                <span />
-              </GoldBurst>
-              {/* Lecteur + encadré de traduction synchronisé — l'embed YouTube est
-                  déjà monté plus haut (bloc stable), on ne le re-rend PAS ici :
-                  le remount détruirait l'iframe et couperait la lecture au moment
-                  même où les sous-titres arrivent. */}
-              {ytVideoId ? (
-                <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4">
-                  <ShadowTransport
-                    playing={ytPlaying}
-                    time={playbackTime}
-                    duration={lastSegmentEnd}
-                    volume={ytVolume}
-                    muted={ytMuted}
-                    rate={ytRate}
-                    hasMedia
-                    starts={segmentStarts}
-                    onToggle={() =>
-                      ytPlaying
-                        ? ytControlsRef.current?.pause()
-                        : ytControlsRef.current?.play()
-                    }
-                    onSeek={seekTo}
-                    onNudge={(d) => seekTo(Math.max(0, playbackTime + d))}
-                    onPrevSeg={(starts) => jumpSegment(starts, "prev")}
-                    onNextSeg={(starts) => jumpSegment(starts, "next")}
-                    onVolume={(v) => {
-                      setYtVolume(v);
-                      if (v > 0 && ytMuted) {
-                        setYtMuted(false);
-                        ytControlsRef.current?.unMute();
-                      }
-                      ytControlsRef.current?.setVolume(v);
-                    }}
-                    onMute={() => {
-                      if (ytMuted) {
-                        setYtMuted(false);
-                        ytControlsRef.current?.unMute();
-                      } else {
-                        setYtMuted(true);
-                        ytControlsRef.current?.mute();
-                      }
-                    }}
-                    onRate={(r) => {
-                      setYtRate(r);
-                      ytControlsRef.current?.setRate(r);
-                    }}
-                  />
-                  <SubtitlePanel
-                    subtitles={status.subtitles}
-                    currentTime={playbackTime}
-                    language={status.language}
-                  />
-                  {/* Bandeau discret + actions actives même sans transcription :
-                      la vidéo reste lisible, le cœur, Ma mémoire et le texte
-                      collé fonctionnent sans karaoké. */}
-                  {status.transcriptSource?.endsWith("_embed_only") && (
-                    <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-xs text-ink-2">
-                      Transcription indisponible pour ce contenu.
-                    </p>
-                  )}
-                  {ytVideoId && status.transcriptSource?.endsWith("_embed_only") && (
-                    <ShadowNoTranscriptActions
-                      contentKey={`youtube:${ytVideoId}`}
-                      onText={(text) => {
-                        setTextDraft(text);
-                        setInputMode("text");
-                      }}
-                      onUpload={() => {
-                        reset();
-                        setInputMode("file");
-                      }}
-                    />
-                  )}
-                </div>
-              ) : tiktokPostId ? (
-                // Lecteur TikTok officiel : transport réel, sans sous-titres
-                // synchronisés (TikTok n'expose pas de transcript).
-                <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4">
-                  <ShadowTransport
-                    playing={ytPlaying}
-                    time={playbackTime}
-                    duration={tt.duration > 0 ? tt.duration : lastSegmentEnd}
-                    volume={1}
-                    muted={ttMuted}
-                    rate={1}
-                    hasMedia={tt.ready}
-                    volumeControl={false}
-                    rateControl={false}
-                    starts={segmentStarts}
-                    onToggle={() =>
-                      ytPlaying
-                        ? ttControlsRef.current?.pause()
-                        : ttControlsRef.current?.play()
-                    }
-                    onSeek={seekTo}
-                    onNudge={(d) => seekTo(Math.max(0, playbackTime + d))}
-                    onPrevSeg={(starts) => jumpSegment(starts, "prev")}
-                    onNextSeg={(starts) => jumpSegment(starts, "next")}
-                    onVolume={() => {}}
-                    onMute={() => {
-                      if (ttMuted) {
-                        setTtMuted(false);
-                        ttControlsRef.current?.unMute();
-                      } else {
-                        setTtMuted(true);
-                        ttControlsRef.current?.mute();
-                      }
-                    }}
-                    onRate={() => {}}
-                  />
-                  <div className="ln-card p-4">
-                    <p className="text-sm text-ink-2">
-                      {ttTranscript === null
-                        ? "Transcription en cours de vérification…"
-                        : ttTranscript.status === "UNAVAILABLE"
-                          ? `Transcription indisponible — ${describeTranscriptStatus(ttTranscript)}.${ttTranscript.message ? ` ${ttTranscript.message}` : ""}`
-                          : `${describeTranscriptStatus(ttTranscript)} : ${ttTranscript.segments.length} segments synchronisés.`}
-                    </p>
-                    {ttTranscript?.status === "UNAVAILABLE" && (
-                      <button
-                        onClick={() => {
-                          reset();
-                          setInputMode("file");
-                        }}
-                        className="mt-3 flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold to-gold-soft px-4 py-2 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"
-                      >
-                        <Upload className="size-4" />
-                        Uploader le fichier — analyse complète
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : status.mediaUrl ? (
-                // Lecteur fichier déjà rendu au niveau du bloc parent —
-                // le panneau de sous-titres complète l'affichage ici.
-                <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4">
-                  <SubtitlePanel
-                    subtitles={status.subtitles}
-                    currentTime={playbackTime}
-                    language={status.language}
-                  />
-                </div>
-              ) : activeKind === "text" ? (
-                <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4">
-                  <TextShadowPlayer
-                    title={status.title}
-                    segments={status.subtitles.map((s) => ({
-                      id: s.id,
-                      start: s.start,
-                      end: s.end,
-                      text: s.originalText,
-                    }))}
-                    currentTime={playbackTime}
-                    onSeekClock={setPlaybackTime}
-                    starts={segmentStarts}
-                  />
-                  <SubtitlePanel
-                    subtitles={status.subtitles}
-                    currentTime={playbackTime}
-                    language={status.language}
-                  />
-                </div>
-              ) : (
-                <div className="ln-card mx-auto max-w-[800px] p-6 text-center">
-                  <p className="text-sm text-ink-2">
-                    Lecture indisponible pour le moment — l'analyse du contenu
-                    reste disponible ci-dessous.
-                  </p>
-                </div>
-              )}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+          {/* Colonne gauche — lecteur + section B (sous-titres). */}
+          <div className="min-w-0 space-y-3">
+            <GoldBurst trigger={burstTick} className="sr-only" aria-hidden="true">
+              <span />
+            </GoldBurst>
 
-              {/* Slang detected */}
-              {status.slangDetected.length > 0 && (
-                <div>
-                  <p className="font-mono text-xs tracking-widest text-gold uppercase">
-                    {status.slangDetected.length} expression
-                    {status.slangDetected.length > 1 ? "s" : ""} d'argot détectée
-                    {status.slangDetected.length > 1 ? "s" : ""}
-                  </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    {status.slangDetected.map((hit, i) => (
-                      <motion.div
-                        key={`${hit.expression}-${i}`}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.06 }}
-                        className="ln-card p-4"
-                      >
-                        <p className="font-display text-lg italic">
-                          {hit.expression}
-                        </p>
-                        <p className="mt-1 text-sm text-gold">{hit.meaning}</p>
-                        {/* BOUCLIER — affichage uniquement si displayContext() renvoie
-                            un texte : gabarit PURE/DIRECTIVE/AMBIGUOUS → masqué,
-                            MIXED → exemple seul, LABEL/libre → intact. */}
-                        {displayContext(hit.context) && (
-                          <p className="mt-1 line-clamp-2 text-xs text-ink-3">
-                            {displayContext(hit.context)}
-                          </p>
-                        )}
-                        {/* Flow Check : la prise de voix se fait sur
-                            l'expression détectée dans CE média — le contexte
-                            que l'utilisateur vient d'entendre. */}
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFicheOpen((current) =>
-                                current === hit.expression ? null : hit.expression,
-                              )
-                            }
-                            aria-expanded={ficheOpen === hit.expression}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-[0.6875rem] font-medium text-ink-2 transition-colors hover:border-gold/30 hover:text-gold"
-                          >
-                            <BookOpen className="size-3" /> Fiche
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFlowOpen((current) =>
-                                current === hit.expression ? null : hit.expression,
-                              )
-                            }
-                            aria-expanded={flowOpen === hit.expression}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-gold/30 px-2 py-1 text-[0.6875rem] font-medium text-gold transition-colors hover:bg-gold/10"
-                          >
-                            <Mic className="size-3" /> {t("flow.title")}
-                          </button>
-                        </div>
-                        {/* Fiche enrichie : expression, définition, contexte
-                            culturel, variations et exemple — la même carte
-                            que celle de l'Atlas. */}
-                        {ficheOpen === hit.expression && (
-                          <ExpressionDetailCard
-                            key={`fiche-${hit.expression}`}
-                            className="mt-2"
-                            expression={hit.expression}
-                            language={status.language}
-                            meaning={hit.meaning}
-                            context={hit.context}
-                          />
-                        )}
-                        {flowOpen === hit.expression && (
-                          <PronunciationCheck
-                            key={hit.expression}
-                            className="mt-2"
-                            expression={hit.expression}
-                            meaning={hit.meaning}
-                            language={status.language as LanguageCode}
-                          />
-                        )}
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            {/* Transport des lecteurs dont l'iframe est montée plus haut
+                (YouTube / TikTok). Le lecteur fichier porte son propre
+                transport, il n'est donc pas dupliqué ici. */}
+            {ytVideoId && (
+              <ShadowTransport
+                playing={ytPlaying}
+                time={playbackTime}
+                duration={lastSegmentEnd}
+                volume={ytVolume}
+                muted={ytMuted}
+                rate={ytRate}
+                hasMedia
+                starts={segmentStarts}
+                onToggle={() =>
+                  ytPlaying
+                    ? ytControlsRef.current?.pause()
+                    : ytControlsRef.current?.play()
+                }
+                onSeek={seekTo}
+                onNudge={(d) => seekTo(Math.max(0, playbackTime + d))}
+                onPrevSeg={(starts) => jumpSegment(starts, "prev")}
+                onNextSeg={(starts) => jumpSegment(starts, "next")}
+                onVolume={(v) => {
+                  setYtVolume(v);
+                  if (v > 0 && ytMuted) {
+                    setYtMuted(false);
+                    ytControlsRef.current?.unMute();
+                  }
+                  ytControlsRef.current?.setVolume(v);
+                }}
+                onMute={() => {
+                  if (ytMuted) {
+                    setYtMuted(false);
+                    ytControlsRef.current?.unMute();
+                  } else {
+                    setYtMuted(true);
+                    ytControlsRef.current?.mute();
+                  }
+                }}
+                onRate={(r) => {
+                  setYtRate(r);
+                  ytControlsRef.current?.setRate(r);
+                }}
+              />
+            )}
 
-              {/* Discreet notice when no provider could translate. */}
-              {status.translationFailed && (
-                <p className="rounded-xl border border-amber-400/25 bg-amber-400/5 px-4 py-2.5 text-xs text-amber-200/80">
-                  Traduction indisponible pour ce média — les sous-titres
-                  affichent le texte original. Tu peux réessayer plus tard depuis
-                  l'historique.
-                </p>
-              )}
-          </div>
-          {/* Colonne droite : panneau « Transcription et Traduction » */}
-          <div className="min-w-0">
+            {tiktokPostId && (
+              <ShadowTransport
+                playing={ytPlaying}
+                time={playbackTime}
+                duration={tt.duration > 0 ? tt.duration : lastSegmentEnd}
+                volume={1}
+                muted={ttMuted}
+                rate={1}
+                hasMedia={tt.ready}
+                volumeControl={false}
+                rateControl={false}
+                starts={segmentStarts}
+                onToggle={() =>
+                  ytPlaying
+                    ? ttControlsRef.current?.pause()
+                    : ttControlsRef.current?.play()
+                }
+                onSeek={seekTo}
+                onNudge={(d) => seekTo(Math.max(0, playbackTime + d))}
+                onPrevSeg={(starts) => jumpSegment(starts, "prev")}
+                onNextSeg={(starts) => jumpSegment(starts, "next")}
+                onVolume={() => {}}
+                onMute={() => {
+                  if (ttMuted) {
+                    setTtMuted(false);
+                    ttControlsRef.current?.unMute();
+                  } else {
+                    setTtMuted(true);
+                    ttControlsRef.current?.mute();
+                  }
+                }}
+                onRate={() => {}}
+              />
+            )}
 
-              {/* Synchronized subtitles — click a segment to jump there. */}
-              {status.subtitles.length > 0 && (
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-                      Sous-titres synchronisés · {status.subtitles.length} segments
-                    </p>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {/* Porte de secours SRT/VTT (B1) — remplace les segments
-                          importés précédents (réécriture du pipeline, pas de
-                          duplication). */}
-                      <button
-                        type="button"
-                        onClick={() => setShowSubsImport(true)}
-                        title="Importer un fichier SRT/VTT pour remplacer ces sous-titres"
-                        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
-                      >
-                        <Captions className="size-3.5" />
-                        <span className="hidden sm:inline">Importer SRT/VTT</span>
-                      </button>
-                      {/* Cible « TRADUIRE VERS » — changeable en cours de session :
-                          re-traduction immédiate via la cascade existante (le
-                          transcript n'est pas re-transcrit), cache 24 h par cible. */}
-                      <div className="relative">
-                        <select
-                          aria-label="Traduire vers"
-                          value={targetLang}
-                          onChange={(e) =>
-                            changeTargetLang(e.target.value as UiLang)
-                          }
-                          className="appearance-none rounded-lg border border-white/10 bg-noir-2 py-1.5 pr-8 pl-3 text-[11px] text-ink transition-colors hover:border-white/25 focus:border-gold/50 focus:outline-none"
-                        >
-                          {UI_LANGS.map((code) => {
-                            const meta = uiLangMeta(code);
-                            return (
-                              <option key={code} value={code}>
-                                {meta.flag} {meta.native}
-                              </option>
-                            );
-                          })}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3 -translate-y-1/2 text-ink-3" />
-                      </div>
-                      {retranslating && (
-                        <span className="flex items-center gap-1 font-mono text-[10px] text-gold">
-                          <Loader2 className="size-3 animate-spin" />
-                          <span className="hidden sm:inline">traduction…</span>
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={toggleSideBySide}
-                      title={
-                        sideBySide
-                          ? "Passer en vue empilée"
-                          : "Passer en vue côte à côte"
-                      }
-                      className={cn(
-                        "flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors",
-                        sideBySide
-                          ? "border-gold/50 bg-gold/10 text-gold"
-                          : "border-white/15 text-ink-2 hover:border-gold/40 hover:text-gold",
-                      )}
+            {activeKind === "text" && (
+              <TextShadowPlayer
+                // Le titre d'un import texte EST la première phrase : l'afficher
+                // ici la répétait deux fois et poussait les sous-titres plus bas.
+                title={status.mediaType === "text" ? "" : status.title}
+                segments={status.subtitles.map((s) => ({
+                  id: s.id,
+                  start: s.start,
+                  end: s.end,
+                  text: s.originalText,
+                }))}
+                currentTime={playbackTime}
+                onSeekClock={setPlaybackTime}
+                starts={segmentStarts}
+                onPlayingChange={setMediaPlaying}
+              />
+            )}
+
+            {status.transcriptSource?.endsWith("_embed_only") && (
+              <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-xs text-ink-2">
+                Transcription indisponible pour ce contenu — la vidéo reste
+                lisible, les sous-titres sont masqués.
+              </p>
+            )}
+            {ytVideoId && status.transcriptSource?.endsWith("_embed_only") && (
+              <ShadowNoTranscriptActions
+                contentKey={`youtube:${ytVideoId}`}
+                onText={(text) => {
+                  setTextDraft(text);
+                  setInputMode("text");
+                }}
+                onUpload={() => {
+                  reset();
+                  setInputMode("file");
+                }}
+              />
+            )}
+
+            {/* SECTION B — les sous-titres restent collés au lecteur, avec
+                la phrase active, sa traduction et le contexte navigable. */}
+            <ShadowTranscript
+              subtitles={status.subtitles}
+              currentTime={playbackTime}
+              language={status.language}
+              paused={playbackPaused}
+              onSeek={seekTo}
+              sideBySide={sideBySide}
+              toolbar={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowSubsImport(true)}
+                    title="Importer un fichier SRT/VTT pour remplacer ces sous-titres"
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/15 px-2 text-[0.6875rem] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
+                  >
+                    <Captions className="size-3.5" />
+                    <span className="hidden sm:inline">SRT/VTT</span>
+                  </button>
+                  <div className="relative">
+                    <select
+                      aria-label={t("shadow.translateTo")}
+                      value={targetLang}
+                      onChange={(e) => changeTargetLang(e.target.value as UiLang)}
+                      className="h-8 appearance-none rounded-lg border border-white/10 bg-noir-2 pe-7 ps-2 text-[0.6875rem] text-ink transition-colors hover:border-white/25 focus:border-gold/50 focus:outline-none"
                     >
-                      <Columns2 className="size-3.5" />
-                      <span className="hidden sm:inline">
-                        {sideBySide ? "Empilé" : "Côte à côte"}
-                      </span>
-                    </button>
+                      {UI_LANGS.map((code) => {
+                        const meta = uiLangMeta(code);
+                        return (
+                          <option key={code} value={code}>
+                            {meta.flag} {meta.native}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute end-2 top-1/2 size-3 -translate-y-1/2 text-ink-3" />
                   </div>
-                  <div className="mt-3 max-h-[420px] space-y-2 overflow-y-auto pr-2">
-                    {status.subtitles.map((sub) => {
-                      const isActive =
-                        playbackTime >= sub.start && playbackTime < sub.end;
-                      return (
-                      <div
-                        key={sub.id}
-                        id={`subtitle-${sub.id}`}
-                        onClick={() => seekTo(sub.start)}
-                        title="Aller à ce moment"
-                        className={`cursor-pointer rounded-xl border p-3.5 transition-colors hover:border-gold/40 ${
-                          isActive
-                            ? "border-gold/60 bg-gold/10"
-                            : sub.isSlang
-                              ? "border-gold/30 bg-gold/[0.06]"
-                              : "border-white/5 bg-noir-2/60"
-                        }${sideBySide ? " lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-5" : ""}`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-ink-3">
-                            {formatTimestamp(sub.start)} → {formatTimestamp(sub.end)}
-                          </span>
-                          {sub.isSlang && (
-                            <span className="rounded-full bg-gold/15 px-2 py-0.5 font-mono text-[9px] tracking-wider text-gold uppercase">
-                              slang
-                            </span>
-                          )}
-                        </div>
-                        <p className={cn("mt-2 text-sm font-medium", sideBySide && "lg:col-start-1 lg:row-start-2 lg:mt-0 lg:self-start")}>
-                          {sub.originalText}
-                        </p>
-                        <p
-                          id={`subtitle-tr-${sub.id}`}
-                          className={cn(
-                            "mt-0.5 text-sm text-ink-2",
-                            sideBySide && "lg:col-start-2 lg:row-start-2 lg:mt-0 lg:self-start",
-                          )}
-                        >
-                          {sub.translatedText ? (
-                            sub.translatedText
-                          ) : (
-                            <em className="text-ink-3">{sub.originalText}</em>
-                          )}
-                        </p>
-                      </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  onClick={async () => {
+                  {retranslating && (
+                    <Loader2 className="size-3.5 animate-spin text-gold" aria-label="Traduction en cours" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleSideBySide}
+                    title={
+                      sideBySide
+                        ? "Passer en vue empilée"
+                        : "Passer en vue côte à côte"
+                    }
+                    aria-pressed={sideBySide}
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                      sideBySide
+                        ? "border-gold/50 bg-gold/10 text-gold"
+                        : "border-white/15 text-ink-2 hover:border-gold/40 hover:text-gold",
+                    )}
+                  >
+                    <Columns2 className="size-3.5" />
+                  </button>
+                </>
+              }
+            />
+
+            {/* Contrôle qualité des horodatages : visible seulement quand
+                quelque chose mérite d'être dit. */}
+            {status.subtitles.length > 0 && (
+              <p className="px-1 font-mono text-[0.5625rem] leading-relaxed text-ink-3">
+                {t("shadow.qualityOk")}
+              </p>
+            )}
+
+            {status.translationFailed && (
+              <p className="rounded-xl border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-[0.6875rem] leading-relaxed text-amber-200/80">
+                Traduction indisponible pour ce média — les sous-titres
+                affichent le texte original. Tu peux réessayer plus tard depuis
+                l'historique.
+              </p>
+            )}
+          </div>
+
+          {/* Colonne droite — section C (expressions), repliée par défaut. */}
+          <div className="min-w-0 space-y-3">
+            <ShadowExpressions
+              hits={status.slangDetected}
+              language={status.language}
+              targetLang={targetLang}
+            />
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                onClick={async () => {
+                  try {
                     await recordSession({
                       language: lang,
                       kind: "shadowing",
@@ -2127,21 +1994,30 @@ export function ShadowView() {
                       ),
                       itemsLearned: status.slangDetected.length,
                     });
-                    toast.success("Session shadowing enregistrée · +XP");
+                    toast.success(t("shadow.sessionDone"));
                     reset();
-                  }}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"
-                >
-                  <Layers className="size-4" />
-                  Terminer la session
-                </button>
-                <button
-                  onClick={reset}
-                  className="rounded-xl border border-white/15 px-5 py-3 text-sm text-ink-2 hover:border-white/30 hover:text-ink"
-                >
-                  Nouveau média
-                </button>
-              </div>
+                  } catch (err) {
+                    reportFailure(err, "Session non enregistrée");
+                  }
+                }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3 text-sm font-semibold text-noir transition-transform active:scale-[0.99]"
+              >
+                <Layers className="size-4" />
+                {t("shadow.done")}
+              </button>
+              <button
+                onClick={reset}
+                className="rounded-xl border border-white/15 px-4 py-3 text-sm text-ink-2 transition-colors hover:border-white/30 hover:text-ink"
+              >
+                {t("shadow.newMedia")}
+              </button>
+            </div>
+
+            <p className="px-1 text-[0.625rem] leading-relaxed text-ink-3">
+              Lecture et sous-titres restent synchronisés pendant que tu
+              ouvres une fiche, un Flow Check ou Ma mémoire — la position
+              n'est jamais réinitialisée par une interaction.
+            </p>
           </div>
         </div>
       )}

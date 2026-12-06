@@ -66,7 +66,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { UI_LANGS, uiLangMeta, useI18n, type UiLang } from "@/lib/i18n";
+import {
+  SUPPORTED_UI_LANGS,
+  uiLangMeta,
+  useI18n,
+  type UiLang,
+} from "@/lib/i18n";
+import { useInterfaceLanguageChoice } from "./useInterfaceLanguage";
 import { cn } from "@/lib/utils";
 import { soundEngine } from "@/lib/soundEngine";
 import { useAuth } from "@/hooks/use-auth";
@@ -240,7 +246,10 @@ function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Sélecteur de langue d'interface : code + nom natif, hover or. */
 function UiLangSelect() {
-  const { lang, setLang, t } = useI18n();
+  const { lang, t } = useI18n();
+  // Applique ET enregistre dans le profil quand un compte est connecté ;
+  // le choix local reste la source immédiate (aucun blocage réseau).
+  const { apply } = useInterfaceLanguageChoice();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -256,26 +265,39 @@ function UiLangSelect() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-52 border-white/10 bg-noir-2"
+        className="w-60 border-white/10 bg-noir-2"
       >
-        {UI_LANGS.map((code: UiLang) => (
-          <DropdownMenuItem
-            key={code}
-            onClick={() => setLang(code)}
-            className={cn(
-              "cursor-pointer gap-3",
-              code === lang ? "text-gold" : "text-ink-2 focus:text-gold",
-            )}
-          >
-            <span className="w-6 font-mono text-[0.625rem] uppercase">
-              {code}
-            </span>
-            <span className="flex-1">{uiLangMeta(code).native}</span>
-            {code === lang && (
-              <span aria-hidden className="size-1.5 rounded-full bg-gold" />
-            )}
-          </DropdownMenuItem>
-        ))}
+        {SUPPORTED_UI_LANGS.map((code: UiLang) => {
+          const meta = uiLangMeta(code);
+          return (
+            <DropdownMenuItem
+              key={code}
+              onClick={() => void apply(code)}
+              className={cn(
+                "cursor-pointer gap-3",
+                code === lang ? "text-gold" : "text-ink-2 focus:text-gold",
+              )}
+            >
+              <span className="w-6 font-mono text-[0.625rem] uppercase">
+                {code}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{meta.native}</span>
+              {meta.coverage === "partial" && (
+                <span className="font-mono text-[0.5rem] tracking-wider text-ink-3 uppercase">
+                  {t("common.uiLangPartial")}
+                </span>
+              )}
+              {code === lang && (
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" />
+              )}
+            </DropdownMenuItem>
+          );
+        })}
+        {uiLangMeta(lang).coverage === "partial" && (
+          <p className="border-t border-white/5 px-2 py-2 text-[0.625rem] leading-snug text-ink-3">
+            {t("common.uiLangPartialNote")}
+          </p>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

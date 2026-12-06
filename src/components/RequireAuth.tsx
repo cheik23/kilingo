@@ -10,7 +10,8 @@ import {
 import { BackendDown } from "@/components/BackendDown";
 import { useAuth } from "@/hooks/use-auth";
 import { useConvexConnectionState } from "convex/react";
-import { Loader2, Lock } from "lucide-react";
+import { BootScreen } from "@/components/BootScreen";
+import { Lock } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 
@@ -69,12 +70,11 @@ export function RequireAuth({
       );
     }
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        {/* Le texte n'est pas décoratif : sans lui, un chargement bloqué est
-            indiscernable d'une page cassée. */}
-        <p className="text-sm text-muted-foreground">Connexion au serveur…</p>
-      </main>
+      <BootScreen
+        label="Connexion au serveur…"
+        detail="Restauration de ta session et de ton profil."
+        timeoutMs={12_000}
+      />
     );
   }
 

@@ -747,6 +747,10 @@ export async function runSharedPipeline(ctx: ActionCtx, input: PipelineInput) {
     segments: input.segments,
     translations,
     slangPhrases: [],
+    // Chaque segment porte désormais sa langue source, sa langue cible et
+    // son statut de traduction — l'UI n'a plus à deviner.
+    sourceLang: input.sourceLangOverride ?? input.language,
+    targetLang: input.targetLanguage ?? TARGET_LANG_ISO,
   });
 
   // Progress checkpoint 2 — publish translated subtitles so the UI advances

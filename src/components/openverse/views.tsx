@@ -13,6 +13,7 @@ import { Download } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { PlaceEmpty, PlaceHeader } from "@/components/fx/PlaceHeader";
+import { InterfaceLanguageSettings } from "@/components/learner/InterfaceLanguageSettings";
 import {
   KIND_META,
   LANGS,
@@ -605,7 +606,7 @@ export function SettingsView() {
     <div className="space-y-6">
       <header>
         <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink">
-          <Settings2 className="size-5 text-gold" /> Paramètres
+          <Settings2 className="size-5 text-gold" /> {t("nav.settings")}
         </h1>
         {saved && <p className="mt-1 text-xs text-emerald-300">Préférences enregistrées ✓</p>}
       </header>
@@ -615,7 +616,6 @@ export function SettingsView() {
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {(
             [
-              ["uiLang", "Langue de l'interface"],
               ["translationLang", "Langue de traduction"],
               ["subtitleLang", "Sous-titres par défaut"],
             ] as const
@@ -637,6 +637,13 @@ export function SettingsView() {
           ))}
         </div>
       </section>
+
+      {/* La langue de l'interface est une préférence GLOBALE : elle est
+          branchée sur le profil (et le stockage local invité), pas sur les
+          préférences de contenu Openverse. L'ancien select `uiLang` de cette
+          page n'était lu par aucun écran — il est remplacé par le panneau
+          unique de Paramètres. */}
+      <InterfaceLanguageSettings />
 
       <section className="ln-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

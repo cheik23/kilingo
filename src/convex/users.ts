@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { isInterfaceLanguage } from "../lib/interfaceLanguages";
 
 /**
  * Get the current signed in user. Returns null if the user is not signed in.
@@ -38,6 +39,31 @@ export const setDailyGoal = mutation({
   returns: v.object({
     ok: v.literal(true),
     dailyGoalMinutes: v.number(),
+  }),
+});
+
+/**
+ * Enregistre la langue de l'INTERFACE dans le profil.
+ *
+ * Distincte des langues d'apprentissage : cette mutation ne touche ni
+ * `learningLanguages`, ni le focus actif, ni aucune progression. Le code
+ * est validé contre la liste réellement prise en charge — une valeur
+ * arbitraire renvoyée par un client modifié est refusée, pas stockée.
+ */
+export const setInterfaceLanguage = mutation({
+  args: { language: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Not signed in");
+    if (!isInterfaceLanguage(args.language)) {
+      throw new Error("interface_language_unsupported");
+    }
+    await ctx.db.patch(userId, { interfaceLanguage: args.language });
+    return { ok: true as const, language: args.language };
+  },
+  returns: v.object({
+    ok: v.literal(true),
+    language: v.string(),
   }),
 });
 

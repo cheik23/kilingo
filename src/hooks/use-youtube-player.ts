@@ -126,7 +126,7 @@ export function useYouTubePlayer(
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const rafRef = useRef<number | null>(null);
   const callbackRef = useRef(options?.onTimeUpdate);
   const controlsCbRef = useRef(options?.onControls);
   const playingCbRef = useRef(options?.onPlayingChange);
@@ -153,18 +153,33 @@ export function useYouTubePlayer(
     setPlaying(false);
     setReady(false);
 
+    /* L'horloge lit `getCurrentTime()` — le TEMPS RÉEL du lecteur — à
+      10 Hz tant que la vidéo avance. L'ancien `setInterval(500)` faisait
+      sauter le surlignage toutes les demi-secondes et ne se recalculait
+      pas après un seek en pause. `sampleMs` reste un plancher de cadence
+      (jamais un temps indépendant). */
+    const sampleFloor = Math.max(33, options?.sampleMs ?? 100);
+    let lastSample = 0;
+    const tick = (now: number) => {
+      rafRef.current = null;
+      const player = playerRef.current;
+      if (!player) return;
+      if (now - lastSample >= sampleFloor) {
+        lastSample = now;
+        callbackRef.current?.(player.getCurrentTime());
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
     const stopClock = () => {
-      if (timerRef.current !== null) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
     };
     const startClock = () => {
       stopClock();
-      timerRef.current = setInterval(() => {
-        const player = playerRef.current;
-        if (player) callbackRef.current?.(player.getCurrentTime());
-      }, options?.sampleMs ?? 500);
+      lastSample = 0;
+      rafRef.current = requestAnimationFrame(tick);
     };
 
     console.log(`[ShadowURL] player mount — videoId ${videoId}`);
@@ -198,7 +213,13 @@ export function useYouTubePlayer(
               controlsCbRef.current?.({
                 play: () => playerRef.current?.playVideo(),
                 pause: () => playerRef.current?.pauseVideo(),
-                seek: (s) => playerRef.current?.seekTo(Math.max(0, s), true),
+                // Émet IMMÉDIATEMENT le nouveau temps : en pause, aucun
+                // `timeupdate` ne suivrait avant la reprise.
+                seek: (s) => {
+                  const target = Math.max(0, s);
+                  playerRef.current?.seekTo(target, true);
+                  callbackRef.current?.(target);
+                },
                 setRate: (r) => playerRef.current?.setPlaybackRate(r),
                 setVolume: (v) =>
                   playerRef.current?.setVolume(Math.round(Math.min(1, Math.max(0, v)) * 100)),
@@ -214,7 +235,13 @@ export function useYouTubePlayer(
               console.log(`[ShadowURL] playback state — ${event.data}`);
               setPlaying(isPlaying);
               playingCbRef.current?.(isPlaying);
-              if (event.data === window.YT?.PlayerState.PLAYING) {
+              // Recale l'UI sur le temps réel à chaque changement d'état
+              // (pause, reprise, fin, mise en mémoire).
+              playerRef.current && callbackRef.current?.(playerRef.current.getCurrentTime());
+              if (
+                event.data === window.YT?.PlayerState.PLAYING ||
+                event.data === window.YT?.PlayerState.BUFFERING
+              ) {
                 startClock();
               } else {
                 stopClock();

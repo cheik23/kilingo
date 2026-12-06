@@ -18,6 +18,24 @@ export const subtitleValidator = v.object({
   originalText: v.string(),
   translatedText: v.string(),
   isSlang: v.boolean(),
+  /** Langue réellement parlée (source du segment). */
+  sourceLang: v.optional(v.string()),
+  /** Langue vers laquelle ce segment a été traduit. */
+  targetLang: v.optional(v.string()),
+  /**
+   * Disponibilité de la traduction, décidée à la FUSION (jamais devinée
+   * par l'UI) : `available` seulement si un texte traduit non vide et
+   * différent de l'original existe. `missing` = « Traduction
+   * indisponible » ; `pending` = pipeline encore en cours.
+   */
+  translationStatus: v.optional(
+    v.union(
+      v.literal("available"),
+      v.literal("missing"),
+      v.literal("pending"),
+      v.literal("failed"),
+    ),
+  ),
   words: v.optional(
     v.array(
       v.object({
@@ -46,6 +64,12 @@ export type Subtitle = {
   translatedText: string;
   isSlang: boolean;
   context?: string;
+  /** Langue source du segment (celle qui est réellement prononcée). */
+  sourceLang?: string;
+  /** Langue cible de la traduction du segment. */
+  targetLang?: string;
+  /** État de disponibilité de LA traduction de CE segment. */
+  translationStatus?: "available" | "missing" | "pending" | "failed";
   /** Mots horodatés par le moteur — absent si l'ASR ne les fournit pas. */
   words?: WordTimestamp[];
 };
@@ -90,6 +114,10 @@ type FusionInput = {
   segments: WhisperSegment[];
   translations: string[]; // one per segment, same order
   slangPhrases: string[]; // formes de surface à signaler (normalisées par le matcher)
+  /** Langue réellement parlée (source des segments). */
+  sourceLang?: string;
+  /** Langue cible de la traduction demandée. */
+  targetLang?: string;
 };
 
 /**
@@ -101,6 +129,8 @@ export function fuseSubtitles({
   segments,
   translations,
   slangPhrases,
+  sourceLang,
+  targetLang,
 }: FusionInput): Subtitle[] {
   // Même matcher lexical que `detectSlangFromDatabase` : une expression
   // courte (« PE ») ne doit pas marquer une ligne à cause de « peut ».
@@ -132,6 +162,14 @@ export function fuseSubtitles({
           w.end >= w.start,
       )
       .map((w) => ({ word: w.word, start: w.start, end: w.end }));
+    // Statut décidé ICI, sur la donnée réelle : une traduction identique à
+    // l'original (ancien repli) ou vide est `missing`, jamais `available`.
+    const sameAsSource =
+      translated.length > 0 &&
+      translated.toLowerCase().trim() === seg.text.trim().toLowerCase();
+    const translationStatus: Subtitle["translationStatus"] = !translated || sameAsSource
+      ? "missing"
+      : "available";
     return {
       id: seg.id,
       start: seg.start,
@@ -139,6 +177,9 @@ export function fuseSubtitles({
       originalText: seg.text.trim(),
       translatedText: translated,
       isSlang,
+      ...(sourceLang ? { sourceLang } : {}),
+      ...(targetLang ? { targetLang } : {}),
+      translationStatus,
       ...(words.length > 0 ? { words } : {}),
     };
   });
