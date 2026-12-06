@@ -44,6 +44,9 @@ type AtlasUiCopy = {
   outsideBase: string;
   unverifiedSource: string;
   autoUnavailable: string;
+  addTermFailed: string;
+  addMemoryFailed: string;
+  favoriteFailed: string;
 };
 
 const FR: AtlasUiCopy = {
@@ -85,6 +88,9 @@ const FR: AtlasUiCopy = {
   outsideBase: "Hors base",
   unverifiedSource: "Source Urban Dictionary — non vérifiée",
   autoUnavailable: "traduction automatique indisponible — original :",
+  addTermFailed: "Impossible d'ajouter ce terme.",
+  addMemoryFailed: "Impossible d'ajouter à ta mémoire.",
+  favoriteFailed: "Impossible de mettre à jour tes favoris.",
 };
 
 const COPIES: Record<string, Partial<AtlasUiCopy>> = {
@@ -128,6 +134,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "Not in the database",
     unverifiedSource: "Urban Dictionary source — unverified",
     autoUnavailable: "automatic translation unavailable — original:",
+    addTermFailed: "Could not add this term.",
+    addMemoryFailed: "Could not add to your memory.",
+    favoriteFailed: "Could not update your favourites.",
   },
   es: {
     corrected: "Expresión corregida",
@@ -168,6 +177,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "Fuera de la base",
     unverifiedSource: "Fuente Urban Dictionary — sin verificar",
     autoUnavailable: "traducción automática no disponible — original:",
+    addTermFailed: "No se pudo añadir este término.",
+    addMemoryFailed: "No se pudo añadir a tu memoria.",
+    favoriteFailed: "No se pudieron actualizar tus favoritos.",
   },
   de: {
     corrected: "Korrigierter Ausdruck",
@@ -208,6 +220,10 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "Nicht in der Datenbank",
     unverifiedSource: "Quelle Urban Dictionary — ungeprüft",
     autoUnavailable: "automatische Übersetzung nicht verfügbar — Original:",
+    addTermFailed: "Dieser Begriff konnte nicht hinzugefügt werden.",
+    addMemoryFailed:
+      "Konnte nicht zu deinem Gedächtnis hinzugefügt werden.",
+    favoriteFailed: "Favoriten konnten nicht aktualisiert werden.",
   },
   pt: {
     corrected: "Expressão corrigida",
@@ -248,6 +264,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "Fora da base",
     unverifiedSource: "Fonte Urban Dictionary — não verificada",
     autoUnavailable: "tradução automática indisponível — original:",
+    addTermFailed: "Não foi possível adicionar este termo.",
+    addMemoryFailed: "Não foi possível adicionar à tua memória.",
+    favoriteFailed: "Não foi possível atualizar os teus favoritos.",
   },
   ja: {
     corrected: "修正された表現",
@@ -288,6 +307,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "データベース外",
     unverifiedSource: "Urban Dictionary 提供 — 未検証",
     autoUnavailable: "自動翻訳は利用できません — 原文:",
+    addTermFailed: "この用語を追加できませんでした。",
+    addMemoryFailed: "メモリーに追加できませんでした。",
+    favoriteFailed: "お気に入りを更新できませんでした。",
   },
   zh: {
     corrected: "已纠正的表达",
@@ -328,6 +350,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "数据库外",
     unverifiedSource: "Urban Dictionary 来源 — 未核实",
     autoUnavailable: "自动翻译不可用 — 原文：",
+    addTermFailed: "无法添加此词条。",
+    addMemoryFailed: "无法添加到你的记忆。",
+    favoriteFailed: "无法更新你的收藏。",
   },
   ar: {
     corrected: "تعبير مصحّح",
@@ -368,6 +393,9 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "خارج القاعدة",
     unverifiedSource: "مصدر Urban Dictionary — غير موثّق",
     autoUnavailable: "الترجمة الآلية غير متاحة — الأصل:",
+    addTermFailed: "تعذّرت إضافة هذا المصطلح.",
+    addMemoryFailed: "تعذّرت الإضافة إلى ذاكرتك.",
+    favoriteFailed: "تعذّر تحديث مفضلاتك.",
   },
   ru: {
     corrected: "Исправленное выражение",
@@ -408,9 +436,216 @@ const COPIES: Record<string, Partial<AtlasUiCopy>> = {
     outsideBase: "Вне базы",
     unverifiedSource: "Источник Urban Dictionary — не проверено",
     autoUnavailable: "автоматический перевод недоступен — оригинал:",
+    addTermFailed: "Не удалось добавить этот термин.",
+    addMemoryFailed: "Не удалось добавить в вашу память.",
+    favoriteFailed: "Не удалось обновить избранное.",
   },
 };
 
 export function getAtlasUiCopy(lang: string): Partial<AtlasUiCopy> {
   return COPIES[lang] ?? FR;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RAISONS DE CORRECTION — le moteur linguistique renvoie une phrase
+   française (« Accents et ponctuation rétablis. »). L'UI ne doit pas
+   l'afficher telle quelle quand l'interface est en anglais, allemand…
+   La table ci-dessous traduit les raisons CONNUES, à l'identique. Une
+   raison inconnue garde le texte du moteur : on ne l'invente jamais.
+   ═══════════════════════════════════════════════════════════════════ */
+
+export type AtlasReasonKey =
+  | "thirdPerson"
+  | "accentsPunctuation"
+  | "saToCa"
+  | "punctuation"
+  | "saToCaPunctuation"
+  | "accentPunctuation"
+  | "accent"
+  | "apostrophe"
+  | "apostropheHyphen"
+  | "casing"
+  | "apostrophePunctuation"
+  | "sms"
+  | "questionReformulated"
+  | "searchFormRemoved";
+
+const REASON_COPIES: Record<string, Record<AtlasReasonKey, string>> = {
+  fr: {
+    thirdPerson: "« ça va » est à la 3e personne : « ça vas » n'existe pas.",
+    accentsPunctuation: "Accents et ponctuation rétablis.",
+    saToCa: "« sa » (possessif) → « ça » (démonstratif).",
+    punctuation: "Ponctuation rétablie.",
+    saToCaPunctuation: "« sa » → « ça », ponctuation rétablie.",
+    accentPunctuation: "Accent et ponctuation rétablis.",
+    accent: "Accent rétabli.",
+    apostrophe: "Apostrophe rétablie.",
+    apostropheHyphen: "Apostrophe et trait d'union rétablis.",
+    casing: "Casse normalisée.",
+    apostrophePunctuation: "Apostrophe et ponctuation rétablies.",
+    sms: "Forme SMS développée.",
+    questionReformulated: "Question reformulée en expression.",
+    searchFormRemoved: "Formule de recherche retirée.",
+  },
+  en: {
+    thirdPerson: "“ça va” is third person: “ça vas” does not exist.",
+    accentsPunctuation: "Accents and punctuation restored.",
+    saToCa: "“sa” (possessive) → “ça” (demonstrative).",
+    punctuation: "Punctuation restored.",
+    saToCaPunctuation: "“sa” → “ça”, punctuation restored.",
+    accentPunctuation: "Accent and punctuation restored.",
+    accent: "Accent restored.",
+    apostrophe: "Apostrophe restored.",
+    apostropheHyphen: "Apostrophe and hyphen restored.",
+    casing: "Capitalisation normalised.",
+    apostrophePunctuation: "Apostrophe and punctuation restored.",
+    sms: "Text-message form expanded.",
+    questionReformulated: "Question rewritten as an expression.",
+    searchFormRemoved: "Search wording removed.",
+  },
+  es: {
+    thirdPerson: "«ça va» está en tercera persona: «ça vas» no existe.",
+    accentsPunctuation: "Acentos y puntuación restablecidos.",
+    saToCa: "«sa» (posesivo) → «ça» (demostrativo).",
+    punctuation: "Puntuación restablecida.",
+    saToCaPunctuation: "«sa» → «ça», puntuación restablecida.",
+    accentPunctuation: "Acento y puntuación restablecidos.",
+    accent: "Acento restablecido.",
+    apostrophe: "Apóstrofo restablecido.",
+    apostropheHyphen: "Apóstrofo y guion restablecidos.",
+    casing: "Mayúsculas normalizadas.",
+    apostrophePunctuation: "Apóstrofo y puntuación restablecidos.",
+    sms: "Forma de SMS desarrollada.",
+    questionReformulated: "Pregunta reformulada como expresión.",
+    searchFormRemoved: "Fórmula de búsqueda eliminada.",
+  },
+  de: {
+    thirdPerson: "„ça va“ steht in der 3. Person: „ça vas“ gibt es nicht.",
+    accentsPunctuation: "Akzente und Zeichensetzung wiederhergestellt.",
+    saToCa: "„sa“ (Possessiv) → „ça“ (Demonstrativ).",
+    punctuation: "Zeichensetzung wiederhergestellt.",
+    saToCaPunctuation: "„sa“ → „ça“, Zeichensetzung wiederhergestellt.",
+    accentPunctuation: "Akzent und Zeichensetzung wiederhergestellt.",
+    accent: "Akzent wiederhergestellt.",
+    apostrophe: "Apostroph wiederhergestellt.",
+    apostropheHyphen: "Apostroph und Bindestrich wiederhergestellt.",
+    casing: "Gross-/Kleinschreibung normalisiert.",
+    apostrophePunctuation: "Apostroph und Zeichensetzung wiederhergestellt.",
+    sms: "SMS-Form ausgeschrieben.",
+    questionReformulated: "Frage als Ausdruck umformuliert.",
+    searchFormRemoved: "Suchformulierung entfernt.",
+  },
+  pt: {
+    thirdPerson: "«ça va» está na 3.ª pessoa: «ça vas» não existe.",
+    accentsPunctuation: "Acentos e pontuação repostos.",
+    saToCa: "«sa» (possessivo) → «ça» (demonstrativo).",
+    punctuation: "Pontuação reposta.",
+    saToCaPunctuation: "«sa» → «ça», pontuação reposta.",
+    accentPunctuation: "Acento e pontuação repostos.",
+    accent: "Acento reposto.",
+    apostrophe: "Apóstrofo reposto.",
+    apostropheHyphen: "Apóstrofo e hífen repostos.",
+    casing: "Maiúsculas normalizadas.",
+    apostrophePunctuation: "Apóstrofo e pontuação repostos.",
+    sms: "Forma de SMS desenvolvida.",
+    questionReformulated: "Pergunta reformulada como expressão.",
+    searchFormRemoved: "Fórmula de pesquisa removida.",
+  },
+  ja: {
+    thirdPerson: "「ça va」は三人称です。「ça vas」は存在しません。",
+    accentsPunctuation: "アクセントと句読点を復元しました。",
+    saToCa: "「sa」（所有格）→「ça」（指示代名詞）。",
+    punctuation: "句読点を復元しました。",
+    saToCaPunctuation: "「sa」→「ça」、句読点を復元しました。",
+    accentPunctuation: "アクセントと句読点を復元しました。",
+    accent: "アクセントを復元しました。",
+    apostrophe: "アポストロフィを復元しました。",
+    apostropheHyphen: "アポストロフィとハイフンを復元しました。",
+    casing: "大文字・小文字を正規化しました。",
+    apostrophePunctuation: "アポストロフィと句読点を復元しました。",
+    sms: "SMS 形式を展開しました。",
+    questionReformulated: "質問を表現として言い換えました。",
+    searchFormRemoved: "検索用の表現を削除しました。",
+  },
+  zh: {
+    thirdPerson: "「ça va」是第三人称；「ça vas」并不存在。",
+    accentsPunctuation: "已恢复重音符号和标点。",
+    saToCa: "「sa」（所有格）→「ça」（指示代词）。",
+    punctuation: "已恢复标点。",
+    saToCaPunctuation: "「sa」→「ça」，已恢复标点。",
+    accentPunctuation: "已恢复重音符号和标点。",
+    accent: "已恢复重音符号。",
+    apostrophe: "已恢复撇号。",
+    apostropheHyphen: "已恢复撇号和连字符。",
+    casing: "已规范大小写。",
+    apostrophePunctuation: "已恢复撇号和标点。",
+    sms: "已展开短信简写。",
+    questionReformulated: "已将问题改写为表达。",
+    searchFormRemoved: "已删除搜索用语。",
+  },
+  ar: {
+    thirdPerson: "«ça va» بصيغة الغائب: «ça vas» غير موجودة.",
+    accentsPunctuation: "تمت استعادة الحركات وعلامات الترقيم.",
+    saToCa: "«sa» (ملكية) → «ça» (إشارة).",
+    punctuation: "تمت استعادة علامات الترقيم.",
+    saToCaPunctuation: "«sa» → «ça»، وتمت استعادة علامات الترقيم.",
+    accentPunctuation: "تمت استعادة الحركة وعلامات الترقيم.",
+    accent: "تمت استعادة الحركة.",
+    apostrophe: "تمت استعادة الفاصلة العليا.",
+    apostropheHyphen: "تمت استعادة الفاصلة العليا والشرطة.",
+    casing: "تم توحيد حالة الأحرف.",
+    apostrophePunctuation: "تمت استعادة الفاصلة العليا وعلامات الترقيم.",
+    sms: "تم توسيع صيغة الرسائل النصية.",
+    questionReformulated: "أُعيدت صياغة السؤال كتعبير.",
+    searchFormRemoved: "أُزيلت صيغة البحث.",
+  },
+  ru: {
+    thirdPerson: "«ça va» — третье лицо: формы «ça vas» не существует.",
+    accentsPunctuation: "Ударения и пунктуация восстановлены.",
+    saToCa: "«sa» (притяжательное) → «ça» (указательное).",
+    punctuation: "Пунктуация восстановлена.",
+    saToCaPunctuation: "«sa» → «ça», пунктуация восстановлена.",
+    accentPunctuation: "Ударение и пунктуация восстановлены.",
+    accent: "Ударение восстановлено.",
+    apostrophe: "Апостроф восстановлен.",
+    apostropheHyphen: "Апостроф и дефис восстановлены.",
+    casing: "Регистр нормализован.",
+    apostrophePunctuation: "Апостроф и пунктуация восстановлены.",
+    sms: "СМС-форма раскрыта.",
+    questionReformulated: "Вопрос переформулирован в выражение.",
+    searchFormRemoved: "Поисковая формулировка удалена.",
+  },
+};
+
+/** Raisons traduites ; repli français pour les langues sans bloc. */
+export function getAtlasReasonCopy(
+  lang: string,
+): Record<AtlasReasonKey, string> {
+  return REASON_COPIES[lang] ?? REASON_COPIES.fr;
+}
+
+/**
+ * Phrase FR du moteur linguistique → clé traduite. Une raison non listée
+ * garde son texte d'origine : on ne traduit pas au hasard.
+ */
+const ATLAS_REASON_KEY: Record<string, AtlasReasonKey> = {
+  "« ça va » est à la 3e personne : « ça vas » n'existe pas.": "thirdPerson",
+  "Accents et ponctuation rétablis.": "accentsPunctuation",
+  "« sa » (possessif) → « ça » (démonstratif).": "saToCa",
+  "Ponctuation rétablie.": "punctuation",
+  "« sa » → « ça », ponctuation rétablie.": "saToCaPunctuation",
+  "Accent et ponctuation rétablis.": "accentPunctuation",
+  "Accent rétabli.": "accent",
+  "Apostrophe rétablie.": "apostrophe",
+  "Apostrophe et trait d'union rétablis.": "apostropheHyphen",
+  "Casse normalisée.": "casing",
+  "Apostrophe et ponctuation rétablies.": "apostrophePunctuation",
+  "Forme SMS développée.": "sms",
+  "Question reformulée en expression.": "questionReformulated",
+  "Formule de recherche retirée.": "searchFormRemoved",
+};
+
+export function translateAtlasReason(reason: string, lang: string): string {
+  const key = ATLAS_REASON_KEY[reason];
+  return key ? getAtlasReasonCopy(lang)[key] : reason;
 }

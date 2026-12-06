@@ -25,6 +25,7 @@ import { SpeakButton } from "./SpeakButton";
 import { ExpressionCultureBlock } from "./ExpressionDetailCard";
 import { hasCultureContent } from "@/data/slang-culture";
 import { PlaceEmpty, PlaceHeader } from "@/components/fx/PlaceHeader";
+import { translateAtlasReason } from "@/lib/i18n.atlas";
 import { Card3D } from "@/components/fx/Card3D";
 import { normWord, resolveInLang, type LocalizedEntry } from "@/lib/dictionary";
 import {
@@ -328,7 +329,7 @@ function DefLangSelect({
    ═══════════════════════════════════════════════════════════════════ */
 
 export function Atlas() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const query = (params.get("q") ?? "").trim();
@@ -583,10 +584,10 @@ export function Atlas() {
               : `Ajouté à ta mémoire ! +${res.xpGain} XP`,
           );
         } else {
-          toast.error("Impossible d'ajouter ce terme.");
+          toast.error(t("atlas.ui.addTermFailed"));
         }
       } catch {
-        toast.error("Impossible d'ajouter à ta mémoire.");
+        toast.error(t("atlas.ui.addMemoryFailed"));
       } finally {
         setAddingDyn(false);
       }
@@ -716,7 +717,7 @@ export function Atlas() {
         const res = await toggleFavorite({ slangId: row._id as never });
         toast.success(res.favorite ? "Ajouté aux favoris" : "Retiré des favoris");
       } catch {
-        toast.error("Impossible de mettre à jour tes favoris.");
+        toast.error(t("atlas.ui.favoriteFailed"));
       }
     })();
   };
@@ -729,7 +730,7 @@ export function Atlas() {
           res?.ok ? `« ${row.expression} » ajouté à ta mémoire` : "Déjà dans ta mémoire",
         );
       } catch {
-        toast.error("Impossible d'ajouter à ta mémoire.");
+        toast.error(t("atlas.ui.addMemoryFailed"));
       }
     })();
   };
@@ -962,7 +963,11 @@ export function Atlas() {
                       </span>
                       {analysis.correction.reason && (
                         <span className="text-ink-3">
-                          {" "}— {analysis.correction.reason}
+                          {" "}—{" "}
+                          {translateAtlasReason(
+                            analysis.correction.reason,
+                            lang,
+                          )}
                         </span>
                       )}
                     </p>

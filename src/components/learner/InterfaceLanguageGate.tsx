@@ -47,7 +47,7 @@ function profileInterfaceLanguage(
  */
 export function InterfaceLanguageGate() {
   const { lang, t } = useI18n();
-  const { user, isLoading } = useAuth();
+  const { user } = useAuth();
   const { apply } = useInterfaceLanguageChoice();
   const profileLang = profileInterfaceLanguage(
     user as { interfaceLanguage?: string } | null,
@@ -68,9 +68,13 @@ export function InterfaceLanguageGate() {
     if (profileLang) setOpen(false);
   }, [profileLang]);
 
-  // Aucun flash pour un compte qui porte déjà sa langue : on ne rend rien
-  // tant que le profil n'est pas connu, ni s'il impose déjà un choix.
-  if (!open || isLoading || profileLang) return null;
+  // La porte est rendue DÈS le premier rendu, sans attendre la restauration
+  // d'auth. Avant, elle attendait `isLoading` : sur une première ouverture,
+  // l'utilisateur pouvait cliquer « Continuer en invité » avant qu'elle
+  // n'apparaisse, puis la modale s'ouvrait PAR-DESSUS l'onboarding et
+  // bloquait le premier clic (défaut reproduit en recette locale).
+  // Un compte qui porte déjà sa langue la referme via `profileLang`.
+  if (!open || profileLang) return null;
 
   const closeWithCurrentLanguage = () => {
     // « Plus tard » = choix explicite de garder la langue courante. Sans ce
@@ -165,7 +169,7 @@ export function InterfaceLanguageGate() {
           <button
             type="button"
             onClick={closeWithCurrentLanguage}
-            className="rounded-xl border border-white/10 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-white/25 hover:text-ink"
+            className="min-h-11 rounded-xl border border-white/10 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-white/25 hover:text-ink"
           >
             {t("common.uiLangLater")}
           </button>
@@ -173,7 +177,7 @@ export function InterfaceLanguageGate() {
             type="button"
             onClick={() => void confirm()}
             disabled={saving}
-            className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-5 py-2 text-sm font-semibold text-noir transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-gradient-to-r from-gold-strong to-gold px-5 py-2 text-sm font-semibold text-noir transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {saving ? t("common.loading") : t("common.uiLangConfirm")}
           </button>

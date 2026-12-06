@@ -7,11 +7,38 @@ import { expect, type Page } from "@playwright/test";
  * Le pseudo est unique par appel : deux contextes navigateur distincts
  * représentent deux identités réellement séparées côté backend.
  */
+/**
+ * Première ouverture : la langue d'interface est demandée dans une modale
+ * AVANT toute action. Tant qu'elle est ouverte, le reste de la page est
+ * inerte (comportement Radix) : un test qui clique « Continuer en invité »
+ * sans la fermer attend indéfiniment. Ce n'est pas un défaut produit — la
+ * question est la première étape demandée — mais chaque parcours doit la
+ * traverser explicitement.
+ */
+export async function dismissInterfaceLanguageGate(page: Page): Promise<void> {
+  const later = page.getByRole("button", { name: /Plus tard/i });
+  const guest = page.getByRole("button", { name: /Continuer en invité/i });
+  // La modale est rendue dès le premier rendu ; on attend quand même l'une
+  // des deux issues (porte ou bouton invité) pour ne pas dépendre du timing
+  // de chargement du bundle.
+  await Promise.race([
+    later.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined),
+    guest.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined),
+  ]);
+  if (await later.isVisible().catch(() => false)) {
+    await later.click();
+  }
+  await expect(page.getByRole("dialog").first())
+    .toBeHidden({ timeout: 15_000 })
+    .catch(() => undefined);
+}
+
 export async function openGuest(
   page: Page,
   nickname = `Invite${Date.now().toString(36).slice(-5)}`,
 ): Promise<string> {
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  await dismissInterfaceLanguageGate(page);
   await page.getByRole("button", { name: /Continuer en invité/i }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 45_000 });
   await completeOnboardingIfAsked(page);

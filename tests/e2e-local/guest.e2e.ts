@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   completeNicknameIfAsked,
   completeOnboardingIfAsked,
+  dismissInterfaceLanguageGate,
 } from "./guestSession";
 import { E2E_CONVEX_URL } from "./targets";
 
@@ -19,6 +20,7 @@ const CONVEX_URL = E2E_CONVEX_URL;
 
 async function openGuestApp(page: Page): Promise<string> {
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  await dismissInterfaceLanguageGate(page);
   await page.getByRole("button", { name: /Continuer en invité/i }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 45_000 });
   await completeOnboardingIfAsked(page);

@@ -12,6 +12,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 import { expect, test } from "@playwright/test";
+import { dismissInterfaceLanguageGate } from "./guestSession";
 
 /** Boîte jetable contrôlée : fournie par l'environnement local, jamais
  *  versionnée (`.env.preview.e2e.local`, ignoré par Git) ni déduite en CI.
@@ -43,6 +44,7 @@ test("téléphone : demande OTP réelle et écran de saisie", async ({ page }, t
   );
 
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  await dismissInterfaceLanguageGate(page);
   await expect(page.locator("h1").first()).toBeVisible();
 
   const email = page.getByPlaceholder("name@example.com");
@@ -84,6 +86,10 @@ test("téléphone : clavier virtuel simulé et retour arrière", async ({ page }
     "scénario de téléphone : projets émulés uniquement",
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  // La question de langue de première ouverture est une modale assumée :
+  // ce test vérifie le titre de la page, pas la modale. On la ferme avant
+  // de mesurer (sinon c'est elle, et non un panneau fixe, qui recouvre le h1).
+  await dismissInterfaceLanguageGate(page);
   await expect(page.locator("h1").first()).toBeVisible();
 
   // Hauteur réduite ≈ clavier ouvert sur un téléphone.
@@ -104,6 +110,7 @@ test("téléphone : clavier virtuel simulé et retour arrière", async ({ page }
 
   // Retour arrière puis navigation : pas de menu coincé, pas d'écran vide.
   await page.goto("/auth", { waitUntil: "domcontentloaded" });
+  await dismissInterfaceLanguageGate(page);
   await expect(page.locator("h1").first()).toBeVisible();
   await page.goBack({ waitUntil: "domcontentloaded" });
   await expect(page.locator("h1").first()).toBeVisible();

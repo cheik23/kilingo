@@ -18,6 +18,7 @@ import { expect, test } from "@playwright/test";
 import {
   completeNicknameIfAsked,
   completeOnboardingIfAsked,
+  dismissInterfaceLanguageGate,
   openGuest,
 } from "./guestSession";
 
@@ -62,6 +63,7 @@ test("invitations : lien réel, filleul rattaché, code invalide et isolation", 
     waitUntil: "domcontentloaded",
   });
   await expect(inviteePage).toHaveURL(/\/auth\?/, { timeout: 30_000 });
+  await dismissInterfaceLanguageGate(inviteePage);
   await inviteePage.getByRole("button", { name: /Continuer en invité/i }).click();
   await expect(inviteePage).toHaveURL(/\/app\/invite/, { timeout: 45_000 });
   await completeOnboardingIfAsked(inviteePage);
@@ -92,6 +94,7 @@ test("invitations : lien réel, filleul rattaché, code invalide et isolation", 
     waitUntil: "domcontentloaded",
   });
   await expect(invalidPage).toHaveURL(/\/auth\?/, { timeout: 30_000 });
+  await dismissInterfaceLanguageGate(invalidPage);
   await invalidPage.getByRole("button", { name: /Continuer en invité/i }).click();
   await expect(invalidPage).toHaveURL(/\/app\/invite/, { timeout: 45_000 });
   await completeOnboardingIfAsked(invalidPage);

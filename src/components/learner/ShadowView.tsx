@@ -45,8 +45,6 @@ import { PremiumUpsell } from "./PremiumUpsell";
 import { ShadowQuotaBadge } from "./ShadowQuotaBadge";
 
 /** Message unique quand la cible choisie est la langue du média himself. */
-const TARGET_SAME_AS_SOURCE =
-  "Choisis une autre langue que celle du média — sinon la colonne de droite serait identique à la colonne de gauche.";
 import { UrlInput, parseVideoUrl, type ParsedVideo } from "./UrlInput";
 import {
   detectPlatform,
@@ -95,13 +93,22 @@ import {
   translateLocal,
 } from "@/lib/localEngines";
 
-/* Étapes affichées pendant l'analyse — mots simples, aucun terme interne. */
+/* Étapes affichées pendant l'analyse — mots simples, aucun terme interne.
+   Les libellés vivent dans l'overlay `i18n.shadow.ts` : aucune étape ne
+   reste française quand l'interface est en anglais, allemand, etc. */
 const STEPS = [
-  { key: "pending", label: "Lien ou fichier ajouté", icon: FileVideo },
-  { key: "transcript", label: "Récupération des paroles", icon: Mic },
-  { key: "translate", label: "Traduction", icon: Languages },
-  { key: "extract", label: "Repérage de l'argot", icon: ScanSearch },
+  { key: "pending", icon: FileVideo },
+  { key: "transcript", icon: Mic },
+  { key: "translate", icon: Languages },
+  { key: "extract", icon: ScanSearch },
 ] as const;
+
+const STEP_LABEL_KEY: Record<(typeof STEPS)[number]["key"], string> = {
+  pending: "shadow.stepPending",
+  transcript: "shadow.stepTranscript",
+  translate: "shadow.stepTranslate",
+  extract: "shadow.stepSlang",
+};
 
 type ActiveKind = "youtube" | "tiktok" | "dailymotion" | "file" | "text";
 
@@ -270,14 +277,16 @@ export function ShadowView() {
       setMediaId(mediaId);
       await injectSubtitleSegments(mediaId, segments, meta.synced, meta.sourceLang);
       toast.success(
-        `${segments.length} lignes importées${meta.synced ? " — les temps du fichier sont gardés" : " — lues les unes après les autres"}`,
+        meta.synced
+          ? t("shadow.importLinesSynced", { n: segments.length })
+          : t("shadow.importLinesUnsynced", { n: segments.length }),
         meta.truncated
-          ? { description: "Seules les 5 000 premières lignes ont été gardées." }
+          ? { description: t("shadow.importTruncated") }
           : undefined,
       );
     } catch (err) {
       console.error("[subs] import idle impossible:", err);
-      toast.error(friendlyError(err, "Import impossible"));
+      toast.error(friendlyError(err, t("shadow.importFailed")));
     } finally {
       setBusyUrl(false);
     }
@@ -292,15 +301,14 @@ export function ShadowView() {
     setShowSubsImport(false);
     try {
       await injectSubtitleSegments(mediaId, segments, meta.synced, meta.sourceLang);
-      toast.success(
-        `${segments.length} lignes importées — traduction et argot mis à jour`,
-        meta.truncated
-          ? { description: "Seules les 5 000 premières lignes ont été gardées." }
+      toast.success(t("shadow.importUpdated", { n: segments.length }), {
+        description: meta.truncated
+          ? t("shadow.importTruncated")
           : undefined,
-      );
+      });
     } catch (err) {
       console.error("[subs] import session impossible:", err);
-      toast.error(friendlyError(err, "Import impossible"));
+      toast.error(friendlyError(err, t("shadow.importFailed")));
     }
   };
 
@@ -312,7 +320,7 @@ export function ShadowView() {
     // Garde LOT D : la colonne cible ne peut pas être la langue du média
     // (elle recopierait la colonne source à l'identique).
     if (next === lang) {
-      toast.error(TARGET_SAME_AS_SOURCE);
+      toast.error(t("shadow.targetSameSource"));
       return;
     }
     setTargetLang(next);
@@ -326,7 +334,7 @@ export function ShadowView() {
         if (!r.ok) console.log(`[ui] re-traduction ignorée — ${r.reason}`);
       } catch (err) {
         console.error("[ui] re-traduction impossible:", err);
-        toast.error(friendlyError(err, "Re-traduction impossible"));
+        toast.error(friendlyError(err, t("shadow.retranslateFailed")));
       } finally {
         setRetranslating(false);
       }
@@ -525,18 +533,21 @@ export function ShadowView() {
       const embedOnly =
         (activeKind === "tiktok" || activeKind === "dailymotion") &&
         status.subtitles.length === 0;
-      toast.success(embedOnly ? "Lecteur monté ▶" : "Terminé ! 🎉", {
-        description: embedOnly
-          ? "Lecture TikTok active — TikTok ne donne pas les paroles : le karaoké n'est pas possible ici."
-          : `${status.subtitles.length} sous-titres synchronisés${
-              status.slangDetected.length > 0
-                ? ` · ${status.slangDetected.length} expression${status.slangDetected.length > 1 ? "s" : ""} d'argot`
-                : ""
-            }`,
-      });
+      toast.success(
+        embedOnly ? t("shadow.embedTitle") : t("shadow.completeTitle"),
+        {
+          description: embedOnly
+            ? t("shadow.embedDescription")
+            : `${t("shadow.completeDescription", { n: status.subtitles.length })}${
+                status.slangDetected.length > 0
+                  ? ` · ${t("shadow.slangCount", { n: status.slangDetected.length })}`
+                  : ""
+              }`,
+        },
+      );
     } else if (prev && status.status === "failed") {
-      toast.error("Le traitement a échoué", {
-        description: status.error ?? "Erreur inconnue",
+      toast.error(t("shadow.pipelineFailedTitle"), {
+        description: status.error ?? t("shadow.unknownError"),
       });
     }
   }, [status]);
@@ -562,9 +573,9 @@ export function ShadowView() {
     if (!mediaId) return;
     try {
       await kickPipeline({ mediaId });
-      toast.success("Analyse relancée");
+      toast.success(t("shadow.kickOk"));
     } catch {
-      toast.error("Relance impossible");
+      toast.error(t("shadow.kickFailed"));
     }
   };
 
@@ -658,7 +669,7 @@ export function ShadowView() {
 
       // Traduction locale (OPUS-MT). null ⇒ pas de route pour la paire :
       // la cascade serveur s'en charge (aucune traduction vide affichée).
-      setLocalStage("Traduction locale…");
+      setLocalStage(t("shadow.stageTranslateLocal"));
       const translations = await translateLocal(
         transcript.segments.map((s) => s.text),
         baseLang(transcript.language) ?? sourceLanguage,
@@ -666,7 +677,7 @@ export function ShadowView() {
         (p) => setLocalStage(p.message),
       );
 
-      setLocalStage("Publication des sous-titres…");
+      setLocalStage(t("shadow.stagePublish"));
       await ingestLocalTranscript({
         mediaId,
         language: lang,
@@ -688,8 +699,8 @@ export function ShadowView() {
         `Transcrit en local — ${transcript.segments.length} sous-titres`,
         {
           description: translations
-            ? "Traduction assurée par le moteur local (aucune requête distante)."
-            : "Traduction assurée par le service de repli.",
+            ? t("shadow.translationLocal")
+            : t("shadow.translationFallback"),
         },
       );
     } catch (err) {
@@ -715,7 +726,9 @@ export function ShadowView() {
         } catch (markErr) {
           console.error("[ui] statut d'échec local non enregistré:", markErr);
         }
-        toast.error("Transcription impossible", { description: message });
+        toast.error(t("shadow.localTranscriptionFailed"), {
+          description: message,
+        });
         return;
       }
       console.warn(
@@ -763,7 +776,9 @@ export function ShadowView() {
     // l'upload (aucun octet envoyé, aucun média fantôme en base).
     if (file.size > MAX_LOCAL_BYTES) {
       toast.error(
-        `Fichier trop volumineux (${Math.round(file.size / (1024 * 1024))} Mo) — la limite est de 64 Mo. Découpe l'audio ou convertis-le en MP3 avant de réessayer.`,
+        t("shadow.uploadTooLarge", {
+          mb: Math.round(file.size / (1024 * 1024)),
+        }),
       );
       return;
     }
@@ -776,9 +791,7 @@ export function ShadowView() {
       file.type.startsWith("video") ||
       /\.(mp3|mp4|m4a|wav|ogg|oga|webm|mov|mkv|flac|aac)$/i.test(file.name);
     if (!looksLikeMedia) {
-      toast.error(
-        `« ${file.name} » n'est pas un fichier audio ou vidéo. Choisis un MP3, MP4, WAV, MOV…`,
-      );
+      toast.error(t("shadow.notMediaFile", { name: file.name }));
       return;
     }
     // Tous les fichiers acceptés passent par le moteur navigateur. Le repli
@@ -795,20 +808,19 @@ export function ShadowView() {
         pcm = await decodeToPcm16k(await file.arrayBuffer());
       } catch (decodeErr) {
         console.error("[ui] décodage audio impossible:", decodeErr);
-        toast.error(`« ${file.name} » n'a pas pu être lu comme audio.`, {
-          description:
-            "Convertis-le en MP3 ou WAV, ou importe des sous-titres SRT/VTT. Aucun fichier n'a été téléversé.",
+        toast.error(t("shadow.decodeFailed", { name: file.name }), {
+          description: t("shadow.decodeFailedHint"),
         });
         return;
       }
       const audioSeconds = pcm.length / 16000;
       if (audioSeconds > MAX_LOCAL_SECONDS) {
         toast.error(
-          `Audio trop long (${(audioSeconds / 60).toFixed(1)} min) — la limite du moteur navigateur est de ${MAX_LOCAL_SECONDS / 60} minutes.`,
-          {
-            description:
-              "Découpe l'audio ou importe des sous-titres SRT/VTT. Aucun fichier n'a été téléversé.",
-          },
+          t("shadow.audioTooLong", {
+            min: (audioSeconds / 60).toFixed(1),
+            limit: MAX_LOCAL_SECONDS / 60,
+          }),
+          { description: t("shadow.decodeFailedHint") },
         );
         return;
       }
@@ -835,7 +847,7 @@ export function ShadowView() {
         `[ui] upload enregistré — média ${created.mediaId}, moteur local : oui`,
       );
       setMediaId(created.mediaId);
-      toast.success("Média envoyé — transcription locale en cours");
+      toast.success(t("shadow.mediaSent"));
       void runLocalPipeline(created.mediaId, file, lang, pcm);
     } catch (err) {
       console.error("[ui] échec upload/création média:", err);
@@ -854,23 +866,25 @@ export function ShadowView() {
     }
     const text = textDraft.trim();
     if (text.length < 2) {
-      toast.error("Colle d'abord un texte à analyser.");
+      toast.error(t("shadow.textEmpty"));
       return;
     }
     setSendingText(true);
     try {
       const created = await createTextMedia({
         language: lang,
-        title: text.slice(0, 60).replace(/\s+/g, " ") || "Texte importé",
+        title:
+          text.slice(0, 60).replace(/\s+/g, " ") ||
+          t("shadow.textImportedTitle"),
         text,
         targetLanguage: targetLang,
       });
       console.log(`[ui] texte enregistré — média ${created.mediaId}`);
       setMediaId(created.mediaId);
-      toast.success("Texte enregistré — l'analyse démarre");
+      toast.success(t("shadow.textSaved"));
     } catch (err) {
       console.error("[ui] échec création média texte:", err);
-      reportFailure(err, "Import impossible");
+      reportFailure(err, t("shadow.importFailed"));
     } finally {
       setSendingText(false);
     }
@@ -919,7 +933,7 @@ export function ShadowView() {
         console.log(`[ShadowURL] verdict UNAVAILABLE — ${resolution.reason ?? ""}`);
         setUnresolved({
           label: platformLabel,
-          reason: resolution.reason ?? "Média indisponible.",
+          reason: resolution.reason ?? t("shadow.mediaUnavailable"),
           url: resolution.originalUrl,
           thumbnailUrl: resolution.thumbnailUrl,
         });
@@ -946,8 +960,8 @@ export function ShadowView() {
         setMediaId(created.mediaId);
         toast.success(
           resolution.platform === "youtube"
-            ? "Lien enregistré — sous-titres YouTube en récupération"
-            : "Lien enregistré — lecteur officiel monté",
+            ? t("shadow.linkSavedYt")
+            : t("shadow.linkSavedEmbed"),
         );
         return;
       }
@@ -956,15 +970,13 @@ export function ShadowView() {
       console.log(`[ShadowURL] verdict ${resolution.mode} — carte honnête`);
       setUnresolved({
         label: platformLabel,
-        reason:
-          resolution.reason ??
-          "Lecture directe limitée — utilise « Upload fichier » pour l'analyse complète.",
+        reason: resolution.reason ?? t("shadow.directLimited"),
         url: resolution.originalUrl,
         thumbnailUrl: resolution.thumbnailUrl,
       });
     } catch (err) {
       console.error("[ShadowURL] échec analyse du lien:", err);
-      reportFailure(err, "Analyse impossible");
+      reportFailure(err, t("shadow.analyzeFailed"));
     } finally {
       setBusyUrl(false);
     }
@@ -1026,7 +1038,7 @@ export function ShadowView() {
                 return (
                   <option key={code} value={code} disabled={isMediaLang}>
                     {meta.flag} {meta.native}
-                    {isMediaLang ? " — langue du média" : ""}
+                    {isMediaLang ? ` — ${t("shadow.mediaLangTag")}` : ""}
                   </option>
                 );
               })}
@@ -1035,7 +1047,7 @@ export function ShadowView() {
           </div>
           {targetLang === lang && (
             <p className="w-full text-xs text-amber-300">
-              {TARGET_SAME_AS_SOURCE}
+              {t("shadow.targetSameSource")}
             </p>
           )}
         </div>
@@ -1175,13 +1187,13 @@ export function ShadowView() {
                     {localStage
                       ? localStage
                       : uploading
-                        ? "Upload en cours…"
-                        : "Clique pour choisir un fichier (MP4, MP3, MOV, WAV)"}
+                        ? t("shadow.uploadInProgress")
+                        : t("shadow.chooseFileHint")}
                   </p>
                   <p className="mt-1 font-mono text-[0.625rem] text-ink-3 uppercase">
                     {localStage
-                      ? "sur ton appareil · rien à installer"
-                      : "transcription · traduction · argot — automatiques"}
+                      ? t("shadow.engineHintLocal")
+                      : t("shadow.engineHintAuto")}
                   </p>
                 </button>
                 <input
@@ -1209,7 +1221,7 @@ export function ShadowView() {
                   htmlFor="text-draft"
                   className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3"
                 >
-                  Colle un texte (article, paroles, dialogue, interview…)
+                  {t("shadow.textLabel")}
                 </label>
                 <textarea
                   id="text-draft"
@@ -1217,13 +1229,13 @@ export function ShadowView() {
                   onChange={(e) => setTextDraft(e.target.value)}
                   rows={10}
                   maxLength={100_000}
-                  placeholder="Le texte complet arrive ici — segmentation, traduction et détection d'argot sont automatiques."
+                  placeholder={t("shadow.textPlaceholder")}
                   className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-noir/60 p-4 text-sm leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-gold/50"
                 />
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <p className="font-mono text-[0.625rem] text-ink-3">
-                    {textDraft.trim().length.toLocaleString("fr-FR")} / 100 000
-                    caractères
+                    {textDraft.trim().length.toLocaleString("fr-FR")} / 100 000{" "}
+                    {t("shadow.characters")}
                   </p>
                   <button
                     type="button"
@@ -1290,7 +1302,7 @@ export function ShadowView() {
                   )}
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">
-                      {unresolved.label} détecté
+                      {unresolved.label} — {t("shadow.detected")}
                     </p>
                     <p className="mt-1 text-sm text-ink-2">{unresolved.reason}</p>
                   </div>
@@ -1310,7 +1322,7 @@ export function ShadowView() {
                     onClick={() => setUnresolved(null)}
                     className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                   >
-                    Analyser un autre lien
+                    {t("shadow.analyzeAnotherLink")}
                   </button>
                 </div>
               </motion.div>
@@ -1358,13 +1370,13 @@ export function ShadowView() {
   const stageHint =
     stepIndex <= 1
       ? activeKind === "text"
-        ? "Segmentation du texte…"
-        : "Récupération des sous-titres YouTube…"
+        ? t("shadow.sourceTextSegmented")
+        : t("shadow.ytSubsRecovering")
       : stepIndex === 2
         ? status.segmentCount
-          ? `Traduction (${Math.max(1, Math.round(((status.translationProgress ?? 0) / 100) * status.segmentCount))}/${status.segmentCount} segments)…`
-          : "Traduction en cours…"
-        : "Détection d'argot…";
+          ? `${t("shadow.stepTranslate")} (${Math.max(1, Math.round(((status.translationProgress ?? 0) / 100) * status.segmentCount))}/${status.segmentCount})…`
+          : t("shadow.translationPending")
+        : t("shadow.slangDetecting");
   const showProgressBar =
     stepIndex === 2 && typeof status.translationProgress === "number";
 
@@ -1404,7 +1416,7 @@ export function ShadowView() {
               ? t("shadow.statusDone")
               : status.status === "failed"
                 ? t("shadow.statusFailed")
-                : "processing…"}
+                : t("shadow.processing")}
           </span>
         }
       />
@@ -1412,18 +1424,18 @@ export function ShadowView() {
         <p className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-mono text-[0.625rem] uppercase tracking-wider text-gold">
           <Youtube className="size-3" aria-hidden />
           {status.transcriptSource === "youtube_subtitles"
-            ? "sous-titres de la vidéo"
+            ? t("shadow.sourceVideoSubs")
             : status.transcriptSource === "browser_whisper_local"
-              ? "transcription Whisper locale (dans ton navigateur)"
+              ? t("shadow.sourceWhisperLocal")
               : status.transcriptSource === "faster_whisper_local"
-                ? "transcription faster-whisper (local)"
-              : status.transcriptSource === "groq_whisper"
-                ? "transcription automatique de l'audio"
-                : status.transcriptSource === "pasted_text"
-                ? "texte importé"
-                : status.transcriptSource.endsWith("_embed_only")
-                  ? "Lecteur officiel"
-                  : "audio analysé"}
+                ? t("shadow.sourceFasterWhisper")
+                : status.transcriptSource === "groq_whisper"
+                  ? t("shadow.sourceAutoTranscript")
+                  : status.transcriptSource === "pasted_text"
+                    ? t("shadow.sourcePastedText")
+                    : status.transcriptSource.endsWith("_embed_only")
+                      ? t("shadow.officialPlayer")
+                      : t("shadow.sourceAudioAnalyzed")}
         </p>
       )}
 
@@ -1431,13 +1443,11 @@ export function ShadowView() {
         <div className="rounded-2xl border border-terracotta/35 bg-terracotta/5 p-5">
           <p className="flex items-center gap-2 text-sm font-medium text-terracotta-ink">
             <TriangleAlert className="size-4" aria-hidden />
-            Transcription locale impossible
+            {t("shadow.localTranscriptionFailed")}
           </p>
           <p className="mt-2 text-sm text-ink-2">{localFailure.message}</p>
           <p className="mt-1 text-xs text-ink-3">
-            Le fichier importé reste dans ton stockage KILINGO. Aucun envoi
-            automatique vers un moteur de transcription serveur, un worker ou
-            un service externe n'a été déclenché après l'échec du navigateur.
+            {t("shadow.localFailureNote")}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -1446,14 +1456,16 @@ export function ShadowView() {
               disabled={Boolean(localStage)}
               className="rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold/20 disabled:cursor-wait disabled:opacity-50"
             >
-              {localStage ? "Transcription en cours…" : "Réessayer dans le navigateur"}
+              {localStage
+                ? t("shadow.transcribing")
+                : t("shadow.retryInBrowser")}
             </button>
             <button
               type="button"
               onClick={reset}
               className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
             >
-              Choisir un autre fichier
+              {t("shadow.chooseAnotherFile")}
             </button>
           </div>
         </div>
@@ -1466,34 +1478,34 @@ export function ShadowView() {
         // médias historiques laissés en échec, avec la même présentation douce.
         <div className="rounded-2xl border border-gold/20 bg-noir-2/60 p-5 text-center">
           <p className="text-sm text-ink-2">
-            Transcription indisponible pour ce contenu — la vidéo reste
-            lisible ci-dessus.
+            {t("shadow.noTranscriptNotice")}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <button
               onClick={() => void handleKick()}
               className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
             >
-              Relancer le traitement
+              {t("shadow.retryProcessing")}
             </button>
             <button
               onClick={reset}
               className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 hover:text-ink"
             >
-              Essayer un autre média
+              {t("shadow.tryAnotherMedia")}
             </button>
           </div>
         </div>
       ) : status.status === "failed" && !localFailure ? (
         <div className="rounded-2xl border border-terracotta/35 bg-terracotta/5 p-5">
           <p className="text-sm text-terracotta-ink">
-            Le traitement a échoué : {status.error ?? "erreur inconnue"}
+            {t("shadow.failureCard", {
+              error: status.error ?? t("shadow.failureUnknown"),
+            })}
           </p>
           {/* Recovery path depends on the failure kind — never a dead end. */}
           {status.errorKind === "rate_limited" && (
             <p className="mt-2 text-sm text-ink-2">
-              C'est temporaire — réessaie dans une minute, ou passe
-              directement par « Upload fichier » qui n'est pas concerné.
+              {t("shadow.rateLimitedHint")}
             </p>
           )}
           {status.errorKind === "rate_limited" && (
@@ -1505,20 +1517,17 @@ export function ShadowView() {
               className="mt-3 flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold/20"
             >
               <Captions className="size-4" />
-              Importer SRT/VTT
+              {t("shadow.importSrt")}
             </button>
           )}
           {status.errorKind === "timeout" && (
             <p className="mt-2 text-sm text-ink-2">
-              Réessaie avec un média plus court (quelques minutes), ou
-              découpe-le en plusieurs uploads.
+              {t("shadow.timeoutHint")}
             </p>
           )}
           {status.errorKind === "missing_key" && (
             <p className="mt-2 text-sm text-ink-2">
-              La transcription automatique n'est pas disponible pour le moment.
-              Réessaie plus tard, ou importe un fichier qui contient déjà ses
-              sous-titres.
+              {t("shadow.missingKeyHint")}
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1538,13 +1547,13 @@ export function ShadowView() {
               onClick={() => void handleKick()}
               className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
             >
-              Relancer le traitement
+              {t("shadow.retryProcessing")}
             </button>
             <button
               onClick={reset}
               className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 hover:text-ink"
             >
-              Essayer un autre média
+              {t("shadow.tryAnotherMedia")}
             </button>
           </div>
         </div>
@@ -1581,14 +1590,14 @@ export function ShadowView() {
                   : activeKind === "dailymotion"
                     ? "Dailymotion"
                     : activeKind === "text"
-                      ? "Texte importé"
+                      ? t("shadow.textImportedTitle")
                       : status.mediaType === "video"
-                        ? "Fichier vidéo"
-                        : "Fichier audio"}
+                        ? t("shadow.videoFileTitle")
+                        : t("shadow.audioFileTitle")}
             </span>
           </h3>
           <span className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 font-mono text-[0.5625rem] text-ink-3">
-            {activeKind === "text" ? "horloge du texte" : "currentTime"}
+            {activeKind === "text" ? t("shadow.textClock") : "currentTime"}
           </span>
         </div>
       )}
@@ -1637,7 +1646,9 @@ export function ShadowView() {
             onTime={setPlaybackTime}
             onPlayingChange={setMediaPlaying}
             onEnded={() => {}}
-            onError={() => toast.error("Lecture directe indisponible pour le moment.")}
+            onError={() =>
+              toast.error(t("shadow.directPlaybackUnavailable"))
+            }
             controlsRef={fileControlsRef}
             starts={segmentStarts}
           />
@@ -1651,15 +1662,15 @@ export function ShadowView() {
               {STEPS.map((s, i) => {
                 const label =
                   i === 1 && status.transcriptSource === "youtube_subtitles"
-                    ? "Sous-titres de la vidéo récupérés"
+                    ? t("shadow.sourceVideoSubsRecovered")
                     : i === 1 &&
                         (status.transcriptSource === "groq_whisper" ||
                          status.transcriptSource === "faster_whisper_local" ||
                          status.transcriptSource === "browser_whisper_local")
-                      ? "Audio transcrit automatiquement"
+                      ? t("shadow.sourceAudioTranscribed")
                       : i === 1 && status.transcriptSource === "pasted_text"
-                        ? "Texte segmenté"
-                        : s.label;
+                        ? t("shadow.sourceTextSegmented")
+                        : t(STEP_LABEL_KEY[s.key]);
                 const done = stepIndex > i;
                 const active = stepIndex === i;
                 return (
@@ -1723,7 +1734,7 @@ export function ShadowView() {
                 onClick={() => void handleKick()}
                 className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm text-amber-200 transition-colors hover:bg-amber-400/20"
               >
-                Relancer le traitement
+                {t("shadow.retryProcessing")}
               </button>
             </div>
           )}
@@ -1743,7 +1754,7 @@ export function ShadowView() {
             onTime={setPlaybackTime}
             onPlayingChange={setMediaPlaying}
             onEnded={() => {}}
-            onError={() => toast.error("Lecture indisponible pour le moment.")}
+            onError={() => toast.error(t("shadow.playbackUnavailable"))}
             controlsRef={fileControlsRef}
             starts={segmentStarts}
           />
@@ -1933,7 +1944,7 @@ export function ShadowView() {
                   <button
                     type="button"
                     onClick={() => setShowSubsImport(true)}
-                    title="Importer un fichier SRT/VTT pour remplacer ces sous-titres"
+                    title={t("shadow.srtReplaceTitle")}
                     className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/15 px-2 text-[0.6875rem] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                   >
                     <Captions className="size-3.5" />
@@ -1958,15 +1969,18 @@ export function ShadowView() {
                     <ChevronDown className="pointer-events-none absolute end-2 top-1/2 size-3 -translate-y-1/2 text-ink-3" />
                   </div>
                   {retranslating && (
-                    <Loader2 className="size-3.5 animate-spin text-gold" aria-label="Traduction en cours" />
+                    <Loader2
+                      className="size-3.5 animate-spin text-gold"
+                      aria-label={t("shadow.translationPending")}
+                    />
                   )}
                   <button
                     type="button"
                     onClick={toggleSideBySide}
                     title={
                       sideBySide
-                        ? "Passer en vue empilée"
-                        : "Passer en vue côte à côte"
+                        ? t("shadow.viewStacked")
+                        : t("shadow.viewSideBySide")
                     }
                     aria-pressed={sideBySide}
                     className={cn(
@@ -2027,7 +2041,7 @@ export function ShadowView() {
                     toast.success(t("shadow.sessionDone"));
                     reset();
                   } catch (err) {
-                    reportFailure(err, "Session non enregistrée");
+                    reportFailure(err, t("shadow.sessionFailed"));
                   }
                 }}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3 text-sm font-semibold text-noir transition-transform active:scale-[0.99]"
@@ -2064,6 +2078,7 @@ function ShadowNoTranscriptActions({
   onText: (text: string) => void;
   onUpload: () => void;
 }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const tryEmbedText = async () => {
     setLoading(true);
@@ -2075,9 +2090,9 @@ function ShadowNoTranscriptActions({
       });
       const data = (await res.json()) as { text?: string };
       if (data.text) onText(data.text);
-      else toast.error("Texte indisponible pour ce contenu.");
+      else toast.error(t("shadow.textUnavailable"));
     } catch {
-      toast.error("Récupération impossible pour le moment.");
+      toast.error(t("shadow.fetchFailed"));
     } finally {
       setLoading(false);
     }
