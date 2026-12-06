@@ -2,9 +2,8 @@
 
 **Date :** 6 décembre 2026  
 **Branche :** `work/p034-shadow-privacy`  
-**Commit de code validé :** le HEAD de la branche (`git log -1`). Les
-contrôles ci-dessous ont été rejoués sur la version finale ; le SHA exact est
-celui du commit qui contient ce rapport.  
+**Commit de code validé :** `f590bd0`. Le commit qui ajoute ce rapport ne
+modifie que la documentation ; le code et les tests sont ceux de `f590bd0`.  
 **Production `formal-vulture-518`, `main` et les données utilisateur :** non
 touchés.
 
@@ -90,9 +89,9 @@ média, pas seulement au bouton.
 
 | Contrôle | État |
 |---|---|
-| GitHub `verify` (HEAD final) | **success** |
-| GitHub `Responsive, mobile émulé et PWA` (HEAD final) | **success**, 16 min 11 s |
-| Vercel Preview (HEAD final) | **success — Deployment has completed** |
+| GitHub `verify` (`f590bd0`) | **success** |
+| GitHub `Responsive, mobile émulé et PWA` (`f590bd0`) | **success**, 16 min 54 s |
+| Vercel Preview (`f590bd0`) | **success — Deployment has completed** |
 | Preview locale `127.0.0.1:4173` | HTTP 200 |
 
 La Preview Vercel est protégée par le SSO Vercel ; son contenu n'a pas pu être
@@ -105,7 +104,7 @@ une validation visuelle de la Preview hébergée.
 
 ### `preview-e2e` (GitHub Actions)
 
-Le workflow échoue sur `be7e014` :
+Le workflow échoue sur `f590bd0` :
 
 - ligne 58 : `exit code 3` (configuration Convex/OTP du déploiement) ;
 - ligne 69 : `exit code 1` (secrets manquants) ;
