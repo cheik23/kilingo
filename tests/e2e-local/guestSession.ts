@@ -16,6 +16,10 @@ export async function openGuest(
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 45_000 });
   await completeOnboardingIfAsked(page);
   await completeNicknameIfAsked(page, nickname);
+  // La session existe dès l'URL, mais l'écran applicatif peut encore être
+  // en train de charger ses queries. Attendre un titre évite qu'un test
+  // navigue juste après le clic et mesure un écran transitoire.
+  await expect(page.locator("h1").first()).toBeVisible({ timeout: 30_000 });
   return nickname;
 }
 

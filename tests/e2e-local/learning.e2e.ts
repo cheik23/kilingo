@@ -7,7 +7,8 @@
      · favori ajouté puis retrouvé APRÈS actualisation ;
      · carte ajoutée à la mémoire, tirage quotidien, révision « Acquis »,
        progression enregistrée et carte retirée de la file après reload ;
-     · leçon quiz complète : 5 questions répondues, résultat réel, XP.
+     · leçon quiz complète : 5 questions répondues, feedback serveur visible
+       à chaque question (bonne réponse ou correction), résultat et XP.
 
    Le plafond de 10 nouvelles cartes/jour est prouvé séparément dans
    `tests/srs.integration.test.ts` (base isolée, 12 cartes éligibles) : le
@@ -117,6 +118,16 @@ test("apprentissage : recherche, fiche, favori, mémoire, révision et quiz", as
       .locator("button")
       .first()
       .click();
+    // Le serveur révèle la bonne réponse APRÈS le clic : le feedback vert
+    // (+XP) ou rouge (correction) doit apparaître, et la bonne option être
+    // surlignée. Sans cette assertion, cinq clics suffisaient à « passer »
+    // même si aucune réponse n'était évaluée.
+    await expect(
+      page.locator("p.text-sm.text-emerald-400, p.text-sm.text-red-400").first(),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.locator('button[class*="border-emerald-400"]').first(),
+    ).toBeVisible({ timeout: 10_000 });
     // Le feedback reste 2 s avant la question suivante ; on attend le
     // compteur suivant plutôt qu'un délai fixe.
     if (question < 5) {
@@ -126,7 +137,7 @@ test("apprentissage : recherche, fiche, favori, mémoire, révision et quiz", as
     }
   }
 
-  await expect(page.locator("p.font-display.text-5xl")).toHaveText(/\d\/5/, {
+  await expect(page.locator("p.font-display.text-5xl")).toHaveText(/[0-5]\/5/, {
     timeout: 30_000,
   });
   await expect(page.locator("p.font-display.text-2xl.text-gold")).toHaveText(

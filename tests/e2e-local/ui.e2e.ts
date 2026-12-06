@@ -17,6 +17,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 import { expect, test, type Page } from "@playwright/test";
+import { openGuest } from "./guestSession";
 
 const PAGES = [
   { path: "/", label: "accueil" },
@@ -27,7 +28,6 @@ const PAGES = [
 
 /** Bruit connu, sans rapport avec un défaut applicatif. */
 const IGNORED_CONSOLE = [
-  /Failed to load resource/i,
   /ResizeObserver loop/i,
   /Service worker\s*:\s*enregistrement impossible/i,
 ];
@@ -39,6 +39,7 @@ type Metrics = {
   heading: { x: number; width: number; text: string } | null;
   rootLength: number;
   smallTargets: string[];
+  overflowing: string[];
 };
 
 async function measure(page: Page): Promise<Metrics> {
@@ -73,6 +74,21 @@ async function measure(page: Page): Promise<Metrics> {
       }
     }
 
+    // Diagnostic : nommer les éléments qui dépassent, pas seulement la
+    // largeur totale (sinon il faut rejouer à l'aveugle).
+    const overflowing: string[] = [];
+    for (const node of document.querySelectorAll<HTMLElement>("body *")) {
+      const box = node.getBoundingClientRect();
+      if (box.width === 0) continue;
+      if (box.right > window.innerWidth + 1) {
+        const label = (node.textContent ?? "").trim().slice(0, 32);
+        overflowing.push(
+          `${node.tagName.toLowerCase()}.${String(node.className).slice(0, 50)} [${Math.round(box.left)}..${Math.round(box.right)}] ${label}`,
+        );
+        if (overflowing.length >= 8) break;
+      }
+    }
+
     return {
       overflowDocument: document.documentElement.scrollWidth,
       overflowBody: document.body.scrollWidth,
@@ -82,6 +98,7 @@ async function measure(page: Page): Promise<Metrics> {
         : null,
       rootLength: root?.innerHTML.length ?? 0,
       smallTargets,
+      overflowing,
     };
   });
 }
@@ -134,3 +151,31 @@ for (const pageUnderTest of PAGES) {
     expect(unexpected, `erreurs console : ${unexpected.join(" · ")}`).toEqual([]);
   });
 }
+
+/**
+ * Écrans CONNECTÉS aux largeurs réelles.
+ *
+ * Les parcours métier (profil, apprentissage, IA…) tournent une seule fois
+ * en 1280 px pour rester rapides. Ce test complète la couverture responsive
+ * avec une vraie session invitée, à CHAQUE largeur/projet : les écrans
+ * applicatifs ne doivent ni déborder ni perdre leur titre.
+ */
+test("application connectée — écrans clés sans débordement", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await openGuest(page);
+  const width = testInfo.project.use.viewport?.width ?? 0;
+
+  for (const path of ["/app/space", "/app/discover", "/app/memory", "/app/quiz"]) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await expect(
+      page.locator("h1, h2").first(),
+      `${path} sans titre`,
+    ).toBeVisible({ timeout: 30_000 });
+    const metrics = await measure(page);
+    expect(
+      Math.max(metrics.overflowDocument, metrics.overflowBody),
+      `débordement horizontal sur ${path} à ${width}px : document=${metrics.overflowDocument} body=${metrics.overflowBody} viewport=${metrics.viewport} · ${metrics.overflowing.join(" | ")}`,
+    ).toBeLessThanOrEqual(metrics.viewport + 1);
+    expect(metrics.rootLength, `${path} n'a pas hydraté`).toBeGreaterThan(300);
+  }
+});

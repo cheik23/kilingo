@@ -15,13 +15,19 @@ Sur Development `whimsical-kookabura-560` :
 - `lemonsqueezy:inspectProvider` renvoie `hasApiKey: false` et
   `hasWebhookSecret: false` ;
 - `lemonsqueezy:createCheckoutSession` renvoie
-  `{ ok: false, reason: "not_configured" }` — aucune redirection ;
+  `{ ok: false, reason: "not_configured" }` — aucune redirection ; une
+  origine non configurée est refusée (`invalid_origin`), jamais utilisée
+  comme `redirect_url` ;
 - `POST https://whimsical-kookabura-560.eu-west-1.convex.site/lemonsqueezy/webhook`
   sans signature renvoie **503 `no_secret`** (ou 401 `missing_signature` si un
   secret existe) et n'écrit rien.
 
 Ces faits sont rejoués par `tests/e2e-local/premium.e2e.ts` et par
-`scripts/verify-premium-locks.mjs` (`bun run verify:locks`).
+`scripts/verify-premium-locks.mjs` (`bun run verify:locks`). La matrice
+d'accès (`active`, `trialing`, `cancelled`, `past_due`, `expired`, avec date
+future/passée/absente) et l'isolation entre comptes sont figées dans
+`tests/subscriptions.integration.test.ts` ; l'allowlist de retour de
+paiement est testée dans `tests/paymentOrigin.test.ts`.
 
 ## 2. Variables nécessaires (jamais inventées)
 
@@ -32,7 +38,7 @@ Ces faits sont rejoués par `tests/e2e-local/premium.e2e.ts` et par
 | `LEMONSQUEEZY_VARIANT_ID` | variante Premium vendue | oui pour un checkout |
 | `LEMONSQUEEZY_STORE_ID` | boutique Lemon Squeezy | oui pour un checkout |
 | `LEMONSQUEEZY_TEST_MODE` | `true` = checkout/abonnement de test | recommandé en Sandbox |
-| `APP_URL` | origine de retour après paiement | recommandé |
+| `APP_URL` | origine de retour après paiement, **allowlistée** avec `SITE_URL` | recommandé |
 | `SITE_URL` | origine du frontend (auth) | déjà nécessaire |
 
 À poser dans **Convex → Development → Settings → Environment Variables**

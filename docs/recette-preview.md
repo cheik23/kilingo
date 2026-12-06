@@ -184,23 +184,45 @@ recette se termine en `3` : c'est un blocage déclaré, jamais un faux succès.
 
 ## Parcours navigateur locaux (6 décembre 2026)
 
-En plus de la recette API, cinq parcours Playwright tournent sur le build de
-production servi en local (`vite preview`, backend Development) avec une
-**vraie session invitée** — aucun e-mail, aucune clé externe :
+En plus de la recette API, les parcours Playwright ci-dessous tournent sur le
+build de production servi en local (`vite preview`, backend Development) avec
+une **vraie session invitée** — aucun e-mail, aucune clé externe :
 
 | Fichier | Ce qui est réellement exercé | État |
 |---|---|---|
 | `tests/e2e-local/profile.e2e.ts` | profil, édition du pseudo (3–20), objectif quotidien, préférences, focus de langue, isolation de deux invités | PASS |
-| `tests/e2e-local/learning.e2e.ts` | recherche, fiche, favori persistant, ajout SRS, tirage, révision « Acquis », reprise après reload, quiz 5/5 | PASS |
+| `tests/e2e-local/learning.e2e.ts` | recherche, fiche, favori persistant, ajout SRS, tirage, révision « Acquis », reprise après reload, 5 questions avec feedback et correction, score/XP réels | PASS |
 | `tests/e2e-local/invite.e2e.ts` | lien réel, filleul rattaché et visible, code invalide, isolation des filleuls | PASS |
 | `tests/e2e-local/ai.e2e.ts` | personnage + scénario, création de conversation, envoi, repli « IA indisponible », relecture serveur du fil | PASS (repli = `GROQ_API_KEY` absente) |
 | `tests/e2e-local/media.e2e.ts` | quatre modules du Media Hub, bibliothèque/historique/favoris, fiche inconnue, aucune exception JS | PASS (intégrations externes non exercées) |
 | `tests/e2e-local/premium.e2e.ts` | compte gratuit, configuration prestataire absente, checkout refusé sans clé, webhook non signé refusé | PASS (aucun paiement) |
+| `tests/e2e-local/routes.e2e.ts` | 27 routes accessibles, contenu réellement rendu, aucune 404 | PASS |
+| `tests/e2e-local/ui.e2e.ts` (connecté) | espace, découverte, mémoire et quiz sans débordement à 12 largeurs/émulations | PASS — deux défauts corrigés (en-tête à 320 px, badges du quiz) |
 
 Le plafond de 10 nouvelles cartes/jour est prouvé dans
 `tests/srs.integration.test.ts` (12 cartes éligibles → 10 tirées, puis 0) ;
 la révocation est prouvée dans `tests/sessionsRevocation.integration.test.ts`
 (propriétaire, autre compte, anonyme, jetons tournés).
+
+**Invitations** : le produit n'a **aucune expiration** de lien ni de code.
+Un code reste valable jusqu'à ce que le parrain atteigne 50 filleuls ; un
+code malformé ou inconnu renvoie `invalid_referral`, et l'auto-parrainage
+`self_referral` (`tests/referrals.integration.test.ts`). Ce n'est pas un
+oubli de test : il n'existe pas de date d'expiration dans le schéma.
+
+**Responsive connecté** : `tests/e2e-local/ui.e2e.ts` ouvre une vraie session
+invitée à chaque largeur et vérifie l'absence de débordement sur l'espace,
+la découverte, la mémoire et le quiz ; `tests/e2e-local/routes.e2e.ts`
+parcourt les routes accessibles en 1280 px (les pages exigeant un identifiant
+ou un rôle admin sont exclues).
+
+**Résultats complets du 6 décembre** : `playwright test --config=playwright.local.config.ts --workers=4`
+→ **71 PASS, 120 SKIP volontaires (projets non concernés), 1 FAIL nommé
+`BLOCKED — OTP`** (envoi refusé faute de `FREEBUFF_EMAIL_OTP_API_KEY`, pas un
+skip). `bun test` → **664 PASS, 2 SKIP, 0 FAIL**. `verify:preview` →
+**15 PASS, 0 FAIL, 1 SKIP OTP**, code 3. `test:e2e:preview` →
+**4 PASS, 1 FAIL OTP**, code 1 : le parcours email ne peut pas être vert sans
+la clé fournisseur.
 
 **Non testé sur appareil physique** : iPhone/Safari réels et installation PWA
 sur l'écran d'accueil ; seuls Chromium et son émulation sont exercés. Les
@@ -209,10 +231,10 @@ restent dépendantes de clés externes absentes.
 
 ## Limites connues
 
-- Pas de navigateur : la recette ne clique pas dans l'interface. Elle prouve
+- Cette recette **API** ne clique pas dans l'interface hébergée : elle prouve
   que la page servie référence bien le backend Preview, mais pas les parcours
-  visuels (deck swipe, karaoké…), couverts par les scripts navigateur
-  existants et par les tests d'intégration `bun test`.
+  visuels sur l'alias Vercel. Les parcours visuels sont couverts en local par
+  les tests Playwright ci-dessus, pas sur la Preview hébergée.
 - Le compte anonyme créé pour le test de propriété (`securite.proprietaire-job`)
   reste dans la base Preview : un par exécution, sans donnée métier.
 - Le compte de test est **dédié** : la recette normalise l'état de l'expression

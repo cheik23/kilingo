@@ -7,8 +7,9 @@
 
    Couvert :
      · affichage du profil et du pseudo d'onboarding ;
-     · modification du pseudo (nouvelle commande), validation 3–20,
-       échec réseau nommé, persistance après actualisation ;
+     · modification du pseudo, validation locale 3–20 et persistance après
+       actualisation (l'échec réseau n'est pas simulé ici : Convex utilise
+       un WebSocket que `page.route` n'intercepte pas) ;
      · objectif quotidien modifié puis relu après actualisation ;
      · préférences de traduction et lecture automatique persistées ;
      · changement de focus de langue (désélection puis choix) ;

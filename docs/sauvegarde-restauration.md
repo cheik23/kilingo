@@ -6,7 +6,7 @@
 > **La Production (`formal-vulture-518`) est hors périmètre et interdite** dans toute
 > procédure décrite ici (voir §11).
 >
-> Dernière vérification : **6 décembre 2026**, commit `f60557b`, Convex CLI `1.46.0`.
+> Dernière vérification : **6 décembre 2026**, commit `88b6049`, Convex CLI `1.46.0`.
 > La paire `JWT_PRIVATE_KEY` / `JWKS` a depuis été installée sur Development et
 > vérifiée (signature + relecture du JWKS) ; les permissions d'export, de lecture
 > de données et de lecture des variables restent, elles, refusées à la clé.
@@ -36,12 +36,18 @@ couches 1, 4 et 5 ont leurs propres mécanismes (§4, §8, §9).
 
 ## 2. État réel des sauvegardes au 5 décembre 2026
 
-### 2.1 VÉRIFIÉ — la clé de déploiement disponible ne peut ni lire ni sauvegarder les données
+### 2.1 VÉRIFIÉ — lecture possible, export snapshot toujours refusé
+
+Au 6 décembre 2026, `convex data` répond : la permission `deployment:data:view`
+est accordée à la clé courante (elle ne l'était pas au rapport précédent).
+L'export, lui, reste bloqué :
 
 ```console
 $ ./node_modules/.bin/convex data --limit 1
-✖ You do not have permission to perform this operation (deployment:data:view).
-This is determined by the permissions granted to CONVEX_DEPLOY_KEY.
+achievementCounters
+achievements
+… (liste des tables)
+# code de sortie 0
 ```
 
 ```console
@@ -78,7 +84,23 @@ Authenticate with `npx convex dev`
   (self-hosted), pas le déploiement Cloud Development : ce n'est pas une restauration
   de sauvegarde.
 
-### 2.4 NON VÉRIFIÉ — rétention et sauvegardes côté plateforme
+### 2.4 VÉRIFIÉ — compteurs de lecture (sans donnée personnelle)
+
+Le 6 décembre 2026, les tables témoins ont été comptées en lecture seule
+(`convex data <table> --format jsonl --limit 9000 | wc -l`) :
+
+| Table | Documents |
+|---|---:|
+| `users` | 155 |
+| `slangExpressions` | 6601 |
+| `srsCards` | 6 |
+| `slangFavorites` | 4 |
+| `authSessions` | 118 |
+
+Cela confirme que le catalogue n'a pas été réinitialisé (6601 fiches) et que
+les données utilisateur existent. Aucun document n'a été affiché ni copié.
+
+### 2.5 NON VÉRIFIÉ — rétention et sauvegardes côté plateforme
 
 L'existence, la fréquence et la rétention des sauvegardes automatiques Convex **n'ont pas
 pu être inspectées** : elles vivent dans le tableau de bord, inaccessible avec les
@@ -96,11 +118,11 @@ permissions actuelles. **Ne pas supposer qu'une sauvegarde automatique existe.**
 | Opération | Permission / accès requis | Disponible aujourd'hui ? |
 |-----------|---------------------------|--------------------------|
 | `convex export` (dev par défaut) | `deployment:backups:create` sur la clé | **Non** (refusé, §2.1) |
-| `convex data` (lecture) | `deployment:data:view` | **Non** (refusé, §2.1) |
+| `convex data` (lecture) | `deployment:data:view` | **Oui** depuis le 06/12/2026 (§2.1) |
 | `convex import` | `deployment:data:write` + cible dev | **Non disponible** : la clé n'a aucun droit d'écriture de données ; non exécuté (aucune archive à importer) |
 | `convex deployment create` | session compte Convex (`convex login`) | **Non** : pas de session interactive ; non tenté (inutile sans droit d'import) |
 | Export depuis le tableau de bord | compte Convex propriétaire du projet | **Non** depuis cet environnement |
-| `convex env set` / `env list` | `deployment:env:write` / `:view` | **Partiel** : `env:write` accordé, `env:view` refusé (`You do not have permission … deployment:env:view`) |
+| `convex env set` / `env list` | `deployment:env:write` / `:view` | **Lecture refusée** : `You do not have permission … deployment:env:view` ; l'écriture `env:write` n'a pas été testée dans cette mission |
 
 Deux voies autorisées, au choix, pour débloquer la sauvegarde :
 
@@ -189,8 +211,8 @@ l'export).
 Tables sensibles à contrôler explicitement après restauration : `users`,
 `authSessions`, `authRefreshTokens`, `authAccounts` (les sessions restaurées
 peuvent rester valides ; les invalider est une décision de sécurité à prendre),
-`srsCards`, `learningSessions`, `favorites`/`slangFavorites`, `referrals` et
-`subscriptions` (aucune valeur de paiement, seulement un statut).
+`srsCards`, `learningSessions`, `slangFavorites`, `ovFavorites`, `referrals`
+et `subscriptions` (aucune valeur de paiement, seulement un statut).
 
 ---
 
@@ -256,8 +278,10 @@ npx convex dev --once --tail-logs disable
    isolé (§8) — sinon l'échec est attendu et ne prouve rien sur la restauration.
 8. **Compteurs** : consigner `tables / documents` exportés vs restaurés (§5.2, §5.3).
 
-**Aucun de ces contrôles n'a été exécuté dans cette mission** : l'export lui-même est
-refusé (§2.1). Ils sont donc **NON TESTÉS**, pas « conformes ».
+Les compteurs de lecture (§2.4) sont disponibles ; en revanche **aucun de ces
+contrôles n'a été exécuté sur un environnement restauré** : l'export lui-même
+est refusé (§2.1), donc il n'existe rien à restaurer. Ils sont **NON TESTÉS**,
+pas « conformes ».
 
 ---
 
@@ -318,7 +342,7 @@ Règles :
   `bun run verify:seeds`) : ils ne remplacent **jamais** une sauvegarde de données
   utilisateur.
 - Un dépôt Git **ne sauvegarde pas** la base ni `_storage`.
-- Rétention côté plateforme : **inconnue** (§2.4) — à confirmer dans le tableau de bord.
+- Rétention côté plateforme : **inconnue** (§2.5) — à confirmer dans le tableau de bord.
 - Taille des archives et durée d'export : inconnues (aucun export réussi).
 - **Ne jamais committer** une archive de sauvegarde : elle contient des données
   personnelles. Vérifié : `git check-ignore backups/test.zip` ne renvoie rien — un
@@ -365,7 +389,7 @@ vérifie sur un environnement isolé, jamais en écrasant la Production.
 | Élément | Blocage | Action minimale attendue |
 |---------|---------|--------------------------|
 | Export de sauvegarde | `deployment:backups:create` absent de la clé | Export via tableau de bord, ou clé disposant de cette permission |
-| Contrôle des données | `deployment:data:view` absent | Même clé ou tableau de bord |
+| Contrôle des données | `deployment:data:view` **accordé** depuis le 06/12/2026 | Aucune action : la lecture est possible |
 | Restauration réelle isolée | création d'environnement + `deployment:data:write` indisponibles | Session compte Convex (`convex login`) ou clé écriture, sur un déploiement **dev** neuf |
 | Rétention / sauvegardes plateforme | tableau de bord inaccessible | Relever la politique de rétention affichée dans le projet Convex |
 | Lecture des variables | `deployment:env:view` absent de la clé | Accord requis pour inventorier les secrets avant une reprise |

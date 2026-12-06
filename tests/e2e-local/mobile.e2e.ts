@@ -51,9 +51,9 @@ test("téléphone : demande OTP réelle et écran de saisie", async ({ page }, t
 
   // L'écran de saisie prouve que la requête a été acceptée par le backend
   // Development (le code lui-même n'est jamais lu ni journalisé ici).
-  // S'il est refusé, on nomme la cause et on marque le test IGNORÉ : la
-  // dépendance externe manquante ne doit ni verdir ni faire échouer la
-  // vérification responsive, qui n'est pas le lieu de ce contrôle.
+  // S'il est refusé, le test ÉCHOUE en nommant la cause : la mission interdit
+  // de transformer un échec réel en SKIP. L'absence de clé OTP reste un
+  // blocage externe déclaré, pas un succès.
   const stepHeading = page.getByRole("heading", { name: /Vérifie ta boîte mail/i });
   const requestError = page
     .getByText(/Impossible d'envoyer le code|momentanément indisponible|Trop de demandes/i)
@@ -69,9 +69,8 @@ test("téléphone : demande OTP réelle et écran de saisie", async ({ page }, t
       .catch(() => "timeout" as const),
   ]);
   if (outcome !== "etape") {
-    test.skip(
-      true,
-      "Envoi OTP refusé — FREEBUFF_EMAIL_OTP_API_KEY absente du déploiement Development (voir docs/recette-preview.md)",
+    throw new Error(
+      "BLOCKED — envoi OTP refusé : FREEBUFF_EMAIL_OTP_API_KEY absente du déploiement Development (voir docs/recette-preview.md). Ce n'est pas un PASS ni un SKIP.",
     );
   }
   await noHorizontalOverflow(page);
