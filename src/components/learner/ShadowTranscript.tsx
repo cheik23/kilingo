@@ -221,7 +221,7 @@ export function ShadowTranscript({
                     </span>
                     {seg.isSlang && (
                       <span className="rounded-full bg-gold/15 px-1.5 py-0.5 font-mono text-[0.5rem] tracking-wider text-gold uppercase">
-                        argot
+                        {t("shadow.slangBadge")}
                       </span>
                     )}
                     {tr !== "available" && (

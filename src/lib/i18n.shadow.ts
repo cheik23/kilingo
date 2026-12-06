@@ -30,6 +30,11 @@ export type ShadowCopy = {
     statusDone: string;
     statusFailed: string;
     translationPending: string;
+    definition: string;
+    slangBadge: string;
+    panelLabel: string;
+    gapNotice: string;
+    adjustedNotice: string;
     previousLine: string;
     nextLine: string;
     video: string;
@@ -92,6 +97,12 @@ const fr: ShadowCopy["shadow"] = {
   statusDone: "terminé",
   statusFailed: "échec",
   translationPending: "Traduction en cours…",
+  definition: "Définition",
+  slangBadge: "argot",
+  panelLabel: "Sous-titres synchronisés",
+  gapNotice:
+    "Des silences séparent certaines répliques — aucune phrase n'est affichée pendant ces trous.",
+  adjustedNotice: "Horodatages ajustés pour éviter les chevauchements.",
   previousLine: "Phrase précédente",
   nextLine: "Phrase suivante",
   video: "Vidéo",
@@ -153,6 +164,12 @@ const en: ShadowCopy["shadow"] = {
   statusDone: "completed",
   statusFailed: "failed",
   translationPending: "Translation in progress…",
+  definition: "Definition",
+  slangBadge: "slang",
+  panelLabel: "Synced subtitles",
+  gapNotice:
+    "Silences separate some lines — no line is shown during those gaps.",
+  adjustedNotice: "Timestamps adjusted to avoid overlaps.",
   previousLine: "Previous line",
   nextLine: "Next line",
   video: "Video",
@@ -214,6 +231,12 @@ const es: ShadowCopy["shadow"] = {
   statusDone: "completado",
   statusFailed: "error",
   translationPending: "Traducción en curso…",
+  definition: "Definición",
+  slangBadge: "argot",
+  panelLabel: "Subtítulos sincronizados",
+  gapNotice:
+    "Los silencios separan algunas frases: no se muestra ninguna durante esos huecos.",
+  adjustedNotice: "Marcas de tiempo ajustadas para evitar solapamientos.",
   previousLine: "Frase anterior",
   nextLine: "Frase siguiente",
   video: "Vídeo",
@@ -275,6 +298,11 @@ const zh: ShadowCopy["shadow"] = {
   statusDone: "已完成",
   statusFailed: "失败",
   translationPending: "翻译中…",
+  definition: "定义",
+  slangBadge: "俚语",
+  panelLabel: "同步字幕",
+  gapNotice: "句间存在静音——静音期间不显示任何句子。",
+  adjustedNotice: "为避免重叠已调整时间戳。",
   previousLine: "上一句",
   nextLine: "下一句",
   video: "视频",
@@ -336,6 +364,12 @@ const ar: ShadowCopy["shadow"] = {
   statusDone: "مكتمل",
   statusFailed: "فشل",
   translationPending: "الترجمة قيد التنفيذ…",
+  definition: "التعريف",
+  slangBadge: "عامية",
+  panelLabel: "ترجمات متزامنة",
+  gapNotice:
+    "تفصل فترات صمت بين بعض الجمل — لا تُعرض أي جملة خلال هذه الفجوات.",
+  adjustedNotice: "تم ضبط الطوابع الزمنية لتجنّب التداخل.",
   previousLine: "الجملة السابقة",
   nextLine: "الجملة التالية",
   video: "الفيديو",
@@ -397,6 +431,12 @@ const ru: ShadowCopy["shadow"] = {
   statusDone: "готово",
   statusFailed: "ошибка",
   translationPending: "Перевод выполняется…",
+  definition: "Определение",
+  slangBadge: "сленг",
+  panelLabel: "Синхронизированные субтитры",
+  gapNotice:
+    "Между репликами есть паузы — в эти моменты строка не показывается.",
+  adjustedNotice: "Временные метки скорректированы во избежание наложений.",
   previousLine: "Предыдущая фраза",
   nextLine: "Следующая фраза",
   video: "Видео",
@@ -458,6 +498,12 @@ const de: ShadowCopy["shadow"] = {
   statusDone: "abgeschlossen",
   statusFailed: "fehlgeschlagen",
   translationPending: "Übersetzung läuft…",
+  definition: "Definition",
+  slangBadge: "Slang",
+  panelLabel: "Synchronisierte Untertitel",
+  gapNotice:
+    "Pausen trennen einige Zeilen — während dieser Lücken wird keine Zeile angezeigt.",
+  adjustedNotice: "Zeitstempel angepasst, um Überlappungen zu vermeiden.",
   previousLine: "Vorherige Zeile",
   nextLine: "Nächste Zeile",
   video: "Video",
@@ -519,6 +565,12 @@ const pt: ShadowCopy["shadow"] = {
   statusDone: "concluído",
   statusFailed: "falhou",
   translationPending: "Tradução em curso…",
+  definition: "Definição",
+  slangBadge: "gíria",
+  panelLabel: "Legendas sincronizadas",
+  gapNotice:
+    "Silêncios separam algumas falas — nenhuma linha é mostrada nesses intervalos.",
+  adjustedNotice: "Carimbos ajustados para evitar sobreposições.",
   previousLine: "Frase anterior",
   nextLine: "Frase seguinte",
   video: "Vídeo",
@@ -580,6 +632,11 @@ const ja: ShadowCopy["shadow"] = {
   statusDone: "完了",
   statusFailed: "失敗",
   translationPending: "翻訳中…",
+  definition: "定義",
+  slangBadge: "スラング",
+  panelLabel: "同期字幕",
+  gapNotice: "セリフの間に無音があります。その間は何も表示されません。",
+  adjustedNotice: "重なりを避けるためタイムスタンプを調整しました。",
   previousLine: "前の文",
   nextLine: "次の文",
   video: "動画",

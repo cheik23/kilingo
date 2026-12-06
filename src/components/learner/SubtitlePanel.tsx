@@ -176,6 +176,7 @@ function KaraokeWords({
 }
 
 function ContextAccordion({ context }: { context?: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const shown = displayContext(context);
   if (!shown) return null;
@@ -189,7 +190,7 @@ function ContextAccordion({ context }: { context?: string }) {
         <ChevronDown
           className={`size-3 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
-        Définition
+        {t("shadow.definition")}
       </button>
       {open && (
         <div className="ln-accordion mt-1.5 text-xs leading-relaxed text-ink-2">
@@ -324,7 +325,7 @@ export function SubtitlePanel({
 
   return (
     <section
-      aria-label="Sous-titres synchronisés"
+      aria-label={t("shadow.panelLabel")}
       className={cn(
         "relative overflow-hidden rounded-2xl border border-white/10 bg-noir-2 p-4 sm:p-5",
         className,
@@ -356,7 +357,7 @@ export function SubtitlePanel({
           )}
           {active?.isSlang && (
             <span className="rounded-full bg-gold/15 px-2 py-0.5 font-mono text-[0.5625rem] font-semibold tracking-wider text-gold uppercase">
-              argot
+              {t("shadow.slangBadge")}
             </span>
           )}
         </div>
@@ -469,8 +470,8 @@ export function SubtitlePanel({
       {timeline.issues.length > 0 && (
         <p className="mt-3 border-t border-white/5 pt-2 font-mono text-[0.625rem] text-ink-3">
           {timeline.issues.filter((i) => i.kind === "gap").length > 0
-            ? "Des silences séparent certaines répliques — aucune phrase n'est affichée pendant ces trous."
-            : "Horodatages ajustés pour éviter les chevauchements."}
+            ? t("shadow.gapNotice")
+            : t("shadow.adjustedNotice")}
         </p>
       )}
     </section>
