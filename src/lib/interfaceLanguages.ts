@@ -14,10 +14,13 @@
      changer ce que l'utilisateur apprend.
 
    COUVERTURE HONNÊTE
-   Six langues historiques (fr, en, es, zh, ar, ru) portent l'interface
-   complète. Six langues africaines (sw, ln, ha, yo, zu, wo) et trois
-   nouvelles (de, pt, ja) sont PARTIELLES : leurs textes non traduits
-   retombent sur le français. L'UI doit l'afficher, pas le cacher.
+   Le français est la seule langue dont on peut affirmer aujourd'hui que
+   l'interface est complète. Les dictionnaires en/es/zh/ar/ru sont très
+   fournis, mais des écrans historiques (Atlas, profil, réglages) gardent
+   des libellés français codés en dur : ils sont donc PARTIELS, comme de,
+   pt, ja et les six langues africaines. L'UI doit l'afficher, pas le
+   cacher. Passer une langue en « full » exige un recensement des chaînes
+   réellement rendues, pas la taille du dictionnaire.
    ═══════════════════════════════════════════════════════════════════════ */
 
 export type InterfaceLanguageCoverage = "full" | "partial";
@@ -33,16 +36,17 @@ export type InterfaceLanguageMeta = {
 
 /**
  * Métadonnées des 15 langues d'interface réellement sélectionnables.
- * `coverage: "full"` = les six dictionnaires historiques complets ;
- * `coverage: "partial"` = dictionnaire noyau + repli français assumé.
+ * `coverage: "full"` = aucun libellé français connu sur les écrans rendus ;
+ * `coverage: "partial"` = dictionnaire fourni mais repli français assumé.
+ * Seul `fr` est déclaré complet à ce stade.
  */
 export const INTERFACE_LANGUAGE_META: Record<string, InterfaceLanguageMeta> = {
   fr: { code: "fr", native: "Français", flag: "🇫🇷", dir: "ltr", coverage: "full" },
-  en: { code: "en", native: "English", flag: "🇬🇧", dir: "ltr", coverage: "full" },
-  es: { code: "es", native: "Español", flag: "🇪🇸", dir: "ltr", coverage: "full" },
-  zh: { code: "zh", native: "中文", flag: "🇨🇳", dir: "ltr", coverage: "full" },
-  ar: { code: "ar", native: "العربية", flag: "🇸🇦", dir: "rtl", coverage: "full" },
-  ru: { code: "ru", native: "Русский", flag: "🇷🇺", dir: "ltr", coverage: "full" },
+  en: { code: "en", native: "English", flag: "🇬🇧", dir: "ltr", coverage: "partial" },
+  es: { code: "es", native: "Español", flag: "🇪🇸", dir: "ltr", coverage: "partial" },
+  zh: { code: "zh", native: "中文", flag: "🇨🇳", dir: "ltr", coverage: "partial" },
+  ar: { code: "ar", native: "العربية", flag: "🇸🇦", dir: "rtl", coverage: "partial" },
+  ru: { code: "ru", native: "Русский", flag: "🇷🇺", dir: "ltr", coverage: "partial" },
   sw: { code: "sw", native: "Kiswahili", flag: "🇰🇪", dir: "ltr", coverage: "partial" },
   ln: { code: "ln", native: "Lingála", flag: "🇨🇩", dir: "ltr", coverage: "partial" },
   ha: { code: "ha", native: "Hausa", flag: "🇳🇬", dir: "ltr", coverage: "partial" },

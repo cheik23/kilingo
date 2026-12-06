@@ -134,16 +134,49 @@ class RootErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
-          <div className="max-w-lg text-center">
-            <p className="text-sm font-semibold">Preview runtime error</p>
-            <p className="mt-2 text-xs text-muted-foreground break-words">
-              {this.state.message}
+        <div className="flex min-h-dvh items-center justify-center bg-noir px-6 py-10 text-ink">
+          <div className="w-full max-w-md text-center">
+            <p className="font-mono text-[0.625rem] tracking-[0.3em] text-gold uppercase">
+              Kɪ́LINGO
             </p>
-            {this.state.stack && (
-              <pre className="mt-3 text-left text-[0.625rem] leading-4 text-muted-foreground/80 max-h-40 overflow-auto rounded border border-border/60 p-2">
-                {this.state.stack}
-              </pre>
+            <h1 className="mt-2 font-display text-xl font-semibold">
+              Cet écran n'a pas pu démarrer.
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+              Tes données (profil, session, progression) sont conservées.
+              Réessaie : si le problème vient d'un ancien fichier chargé par le
+              navigateur, un rechargement suffit.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-5 py-2.5 text-sm font-semibold text-noir"
+              >
+                Réessayer
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.assign("/")}
+                className="rounded-xl border border-white/15 px-5 py-2.5 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
+              >
+                Retour à l'accueil
+              </button>
+            </div>
+            {this.state.message && (
+              <details className="mt-5 text-left">
+                <summary className="cursor-pointer text-xs text-ink-3">
+                  Détails techniques
+                </summary>
+                <p className="mt-2 text-xs break-words text-ink-3">
+                  {this.state.message}
+                </p>
+                {this.state.stack && (
+                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-white/10 p-2 text-[0.625rem] leading-4 text-ink-3">
+                    {this.state.stack}
+                  </pre>
+                )}
+              </details>
             )}
           </div>
         </div>

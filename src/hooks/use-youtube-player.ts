@@ -120,6 +120,8 @@ export function useYouTubePlayer(
     onPlayingChange?: (playing: boolean) => void;
     /** Human-readable failure (API bloquée, vidéo privée, embed interdit…). */
     onError?: (message: string) => void;
+    /** Durée réelle annoncée par le lecteur, en secondes. */
+    onDuration?: (duration: number) => void;
     /** Bump to force a full teardown + rebuild (retry after an error). */
     reloadKey?: number;
   },
@@ -131,6 +133,7 @@ export function useYouTubePlayer(
   const controlsCbRef = useRef(options?.onControls);
   const playingCbRef = useRef(options?.onPlayingChange);
   const errorCbRef = useRef(options?.onError);
+  const durationCbRef = useRef(options?.onDuration);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -146,6 +149,9 @@ export function useYouTubePlayer(
   useEffect(() => {
     errorCbRef.current = options?.onError;
   }, [options?.onError]);
+  useEffect(() => {
+    durationCbRef.current = options?.onDuration;
+  }, [options?.onDuration]);
 
   useEffect(() => {
     if (!videoId || !hostRef.current) return;
@@ -210,6 +216,7 @@ export function useYouTubePlayer(
               if (cancelled) return;
               console.log("[ShadowURL] player ready");
               setReady(true);
+              durationCbRef.current?.(playerRef.current?.getDuration() ?? 0);
               controlsCbRef.current?.({
                 play: () => playerRef.current?.playVideo(),
                 pause: () => playerRef.current?.pauseVideo(),
@@ -238,6 +245,8 @@ export function useYouTubePlayer(
               // Recale l'UI sur le temps réel à chaque changement d'état
               // (pause, reprise, fin, mise en mémoire).
               playerRef.current && callbackRef.current?.(playerRef.current.getCurrentTime());
+              const duration = playerRef.current?.getDuration() ?? 0;
+              if (duration > 0) durationCbRef.current?.(duration);
               if (
                 event.data === window.YT?.PlayerState.PLAYING ||
                 event.data === window.YT?.PlayerState.BUFFERING

@@ -2,7 +2,8 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { LANGUAGES, type LanguageCode } from "@/convex/languages";
-import { activeSubtitle, formatTimestamp } from "@/convex/subtitles";
+import { formatTimestamp } from "@/convex/subtitles";
+import { auditTimeline, buildTimeline } from "@/lib/subtitleTimeline";
 import { toast } from "sonner";
 import { cn, friendlyError } from "@/lib/utils";
 import { displayContext } from "@/lib/pedagogicalContext";
@@ -144,8 +145,6 @@ export function ShadowView() {
   const [retranslating, setRetranslating] = useState(false);
   // Porte de secours SRT/VTT — panneau d'import (session + échec quota).
   const [showSubsImport, setShowSubsImport] = useState(false);
-  // Horloge virtuelle pour un média « sous-titres seuls » (B2).
-  const subsClockRef = useRef<number | null>(null);
   const [mediaId, setMediaId] = useState<Id<"userMedia"> | null>(null);
   const [uploading, setUploading] = useState(false);
   // Étape du moteur local (téléchargement du modèle, transcription,
@@ -173,10 +172,6 @@ export function ShadowView() {
     thumbnailUrl?: string;
   } | null>(null);
   const [busyUrl, setBusyUrl] = useState(false);
-  // Flow Check ouvert sur cette expression d'argot (une à la fois).
-  const [flowOpen, setFlowOpen] = useState<string | null>(null);
-  // Fiche enrichie ouverte sur cette expression (une à la fois).
-  const [ficheOpen, setFicheOpen] = useState<string | null>(null);
 
   // MODULE B — le quota est montré AVANT la première analyse, et un refus du
   // serveur devient un panneau de gain : jamais une erreur rouge sur une
@@ -273,7 +268,6 @@ export function ShadowView() {
         targetLanguage: targetLang,
       });
       setMediaId(mediaId);
-      subsClockRef.current = 0;
       await injectSubtitleSegments(mediaId, segments, meta.synced, meta.sourceLang);
       toast.success(
         `${segments.length} lignes importées${meta.synced ? " — les temps du fichier sont gardés" : " — lues les unes après les autres"}`,
@@ -343,6 +337,7 @@ export function ShadowView() {
   const [ytRate, setYtRate] = useState(1);
   const [ytVolume, setYtVolume] = useState(1);
   const [ytMuted, setYtMuted] = useState(false);
+  const [ytDuration, setYtDuration] = useState(0);
   const [ttMuted, setTtMuted] = useState(false);
   const ytControlsRef = useRef<YTControls | null>(null);
   const ttControlsRef = useRef<TTControls | null>(null);
@@ -457,6 +452,23 @@ export function ShadowView() {
     [status?.subtitles],
   );
 
+  /* Qualité RÉELLE de la timeline : si le moteur a rogné un chevauchement ou
+     rejeté un segment, on le dit. Afficher « aucun chevauchement anormal »
+     après une réparation serait un mensonge. Calculé AVANT le retour anticipé
+     de l'intake pour garder un ordre de hooks stable. */
+  const subtitleTimeline = status?.subtitles ?? [];
+  const timelineAudit = useMemo(
+    () => (subtitleTimeline.length === 0 ? null : auditTimeline(buildTimeline(subtitleTimeline))),
+    [subtitleTimeline],
+  );
+  const timelineAdjusted = Boolean(
+    timelineAudit &&
+      (timelineAudit.dropped > 0 ||
+        timelineAudit.overlaps > 0 ||
+        timelineAudit.adjusted > 0),
+  );
+  const syncUnavailable = activeKind === "dailymotion";
+
   /** Seek unifié : YouTube via l'API IFrame, fichier via l'élément natif,
       texte via l'horloge virtuelle. */
   const seekTo = (t: number) => {
@@ -488,24 +500,6 @@ export function ShadowView() {
         : starts.find((s) => s > playbackTime + 0.2);
     if (target !== undefined) seekTo(target);
   };
-
-  // Auto-scroll to the subtitle matching the video playback clock.
-  const lastActiveSubRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!status || status.status !== "completed") return;
-    const active = activeSubtitle(status.subtitles, playbackTime);
-    if (active && active.id !== lastActiveSubRef.current) {
-      lastActiveSubRef.current = active.id;
-      document
-        .getElementById(`subtitle-${active.id}`)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      // Colonne traduction (côte à côte) : même segment, même mouvement.
-      document
-        .getElementById(`subtitle-tr-${active.id}`)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
-    if (!active) lastActiveSubRef.current = null;
-  }, [playbackTime, status]);
 
   // Debug trace mirroring the backend's [shadow] logs: log each pipeline
   // status transition once, so the browser console shows the same story the
@@ -1380,6 +1374,8 @@ export function ShadowView() {
       ? status.subtitles[status.subtitles.length - 1].end
       : (status.durationSeconds ?? 0);
 
+
+
   return (
     <div className="space-y-6">
       <PlaceHeader
@@ -1608,6 +1604,7 @@ export function ShadowView() {
             onTimeUpdate={setPlaybackTime}
             controlsRef={ytControlsRef}
             onPlayingChange={setYtPlaying}
+            onDuration={setYtDuration}
           />
         </div>
       )}
@@ -1781,7 +1778,9 @@ export function ShadowView() {
               <ShadowTransport
                 playing={ytPlaying}
                 time={playbackTime}
-                duration={lastSegmentEnd}
+                // Durée RÉELLE de la vidéo quand l'API la fournit ; le dernier
+                // sous-titre n'est qu'un repli, pas une durée de lecteur.
+                duration={ytDuration > 0 ? ytDuration : lastSegmentEnd}
                 volume={ytVolume}
                 muted={ytMuted}
                 rate={ytRate}
@@ -1894,7 +1893,32 @@ export function ShadowView() {
             )}
 
             {/* SECTION B — les sous-titres restent collés au lecteur, avec
-                la phrase active, sa traduction et le contexte navigable. */}
+                la phrase active, sa traduction et le contexte navigable.
+                Dailymotion est un iframe officiel sans horloge exposée :
+                afficher un panneau figé à 0:00 ferait croire à une synchro
+                qui n'existe pas. On le dit, et on n'affiche pas le panneau. */}
+            {syncUnavailable ? (
+              <div className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm text-amber-100/90">
+                <p className="font-medium">Sous-titres non synchronisables ici</p>
+                <p className="mt-1 text-xs leading-relaxed text-amber-100/70">
+                  Le lecteur officiel Dailymotion ne transmet pas son temps de
+                  lecture. La transcription et les expressions restent
+                  consultables, mais Kɪ́LINGO ne peut pas suivre le son ligne
+                  par ligne dans ce lecteur. Importe le fichier ou ouvre la
+                  source pour un shadowing synchronisé.
+                </p>
+                {status.sourceUrl && (
+                  <a
+                    href={status.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-xs text-gold underline underline-offset-4"
+                  >
+                    Ouvrir la source
+                  </a>
+                )}
+              </div>
+            ) : (
             <ShadowTranscript
               subtitles={status.subtitles}
               currentTime={playbackTime}
@@ -1955,12 +1979,16 @@ export function ShadowView() {
                 </>
               }
             />
+            )}
 
             {/* Contrôle qualité des horodatages : visible seulement quand
-                quelque chose mérite d'être dit. */}
-            {status.subtitles.length > 0 && (
+                quelque chose mérite d'être dit. Une timeline réparée ne doit
+                jamais être annoncée comme « aucun chevauchement anormal ». */}
+            {status.subtitles.length > 0 && !syncUnavailable && (
               <p className="px-1 font-mono text-[0.5625rem] leading-relaxed text-ink-3">
-                {t("shadow.qualityOk")}
+                {timelineAdjusted
+                  ? t("shadow.qualityAdjusted")
+                  : t("shadow.qualityOk")}
               </p>
             )}
 

@@ -292,7 +292,9 @@ export function ShadowTransport({
                   onChange={(e) => onVolume(Number(e.target.value))}
                   disabled={!hasMedia}
                   aria-label={t("shadow.volume")}
-                  className="hidden w-14 accent-gold disabled:opacity-40 min-[380px]:block"
+                  // Le volume reste accessible au pouce dès 320 px ; seul le
+                  // libellé de vitesse se resserre, jamais le contrôle.
+                  className="block w-12 accent-gold disabled:opacity-40 min-[380px]:w-14"
                 />
               </div>
             )}

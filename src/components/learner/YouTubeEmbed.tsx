@@ -20,12 +20,14 @@ export function YouTubeEmbed({
   onTimeUpdate,
   controlsRef,
   onPlayingChange,
+  onDuration,
   className = "",
 }: {
   videoId: string | null;
   onTimeUpdate?: (time: number) => void;
   controlsRef?: React.RefObject<YTControls | null>;
   onPlayingChange?: (playing: boolean) => void;
+  onDuration?: (duration: number) => void;
   className?: string;
 }) {
   // Keep the latest callback without ever re-creating the player.
@@ -44,6 +46,7 @@ export function YouTubeEmbed({
     },
     onPlayingChange,
     onError: setError,
+    onDuration,
     reloadKey,
   });
 

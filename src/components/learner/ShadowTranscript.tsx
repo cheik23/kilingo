@@ -92,7 +92,17 @@ export function ShadowTranscript({
       `[data-seg-id="${active.id}"]`,
     );
     if (!row) return;
-    const top = row.offsetTop - container.clientHeight / 2 + row.clientHeight / 2;
+    // `offsetTop` est relatif au parent positionné (pas forcément le
+    // conteneur) : sur une longue liste, cela pouvait défiler au mauvais
+    // endroit. On calcule la position relative au conteneur.
+    const rowRect = row.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const top =
+      rowRect.top -
+      containerRect.top +
+      container.scrollTop -
+      container.clientHeight / 2 +
+      row.clientHeight / 2;
     container.scrollTo({
       top: Math.max(0, top),
       behavior: "smooth",

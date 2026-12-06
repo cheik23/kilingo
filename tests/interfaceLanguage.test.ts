@@ -68,11 +68,13 @@ describe("registre des langues d'interface", () => {
   });
 
   test("la couverture est déclarée, jamais devinée", () => {
-    for (const code of ["fr", "en", "es", "zh", "ar", "ru"]) {
-      expect(interfaceLanguageCoverage(code)).toBe("full");
-      expect(uiLangCoverage(code)).toBe("full");
-    }
-    for (const code of ["de", "pt", "ja", "sw", "ln", "ha", "yo", "zu", "wo"]) {
+    // Seul le français n'a aucun libellé français codé en dur connu sur les
+    // écrans rendus. Les dictionnaires en/es/zh/ar/ru sont fournis mais pas
+    // exhaustifs : les déclarer « full » serait exactement la promesse que
+    // la mission interdit.
+    expect(interfaceLanguageCoverage("fr")).toBe("full");
+    expect(uiLangCoverage("fr")).toBe("full");
+    for (const code of ["en", "es", "zh", "ar", "ru", "de", "pt", "ja", "sw", "ln", "ha", "yo", "zu", "wo"]) {
       expect(interfaceLanguageCoverage(code)).toBe("partial");
       expect(uiLangCoverage(code)).toBe("partial");
     }
