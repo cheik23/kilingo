@@ -1,67 +1,175 @@
 # Clôture Kɪ́LINGO — `work/p034-shadow-privacy`
 
-**Date :** 6 décembre 2026  
-**Branche :** `work/p034-shadow-privacy`  
-**Commit de code validé :** `f590bd0`. Le commit qui ajoute ce rapport ne
-modifie que la documentation ; le code et les tests sont ceux de `f590bd0`.  
-**Production `formal-vulture-518`, `main` et les données utilisateur :** non
-touchés.
+**Date :** 6 décembre 2026 (UTC)
+**Branche :** `work/p034-shadow-privacy`
+**Dernier commit avant ce rapport :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
+**Commit de code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
+**Delta de code depuis `f590bd0` :** **aucun**. Le commit `7f29423` ne modifie
+que `docs/cloture-finale.md` ; ce rapport et les documents de déploiement qui
+l'accompagnent sont également documentaires. Aucun fichier de code, de test ou
+de configuration n'a changé depuis le commit validé.
 
-Ce rapport sépare strictement ce qui a été **observé**, ce qui échoue, ce qui
-est **bloqué par une dépendance externe** et ce qui n'a **pas été testé**. Une
-couverture de clés n'est pas une validation linguistique native.
+**Production `formal-vulture-518`, `main` et les données utilisateur :** aucune
+publication, aucun merge, aucune migration, aucun seed, aucune suppression.
+La seule écriture Production est un **compte de test isolé** créé pour valider
+l'OTP réel (§4).
+
+> Ce rapport sépare strictement **PASS** (exécuté et observé), **FAIL**
+> (exécuté et en échec), **BLOCKED** (dépendance externe) et **NOT TESTED**
+> (aucune preuve). Une couverture de clés n'est pas une validation native.
 
 ---
 
-## 1. PASS — vérifié sur cette branche
+## A. Décision finale
 
-### 1.1 Couverture i18n
+**NO-GO — NE PAS PUBLIER LA VERSION COMPLÈTE.**
+
+**Publication Production effectuée : non.** Le backend Production est plus
+ancien que la branche (`sessions:*` absent), le déploiement en ligne n'est pas
+reproductible depuis Git (`gitDirty: 1`, branche `pwapub` du 24/10/2026),
+l'OTP du candidat est bloqué sur Development et la CI Preview est rouge faute
+de secrets. Aucun de ces points ne peut être transformé en GO par reformulation.
+
+---
+
+## B. État GitHub
+
+| Élément | Valeur |
+|---|---|
+| Dépôt | `cheik23/kilingo` (public) |
+| Branche | `work/p034-shadow-privacy` |
+| Dernier commit avant ce rapport | `7f29423` (documentaire) |
+| Code validé | `f590bd0` |
+| `main` | `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée** |
+| Branche intégrée à `main` | **non** |
+| Worktree | propre hors `artifacts/` (non versionné) |
+
+Workflows sur `f590bd0` :
+
+| Workflow | Résultat | Preuve |
+|---|---|---|
+| `verify` | **success** | run [47683842104](https://github.com/cheik23/kilingo/actions/runs/47683842104) |
+| `Responsive, mobile émulé et PWA` | **success**, 16 min 54 s | même run |
+| `preview-e2e` | **failure** | run [47684076191](https://github.com/cheik23/kilingo/actions/runs/47684076191) |
+| Vercel Preview | success | déploiement `dpl_F343szk8F2tn3mn2arQBj8AAF4wZ` |
+
+Sur le HEAD documentaire `7f29423`, `preview-e2e` échoue encore (run
+[47686120351](https://github.com/cheik23/kilingo/actions/runs/47686120351)) ;
+`verify` n'a pas été relancé (`[skip ci]`, aucun code modifié).
+
+---
+
+## C. Tests exécutés
+
+| Test | Commande / méthode | Résultat | Total | PASS | FAIL | SKIP | Preuve |
+|---|---|---|---:|---:|---:|---:|---|
+| Typecheck | `bun run typecheck` | **PASS** | — | — | 0 | 0 | sortie 0 |
+| Tests unitaires | `bun test` | **PASS** | 837 | **835** | **0** | **2** | 55 fichiers, 9,80 s |
+| Verrous/intégrité | `bun run verify:honesty` | **PASS** | — | — | 0 | 0 | sortie 0 |
+| Seeds | `bun run verify:seeds` | **PASS** | 6 601 | 6 601 | 0 | 0 | aucun slug dupliqué |
+| Build | `bun run build` | **PASS** | — | — | 0 | 0 | 14,41 s |
+| Atlas / sessions / OTP | `bun test` ciblé | **PASS** | 76 | 76 | 0 | 0 | 4 fichiers |
+| Recette Preview API | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 | **15** | **0** | **1** | OTP Development absent |
+| Preview hébergée — navigateur | Playwright `guard` + `guest-profile` | **PASS** | 6 | **6** | 0 | 0 | 27,5 s, Preview réelle |
+| Shadow + lecteur mobile | Playwright `shadow-full` + `mobile-player` | **PASS** | 10 | **5** | 0 | **5** | 3,4 min ; 5 skips dus au filtre de projet |
+| OTP réel Production | API + UI | **PASS** | 1 | 1 | 0 | 0 | §4 ; mais ce n'est pas le candidat |
+| Révocation Production | `sessions:revokeAll` | **FAIL** | 1 | 0 | 1 | 0 | fonction absente (§4.4) |
+| Responsive Production | Playwright 320–414 | **PASS** | 10 | 10 | 0 | 0 | aucun débordement |
+| Secrets dans le bundle | scan `dist/` | **PASS** | 65 fichiers | 65 | 0 | 0 | aucune clé/valeur |
+| Audit dépendances | `bun audit` | **FAIL** | 79 | — | 79 | 0 | §H |
+
+**Les 2 tests unitaires ignorés** sont explicitement listés par `bun test` :
+« worker ASR réel + word timestamps réels + traduction réelle + structures
+Shadow » et « contrat pur : fuseSubtitles porte les mots du moteur SANS les
+fabriquer ». Ils ne sont **pas** comptés comme PASS.
+
+**Les 5 tests Shadow ignorés** le sont par le filtre de projet du dépôt
+(parcours exécuté une seule fois sur `w1280` / `w320`, pas sur les 11 profils).
+Ce ne sont pas des échecs, mais ce ne sont pas des preuves supplémentaires.
+
+---
+
+## D. Authentification
+
+| Élément | Development / Preview candidat | Production |
+|---|---|---|
+| OTP réel | **BLOCKED** : `FREEBUFF_EMAIL_OTP_API_KEY` absente | **PASS** : e-mail reçu, code accepté |
+| Réception e-mail | non exécutée | **PASS** (boîte mail.tm dédiée) |
+| Inscription / connexion | non validée de bout en bout | **PASS** via l'interface |
+| Session | invité seulement | **PASS** : refresh token, rechargement |
+| Profil | invité : **PASS** (nom, objectif, langue, autoplay) | onboarding atteint, profil non parcouru |
+| Déconnexion | **PASS** (recette API, refresh refusé) | **FAIL** : module `sessions` absent |
+| Révocation | **PASS** sur Development | **FAIL** sur Production |
+| Isolation | **PASS** : deux invités, profils distincts | non testée avec deux comptes |
+| Énumération de comptes | **PASS** : message identique pour deux adresses | même code, non rejoué |
+
+**OTP réel Production (6 décembre 2026) :** formulaire `/auth`, envoi, message
+reçu, code à six chiffres saisi, redirection `/app`, session persistante après
+rechargement, aucune erreur console. L'API directe a aussi renvoyé un jeton et
+`users:currentUser` a répondu. Le code et le jeton n'ont jamais été journalisés.
+
+**Compte de test isolé créé en Production :** `ki***@euploading.com`. Aucune
+donnée d'apprentissage ajoutée ; compte non supprimé (toute suppression de
+données Production exige une autorisation explicite).
+
+**Pourquoi ce PASS ne suffit pas :** il porte sur l'**ancien build Production**
+du 24 octobre, pas sur le candidat. Le candidat ne peut pas exécuter l'OTP tant
+que la clé manque sur Development. La révocation, elle, est cassée en
+Production. Voir [otp-test.md](otp-test.md).
+
+---
+
+## E. Shadow et Atlas
+
+### Shadow — rejoué le 6 décembre 2026
+
+| Parcours | Résultat observé |
+|---|---|
+| SRT | 7 segments, dernier à **3:45**, original + traduction |
+| WAV 229 s | import, transcription, 8 segments, seek 200 s, volume/mute média |
+| Voix anglaise réelle 11 s | `speech-en.wav` : « And so my fellow Americans… », 2 segments, traduction espagnole, seek 0,2 s |
+| Expressions | 6 détectées, fiche ouverte |
+| Ma mémoire | écran vérifié |
+| Flow Check | exécuté avec **micro synthétique**, score **0 %** — la prononciation humaine n'est **pas** validée |
+
+Les bips ne prouvent pas une transcription de parole humaine. Le média
+**Tory Lanez 3:49** est absent du workspace : **NOT TESTED**. Le seul fichier
+long est `tests/fixtures/shadow-229s.wav` (229 s, bips), explicitement fixture.
+**Fichier Tory Lanez réellement testé : non.**
+
+### Atlas — tests ciblés
+
+`atlasLinguistics.test.ts`, `aiConversationPrivacy.integration.test.ts` et les
+tests OTP/sessions : **76 PASS, 0 FAIL**. Le cas historique « jus d'orange +
+vodka » est couvert par des assertions qui interdisent cette définition. Le
+fallback déterministe est testé ; **Groq n'est pas configuré**, donc aucun
+modèle externe n'est revendiqué. Aucun parcours Atlas hébergé complet n'a été
+exécuté.
+
+---
+
+## F. Langues
 
 | Mesure | Résultat |
 |---|---|
-| Langues UI déclarées (`AUTH_LANGS`) | **15** |
-| Clés du dictionnaire traduites | **1 097 / 1 097 par langue** |
-| Libellés d'écran historiques (`tx`) | **1 053 / 1 053 par langue** |
-| Audit navigateur Chromium | **21 routes × 15 langues** |
-| Résidus français réels sur ces routes | **0** |
-| Faux positif allemand connu | `/app/conversation` : « Uni-Pause / Prof Slang / Studieren » |
+| Langues d'interface | **15** (`fr en es de pt ja zh ar ru sw ln ha yo zu wo`) |
+| Clés de dictionnaire | **1 097 / 1 097 par langue** |
+| Libellés d'écran | **1 053 / 1 053 par langue** |
+| Blocs de connexion | **15 / 15** |
+| Audit navigateur | **21 routes × 15 langues** exécuté sur le code `f590bd0` (arbre identique à HEAD) ; **non rejoué ce jour** |
+| Résidus français | 0 réel ; 1 faux positif allemand (`/app/conversation`) |
+| Variables d'interpolation | contrôlées sur les valeurs **brutes** par `tests/i18nPlaceholders.test.ts` |
+| Qualité native | **non validée** ; 221 valeurs lingala / 157 wolof signalées par `scripts/i18n-french-loans.ts` |
 
-L'audit navigateur strict échoue sur toute route résiduelle hors ce faux
-positif allemand. Les captures et le journal sont dans
-`artifacts/` (non versionné) ; le test est
-`tests/e2e-local/i18n-audit-all.e2e.ts`.
+La couverture technique n'est pas une relecture native. Les langues africaines
+gardent des emprunts techniques légitimes ; les formulations hybrides restent
+à relire. Voir [matrice-langues.md](matrice-langues.md).
 
-### 1.2 Variables d'interpolation
+---
 
-- `src/lib/i18n.placeholders.ts` est la règle unique, partagée par le
-  dictionnaire, les écrans et la complétion.
-- Les noms français sont conservés lorsqu'ils sont déjà corrects, même si la
-  langue réordonne la phrase : le japonais rend
-  `Badge に対して 5 を超える`, pas l'inverse.
-- Les variables brutes de `COMPLETION`, `SCREEN_COPY`, `SCREEN_EXTRA` et
-  `SCREEN_FIXES` sont contrôlées **avant** interpolation par
-  `tests/i18nPlaceholders.test.ts` ; le test échoue si une variable source
-  disparaît. Il ne se contente pas d'appeler `translateFor`.
-- Cas de non-duplication couvert : `{a} et {b}` + `{x} puis {a}` →
-  `{b} puis {a}`.
+## G. Mobile et PWA
 
-### 1.3 Shadow — parcours réellement exécutés
-
-| Parcours | Preuve observée |
-|---|---|
-| Sous-titres SRT | fixture de 7 segments, dernier à **3:45**, original et traduction affichés |
-| Média WAV | fixture `tests/fixtures/shadow-229s.wav` (229 s) importée, transcrite, 8 segments, seek à 200 s, volume et mute appliqués au média |
-| Voix anglaise réelle | `artifacts/shadow/14-speech-en.png` : `speech-en.wav` 11 s, transcription « And so my fellow Americans… », 2 segments, traduction espagnole, seek 0,2 s |
-| Expressions | 6 expressions détectées, fiche ouverte |
-| Flow Check | parcours UI complet avec micro synthétique `[BEEP]`, score **0 %** — l'évaluation d'une prononciation humaine n'est pas prouvée |
-| Ma mémoire | écran vérifié après le parcours |
-
-Le média **Tory Lanez 3:49** n'est pas dans le workspace : voir BLOCKED.
-
-### 1.4 Lecteur mobile
-
-Captures dans `artifacts/mobile/` et métriques dans
-`artifacts/mobile/metrics.json`.
+**Lecteur Shadow (rejoué) :**
 
 | Largeur | Lecteur | Débordement | Volume / mute |
 |---|---:|---|---|
@@ -71,125 +179,147 @@ Captures dans `artifacts/mobile/` et métriques dans
 | 390 px | 358 px | aucun | idem |
 | 414 px | 382 px | aucun | idem |
 
-Play, pause, seek, volume et mute ont été actionnés ; le mute est appliqué au
-média, pas seulement au bouton.
+Play/pause, seek, volume et mute sont appliqués au média (`audioMutedWhenMuted:
+true`, `audioVolumeAfterSlider: 0.35`).
 
-### 1.5 Vérifications locales
+**Production (lecture seule) :** `/` et `/auth` à 320, 360, 375, 390 et 414 px :
+`scrollWidth == innerWidth`, aucun débordement, aucune erreur JS.
 
-| Commande | Résultat |
+**Navigateurs :** Chromium uniquement (Playwright). Firefox, WebKit/Safari et
+les navigateurs mobiles réels ne sont pas testés.
+
+**PWA :** manifeste et icônes servis ; le job CI
+« Responsive, mobile émulé et PWA » est vert sur `f590bd0`. Aucun **appareil
+physique** iOS/Android n'a été testé : l'émulation Chromium ne remplace pas un
+téléphone réel.
+
+---
+
+## H. Sécurité
+
+| Contrôle | Résultat |
 |---|---|
-| `bun run typecheck` | PASS |
-| `bun test` | **835 pass / 2 skip / 0 fail** (837 tests, 55 fichiers) |
-| `bun run build` | PASS (~14 s) |
-| `bun run verify:honesty` | PASS |
-| `bun run verify:seeds` | PASS (6 601 slugs, aucun doublon) |
-| `bun scripts/i18n-french-loans.ts` | **221 valeurs ln / 157 wo** signalées par la liste versionnée |
+| Secrets dans `dist/` | **aucun** : ni clé de déploiement, ni nom de variable, ni clé privée |
+| Secrets versionnés | seul `.env.example` est suivi ; `.env.local`, `.env.production`, `.env.preview.e2e.local` sont ignorés |
+| Secrets dans l'historique (noms de fichiers) | aucun fichier de secret |
+| Bundle Production | pointe uniquement `formal-vulture-518` |
+| Fonctions internes | 5 mutations internes non exposées |
+| Catalogue anonyme | `seedCatalog` refuse un client anonyme |
+| Propriété d'un job | écriture propriétaire acceptée, écriture étrangère refusée |
+| Isolation invités | deux contextes, profils distincts, **PASS** |
+| Déconnexion / refresh | **PASS** Development ; **FAIL** Production (fonction absente) |
+| En-têtes Production | HSTS, `X-Content-Type-Options: nosniff` ; pas de CSP observée |
+| OTP : limitation de tentatives | non testée sous charge |
+| `bun audit` | **79 avis** : 1 critique, 59 élevés, 18 modérés, 1 faible |
 
-### 1.6 CI et déploiement
+**Audit dépendances — lecture honnête :**
 
-| Contrôle | État |
+- le **critique** est `cross-spawn` 7.0.6, tiré par **`eslint` (dev)** : il
+  n'est pas dans le bundle navigateur ;
+- des avis élevés concernent des dépendances d'exécution : `axios` 1.18.1
+  (utilisé par `src/convex/auth/emailOtp.ts`), `react-router` 7.18.1,
+  `ws` 8.21.0 (via `convex`), `zod` 4.4.3, `sharp` 0.34.5 ;
+- d'autres concernent l'outillage de build (`vite` 7.3.6, `postcss`,
+  `browserslist`, `tar`, `js-yaml`, `brace-expansion`).
+
+Aucune mise à jour de dépendance n'a été appliquée dans cette clôture : cela
+changerait le SHA validé et exigerait une nouvelle Preview, une nouvelle
+campagne de tests et une nouvelle revue. C'est un **risque ouvert**, à traiter
+avant un GO, pas un point « corrigé ».
+
+---
+
+## I. Services externes
+
+| Service | Configuré | Testé | Fonction exposée |
+|---|---|---|---|
+| Lemon Squeezy | **non** | non | achat désactivé ; l'interface affiche « Paiement bientôt disponible » ; aucun Premium accordé sur retour frontend |
+| Groq | **non** | non | fallback déterministe uniquement ; aucune réponse externe revendiquée |
+| YouTube | **non** | non | import externe indisponible ; aucun faux résultat |
+| TMDB | **non** | non | idem |
+| Deezer | **non** | non | idem |
+| Fournisseur OTP | **oui en Production**, **non en Development** | oui en Production | voir §D |
+
+Aucune intégration non configurée ne doit être présentée comme opérationnelle.
+
+---
+
+## J. Convex et Vercel
+
+| Élément | Valeur observée |
 |---|---|
-| GitHub `verify` (`f590bd0`) | **success** |
-| GitHub `Responsive, mobile émulé et PWA` (`f590bd0`) | **success**, 16 min 54 s |
-| Vercel Preview (`f590bd0`) | **success — Deployment has completed** |
-| Preview locale `127.0.0.1:4173` | HTTP 200 |
+| Development | `whimsical-kookabura-560.eu-west-1.convex.cloud` |
+| Production | `formal-vulture-518.convex.cloud` |
+| Backend Development | 6 601 fiches, 30 langues |
+| Backend Production | **5 175 fiches**, 30 langues |
+| Fonctions `sessions:*` Production | **absentes** (`Could not find public function`) |
+| Frontend Production | bundle lié à `formal-vulture-518` |
+| Vercel Preview HEAD | `dpl_H5YVQkGKtE9CxxS5VG6C6v6z8MZQ`, READY, `7f29423` |
+| Vercel Production | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, READY/PROMOTED |
+| Date Production | **24 octobre 2026 01:41 UTC** |
+| Source Production | CLI, branche **`pwapub`**, `e9adc878…`, **`gitDirty: 1`** |
+| Alias | `kilingo-ten.vercel.app` |
+| `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a…`) — **non aliasée** |
+| Sauvegarde Production | **non réalisée** (clé Production indisponible) |
+| Domaine canonique | `app.kilingo.com` → **HTTP 403**, non attaché au projet Vercel |
 
-La Preview Vercel est protégée par le SSO Vercel ; son contenu n'a pas pu être
-inspecté sans le bypass. Le statut READY est donc un PASS de déploiement, pas
-une validation visuelle de la Preview hébergée.
-
----
-
-## 2. FAIL — échec technique constaté
-
-### `preview-e2e` (GitHub Actions)
-
-Le workflow échoue sur `f590bd0` :
-
-- ligne 58 : `exit code 3` (configuration Convex/OTP du déploiement) ;
-- ligne 69 : `exit code 1` (secrets manquants) ;
-- aucune recette navigateur hébergée n'a donc été exécutée.
-
-Ce n'est pas un échec du code applicatif : les causes sont externes et sont
-listées en BLOCKED. Le job doit rester rouge tant que ces secrets ne sont pas
-fournis ; il ne doit pas être présenté comme PASS.
+La Production n'est donc ni la branche validée, ni `main`, ni reproductible.
+Voir [deploiement-production.md](deploiement-production.md).
 
 ---
 
-## 3. BLOCKED — dépendance externe ou preuve impossible ici
+## K. Blocages restants
 
-1. **Média Tory Lanez 3:49 absent.** Le seul fichier audio de plus de 1 Mo est
-   `tests/fixtures/shadow-229s.wav` (229 s, 8 kHz, bips), déclaré comme
-   fixture. Aucun test ne le présente comme le média Tory Lanez. Il faut
-   fournir le média exact pour rejouer ce point.
-2. **Preview hébergée derrière SSO.** `VERCEL_AUTOMATION_BYPASS_SECRET`
-   absent ; le HTML/JS/CSS servi n'est pas inspectable ici.
-3. **OTP réel.** `FREEBUFF_EMAIL_OTP_API_KEY` absente du déploiement
-   Development ; le parcours de connexion réel n'a pas été exécuté.
-4. **`preview-e2e`.** `PREVIEW_TEST_EMAIL`, `MAILTM_ADDRESS`,
-   `MAILTM_PASSWORD` absents ; logs API 403.
-5. **Flow Check humain.** Le micro synthétique produit `[BEEP]` et 0 % ; la
-   reconnaissance d'une prononciation réelle n'est pas validée.
-6. **Qualité linguistique native.** Aucun locuteur natif n'a relu les 15
-   langues. La liste versionnée signale 221 valeurs lingala et 157 wolof
-   contenant un mot français (souvent un emprunt technique). Ce chiffre est
-   une heuristique de relecture, pas une mesure de qualité native ; la
-   couverture de clés à 100 % ne le contredit pas.
-7. **Services externes non configurés.** LemonSqueezy, Groq, YouTube/TMDB,
-   Deezer : aucun parcours réel de paiement, transcription cloud ou import
-   externe n'a été prouvé.
+| # | Blocage | Conséquence | Preuve | Action exacte | Qui | Peut-on publier sans ? |
+|---|---|---|---|---|---|---|
+| 1 | Backend Production plus ancien | révocation impossible ; fonctions frontend manquantes | `sessions:revokeAll` → « Could not find public function » | déployer Convex Production après sauvegarde vérifiée | propriétaire Convex | **non** |
+| 2 | OTP absent sur Development | parcours candidat non validable | `verify:preview` SKIP + exit 3 | poser `FREEBUFF_EMAIL_OTP_API_KEY` sur Development | admin Convex / Freebuff | **non** |
+| 3 | Production non reproductible | version en ligne non traçable | `dpl_2YyZ…`, `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée | opérateur Vercel | **non** |
+| 4 | CI Preview rouge | aucune automatisation hébergée verte | runs `47684076191`, `47686120351` | ajouter les 4 secrets Actions | admin GitHub | **non** |
+| 5 | Sauvegarde Production absente | aucun retour arrière de données garanti | clé Production indisponible | export vérifié + procédure de restauration | propriétaire Convex | **non** |
+| 6 | Domaine officiel cassé | canonique/OG en 403 | `app.kilingo.com` → 403 | attacher le domaine ou corriger canonique/OG | propriétaire DNS/Vercel | **non** pour une publication « officielle » |
+| 7 | Tory Lanez 3:49 absent | média demandé non testé | aucun fichier ; seule fixture 229 s | fournir le média autorisé, hors dépôt | utilisateur | oui, si déclaré |
+| 8 | Flow Check humain | prononciation non validée | micro synthétique, 0 % | test humain autorisé au micro | utilisateur | oui, si marqué expérimental |
+| 9 | Relecture native | qualité linguistique non certifiée | 221 ln / 157 wo | relecture par locuteurs | utilisateur | oui, si mentionné |
+| 10 | Paiement / IA / imports | fonctions non validées | clés absentes | sandbox + clés | utilisateur | oui, si désactivées |
+| 11 | Appareils physiques | mobile réel non validé | émulation seulement | test sur iPhone/Android | utilisateur | oui, avec réserve |
+| 12 | Vulnérabilités `bun audit` | 1 critique dev + avis élevés | `bun audit` | mettre à jour et re-tester | équipe | **non** pour un GO sécurité |
 
 ---
 
-## 4. NOT TESTED — hors du périmètre exécuté
+## L. Actions utilisateur
 
-- Validation native des 15 langues, écran par écran, modales comprises.
-- Paiement réel, abonnement, facturation et webhooks LemonSqueezy.
-- OTP réel de bout en bout et récupération de compte.
-- Import YouTube/TMDB/Deezer réel.
-- Appareils physiques iOS/Android ; seules les largeurs Chromium émulées ont
-  été mesurées.
-- Production `formal-vulture-518` : volontairement non touchée.
-- Accessibilité complète, Lighthouse et tests de charge.
+1. **GitHub** → Settings → Secrets and variables → Actions : ajouter
+   `VERCEL_AUTOMATION_BYPASS_SECRET`, `PREVIEW_TEST_EMAIL`, `MAILTM_ADDRESS`,
+   `MAILTM_PASSWORD`. Ne pas désactiver le SSO.
+2. **Convex Development** → Settings → Environment Variables : poser
+   `FREEBUFF_EMAIL_OTP_API_KEY` (valeur fournie par le fournisseur, jamais dans
+   le chat ni le dépôt).
+3. **Convex Production** : fournir une clé de déploiement autorisant
+   `deployment:backups:create` et `deployment:data:view`, exporter et vérifier
+   une sauvegarde avant tout déploiement.
+4. **Vercel/DNS** : décider du domaine officiel. Attacher `app.kilingo.com` au
+   projet `kilingo` et corriger son certificat, ou modifier la canonique et les
+   URLs Open Graph.
+5. **Média Tory Lanez 3:49** : déposer le fichier autorisé hors dépôt (chemin
+   temporaire) pour rejouer Shadow.
+6. **Flow Check** : effectuer un test humain au microphone, puis indiquer le
+   résultat.
+7. **Relecture native** : faire relire les 15 langues, en priorité lingala et
+   wolof.
+8. **Intégrations** : fournir les clés sandbox Lemon Squeezy, Groq,
+   YouTube/TMDB/Deezer si elles doivent être activées.
 
----
-
-## 5. Commandes de reproduction
-
-```bash
-export PATH="$HOME/.bun/bin:$PATH"
-bun run typecheck
-bun test
-VITE_CONVEX_URL="https://whimsical-kookabura-560.eu-west-1.convex.cloud" \
-  ONNXRUNTIME_NODE_INSTALL_CUDA=skip bun run build
-bun run verify:honesty
-bun run verify:seeds
-bun scripts/i18n-french-loans.ts
-```
-
-Audit i18n navigateur (après build et Preview locale sur `:4173`) :
-
-```bash
-LD_LIBRARY_PATH=/tmp/sysroot/usr/lib/x86_64-linux-gnu:/tmp/sysroot/usr/lib:/tmp/sysroot/lib/x86_64-linux-gnu \
-FONTCONFIG_FILE=/tmp/fonts.conf \
-bun x playwright test -c playwright.local.config.ts \
-  tests/e2e-local/i18n-audit-all.e2e.ts --project=w1280 --reporter=line
-```
-
-Shadow et mobile :
-
-```bash
-bun x playwright test -c playwright.local.config.ts \
-  tests/e2e-local/shadow-full.e2e.ts --project=w1280
-bun x playwright test -c playwright.local.config.ts \
-  tests/e2e-local/mobile-player.e2e.ts
-```
+Aucune de ces actions ne peut être remplacée par une simulation.
 
 ---
 
-## 6. Conclusion
+## M. Conclusion
 
-Le périmètre **code, i18n de surface, parcours Shadow avec fixtures, lecteur
-mobile et CI** est vérifié. Le périmètre **média Tory Lanez exact, Preview
-hébergée derrière SSO, OTP réel, qualité native et services externes** reste
-BLOCKED ou NOT TESTED. Aucune de ces limites n'est transformée en PASS.
+Le périmètre **code local, i18n de surface, Shadow avec fixtures, lecteur
+mobile, Preview hébergée invitée et OTP Production** est vérifié. Le périmètre
+**candidat OTP, révocation Production, backend Production, déploiement
+reproductible, domaine officiel, sauvegarde Production, CI Preview, qualité
+native, Tory Lanez et Flow Check humain** reste FAIL, BLOCKED ou NOT TESTED.
+
+**La version complète n'est pas publiable en l'état.**

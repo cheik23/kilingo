@@ -107,7 +107,22 @@ et `artifacts/` (non versionné).
   contenus vides). Les captures mobiles du lecteur existent séparément dans
   `artifacts/mobile/`.
 
-## 5. Commande de vérification
+## 5. Statut de publication (6 décembre 2026)
+
+- Les compteurs **1 097 / 1 053 / 15 blocs** sont couverts par la suite
+  unitaire exécutée ce jour : `bun test` → **835 PASS, 2 SKIP, 0 FAIL**.
+- L'audit navigateur **21 routes × 15 langues** a été exécuté sur le code
+  `f590bd0` ; l'arbre de code de HEAD (`7f29423`) est identique (delta
+  documentaire uniquement). Il **n'a pas été rejoué** ce jour : ce n'est pas
+  une nouvelle preuve.
+- La qualité native reste **non validée**. Les 221 valeurs lingala et 157
+  wolof signalées restent à relire ; la couverture technique ne les blanchit
+  pas.
+- Décision de publication : **NO-GO** pour des raisons d'authentification,
+  de backend Production et de déploiement, pas pour un manque de clés i18n.
+  Voir [cloture-finale.md](cloture-finale.md).
+
+## 6. Commande de vérification
 
 ```bash
 bun run typecheck

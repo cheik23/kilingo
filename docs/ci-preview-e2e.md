@@ -47,6 +47,22 @@ Aucune valeur n'est journalisée ; seuls les **noms** manquants apparaissent.
 `.env.preview.e2e.local` reste local : il est ignoré par Git et n'est jamais
 transféré vers GitHub.
 
+### État constaté le 6 décembre 2026
+
+- Les **quatre secrets ne sont toujours pas configurés** dans GitHub : les
+  runs [47684076191](https://github.com/cheik23/kilingo/actions/runs/47684076191)
+  (`f590bd0`) et [47686120351](https://github.com/cheik23/kilingo/actions/runs/47686120351)
+  (`7f29423`) sont en **échec**, avec l'étape navigateur explicitement
+  « BLOQUÉE ». Ce n'est pas un succès partiel.
+- En local, les quatre variables existent dans `.env.preview.e2e.local` et la
+  recette hébergée a réellement tourné : `verify:preview` → **15 PASS,
+  0 FAIL, 1 SKIP** (OTP Development absent) ; Playwright → **6/6** (garde-fous,
+  invité persistant, deux invités isolés).
+- Le SKIP `auth.otp` vient de `FREEBUFF_EMAIL_OTP_API_KEY`, absente du
+  déploiement Development — pas du workflow.
+- Ne pas désactiver le SSO et ne pas transformer l'étape en `continue-on-error`:
+  le rouge est honnête tant que les secrets manquent.
+
 ## Activation (à faire une fois, avec autorisation)
 
 1. **Committer et pousser** les fichiers P0.3.9 → P0.3.11. Le workflow teste
