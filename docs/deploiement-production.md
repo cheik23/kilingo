@@ -2,7 +2,9 @@
 
 **Constat :** 6 décembre 2026 (UTC)
 **Branche de livraison :** `work/p034-shadow-privacy`
-**HEAD de la branche :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
+**SHA de code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
+**Preview vérifiée :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
+**HEAD documentaire :** commit poussé contenant ce document (`git log -1`).
 **Code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
 **Décision :** **NO-GO** — aucune publication Production n'a été effectuée par
 cette clôture. Ce document décrit ce qui a été observé, la procédure à suivre
@@ -70,7 +72,7 @@ Constats réseau du 6 décembre 2026 :
 
 | URL | Résultat |
 |---|---|
-| `https://app.kilingo.com/` | **HTTP 403**, corps vide |
+| `https://app.kilingo.com/` | **échec TLS** : `EE certificate key too weak` (code 000) |
 | `http://app.kilingo.com/` | **HTTP 403** |
 | `https://kilingo-ten.vercel.app/` | **HTTP 200** |
 
@@ -78,10 +80,11 @@ Constats réseau du 6 décembre 2026 :
 (`52.60.72.148`, `15.223.21.1`), pas vers Vercel. L'apex présente en outre un
 certificat TLS refusé par `curl` (`EE certificate key too weak`).
 
-**À trancher avant publication :** soit attacher `app.kilingo.com` au projet
-Vercel et corriger le certificat, soit modifier la canonique et les URLs Open
-Graph pour l'origine réellement servie. Ne pas publier en laissant une
-canonique qui renvoie 403.
+**À trancher avant publication :** attacher `app.kilingo.com` au projet Vercel
+avec un certificat TLS valide, ou modifier la canonique et les URLs Open Graph
+pour l'origine réellement servie. Un préflight doit vérifier que l'origine
+déclarée répond en HTTPS 200 avant publication. Ne pas publier en laissant une
+canonique qui renvoie 403 ou dont le certificat est refusé.
 
 ---
 
@@ -231,7 +234,7 @@ vérifiée dans un environnement isolé, jamais un écrasement à l'aveugle.
 |---|---|---|---|
 | 1 | Backend Production plus ancien que la branche | `sessions:*` → « Could not find public function » ; 5 175 vs 6 601 fiches | déployer Convex Production après sauvegarde vérifiée |
 | 2 | Production non reproductible | `dpl_2YyZ…` du 24/10, branche `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée |
-| 3 | Domaine officiel cassé | `app.kilingo.com` → 403, absent du projet Vercel | attacher le domaine ou corriger canonique/OG |
+| 3 | Domaine officiel cassé | `app.kilingo.com` → HTTP 403, HTTPS TLS invalide, absent du projet Vercel | attacher le domaine avec certificat valide ou corriger canonique/OG |
 | 4 | OTP absent sur Development | `verify:preview` : SKIP `FREEBUFF_EMAIL_OTP_API_KEY` | poser la clé sur le déploiement Development |
 | 5 | CI Preview rouge | 4 secrets GitHub absents (runs `47684076191`, `47686120351`) | ajouter les secrets Actions, sans désactiver le SSO |
 | 6 | Sauvegarde Production non vérifiée | clé Production indisponible | export vérifié avant tout déploiement |

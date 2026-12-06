@@ -109,12 +109,14 @@ et `artifacts/` (non versionné).
 
 ## 5. Statut de publication (6 décembre 2026)
 
-- Les compteurs **1 097 / 1 053 / 15 blocs** sont couverts par la suite
-  unitaire exécutée ce jour : `bun test` → **835 PASS, 2 SKIP, 0 FAIL**.
-- L'audit navigateur **21 routes × 15 langues** a été exécuté sur le code
-  `f590bd0` ; l'arbre de code de HEAD (`7f29423`) est identique (delta
-  documentaire uniquement). Il **n'a pas été rejoué** ce jour : ce n'est pas
-  une nouvelle preuve.
+- La suite unitaire exécutée ce jour inclut les tests i18n et d'interpolation :
+  `bun test` → **835 PASS, 2 SKIP, 0 FAIL**. Elle **n'asserte pas** les totaux
+  exacts **1 097 / 1 053 / 15 blocs** : ces compteurs viennent des scripts
+  d'audit de couverture, pas d'un test.
+- L'audit navigateur **21 routes × 15 langues** a été exécuté sur l'arbre de
+  code `f590bd0`, identique à celui de la Preview `7f29423` (delta documentaire
+  uniquement). Il **n'a pas été rejoué** ce jour : ce n'est pas une nouvelle
+  preuve.
 - La qualité native reste **non validée**. Les 221 valeurs lingala et 157
   wolof signalées restent à relire ; la couverture technique ne les blanchit
   pas.

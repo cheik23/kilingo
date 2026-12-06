@@ -2,8 +2,11 @@
 
 **Date :** 6 décembre 2026 (UTC)
 **Branche :** `work/p034-shadow-privacy`
-**Dernier commit avant ce rapport :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
-**Commit de code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
+**SHA de code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
+**SHA de la Preview vérifiée :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
+(`dpl_F343szk8F2tn3mn2arQBj8AAF4wZ`)
+**HEAD documentaire final :** le commit poussé qui contient ce rapport
+(`git log -1`).
 **Delta de code depuis `f590bd0` :** **aucun**. Le commit `7f29423` ne modifie
 que `docs/cloture-finale.md` ; ce rapport et les documents de déploiement qui
 l'accompagnent sont également documentaires. Aucun fichier de code, de test ou
@@ -39,8 +42,9 @@ de secrets. Aucun de ces points ne peut être transformé en GO par reformulatio
 |---|---|
 | Dépôt | `cheik23/kilingo` (public) |
 | Branche | `work/p034-shadow-privacy` |
-| Dernier commit avant ce rapport | `7f29423` (documentaire) |
+| Preview vérifiée | `7f29423` (documentaire) |
 | Code validé | `f590bd0` |
+| HEAD documentaire final | commit poussé contenant ce rapport (`git log -1`) |
 | `main` | `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée** |
 | Branche intégrée à `main` | **non** |
 | Worktree | propre hors `artifacts/` (non versionné) |
@@ -54,9 +58,10 @@ Workflows sur `f590bd0` :
 | `preview-e2e` | **failure** | run [47684076191](https://github.com/cheik23/kilingo/actions/runs/47684076191) |
 | Vercel Preview | success | déploiement `dpl_F343szk8F2tn3mn2arQBj8AAF4wZ` |
 
-Sur le HEAD documentaire `7f29423`, `preview-e2e` échoue encore (run
+Sur le commit documentaire `7f29423`, `preview-e2e` échoue encore (run
 [47686120351](https://github.com/cheik23/kilingo/actions/runs/47686120351)) ;
-`verify` n'a pas été relancé (`[skip ci]`, aucun code modifié).
+les commits documentaires suivants n'ont pas relancé `verify` (`[skip ci]`,
+aucun code modifié).
 
 ---
 
@@ -68,16 +73,21 @@ Sur le HEAD documentaire `7f29423`, `preview-e2e` échoue encore (run
 | Tests unitaires | `bun test` | **PASS** | 837 | **835** | **0** | **2** | 55 fichiers, 9,80 s |
 | Verrous/intégrité | `bun run verify:honesty` | **PASS** | — | — | 0 | 0 | sortie 0 |
 | Seeds | `bun run verify:seeds` | **PASS** | 6 601 | 6 601 | 0 | 0 | aucun slug dupliqué |
-| Build | `bun run build` | **PASS** | — | — | 0 | 0 | 14,41 s |
+| Build (URL Production) | `VITE_CONVEX_URL=https://formal-vulture-518.convex.cloud bun run build` | **PASS** | — | — | 0 | 0 | exit 0, 13,76 s ; bundle uniquement `formal-vulture-518` |
 | Atlas / sessions / OTP | `bun test` ciblé | **PASS** | 76 | 76 | 0 | 0 | 4 fichiers |
 | Recette Preview API | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 | **15** | **0** | **1** | OTP Development absent |
 | Preview hébergée — navigateur | Playwright `guard` + `guest-profile` | **PASS** | 6 | **6** | 0 | 0 | 27,5 s, Preview réelle |
 | Shadow + lecteur mobile | Playwright `shadow-full` + `mobile-player` | **PASS** | 10 | **5** | 0 | **5** | 3,4 min ; 5 skips dus au filtre de projet |
-| OTP réel Production | API + UI | **PASS** | 1 | 1 | 0 | 0 | §4 ; mais ce n'est pas le candidat |
-| Révocation Production | `sessions:revokeAll` | **FAIL** | 1 | 0 | 1 | 0 | fonction absente (§4.4) |
+| E2E locaux (CI) | 19 déclarations `tests/e2e-local`, 12 profils | **PASS** (job vert) | 19 | — | 0 | skips by design | run `47683842104`, 16 min 54 s |
+| OTP réel Production | API + UI | **PASS** | 1 | 1 | 0 | 0 | §D ; mais ce n'est pas le candidat |
+| Révocation Production | `sessions:revokeAll` | **FAIL** | 1 | 0 | 1 | 0 | fonction absente (§D) |
 | Responsive Production | Playwright 320–414, 5 largeurs × 2 routes | **PASS** | 10 vérifications | 10 | 0 | 0 | aucun débordement |
 | Secrets dans le bundle | scan `dist/` | **PASS** | 65 fichiers | 65 | 0 | 0 | aucune clé/valeur |
 | Audit dépendances | `bun audit` | **FAIL** | 79 | — | 79 | 0 | §H |
+
+Les nombres de ce tableau ne sont pas additifs : ils mélangent scénarios,
+assertions, vérifications de page et avis de dépendances. Chaque ligne indique
+son unité.
 
 **Les 2 tests unitaires ignorés** sont explicitement listés par `bun test` :
 « worker ASR réel + word timestamps réels + traduction réelle + structures
@@ -202,9 +212,11 @@ true`, `audioVolumeAfterSlider: 0.35`).
 les navigateurs mobiles réels ne sont pas testés.
 
 **PWA :** manifeste et icônes servis ; le job CI
-« Responsive, mobile émulé et PWA » est vert sur `f590bd0`. Aucun **appareil
-physique** iOS/Android n'a été testé : l'émulation Chromium ne remplace pas un
-téléphone réel.
+« Responsive, mobile émulé et PWA » est vert sur `f590bd0`. Il exécute **19
+déclarations `tests/e2e-local/*.e2e.ts` sur 12 profils** (10 largeurs, iPhone 13,
+Pixel 7), et pas seulement Shadow/mobile ; les skips internes ne sont pas
+détaillés. Aucun **appareil physique** iOS/Android n'a été testé : l'émulation
+Chromium ne remplace pas un téléphone réel.
 
 ---
 
@@ -248,7 +260,7 @@ avant un GO, pas un point « corrigé ».
 
 | Service | Configuré | Testé | Fonction exposée |
 |---|---|---|---|
-| Lemon Squeezy | **non** | non | achat désactivé ; l'interface affiche « Paiement bientôt disponible » ; aucun Premium accordé sur retour frontend |
+| Lemon Squeezy | **non** | statuts + checkout désactivé : **PASS local/CI** ; paiement sandbox : **non** | achat désactivé ; l'interface affiche « Paiement bientôt disponible » ; aucun Premium accordé sur retour frontend |
 | Groq | **non** | non | fallback déterministe uniquement ; aucune réponse externe revendiquée |
 | YouTube | **non** | non | import externe indisponible ; aucun faux résultat |
 | TMDB | **non** | non | idem |
@@ -276,7 +288,7 @@ Aucune intégration non configurée ne doit être présentée comme opérationne
 | Alias | `kilingo-ten.vercel.app` |
 | `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a…`) — **non aliasée** |
 | Sauvegarde Production | **non réalisée** (clé Production indisponible) |
-| Domaine canonique | `app.kilingo.com` → **HTTP 403**, non attaché au projet Vercel |
+| Domaine canonique | `app.kilingo.com` → **HTTP 403** ; **HTTPS échoue en TLS** (`EE certificate key too weak`) ; non attaché au projet Vercel |
 
 La Production n'est donc ni la branche validée, ni `main`, ni reproductible.
 Voir [deploiement-production.md](deploiement-production.md).
@@ -292,11 +304,11 @@ Voir [deploiement-production.md](deploiement-production.md).
 | 3 | Production non reproductible | version en ligne non traçable | `dpl_2YyZ…`, `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée | opérateur Vercel | **non** |
 | 4 | CI Preview rouge | aucune automatisation hébergée verte | runs `47684076191`, `47686120351` | ajouter les 4 secrets Actions | admin GitHub | **non** |
 | 5 | Sauvegarde Production absente | aucun retour arrière de données garanti | clé Production indisponible | export vérifié + procédure de restauration | propriétaire Convex | **non** |
-| 6 | Domaine officiel cassé | canonique/OG en 403 | `app.kilingo.com` → 403 | attacher le domaine ou corriger canonique/OG | propriétaire DNS/Vercel | **non** pour une publication « officielle » |
+| 6 | Domaine officiel cassé | canonique/OG inaccessibles | HTTP 403 ; HTTPS TLS invalide | attacher le domaine **et** corriger le certificat, ou changer canonique/OG | propriétaire DNS/Vercel | **non** pour une publication « officielle » |
 | 7 | Tory Lanez 3:49 absent | média demandé non testé | aucun fichier ; seule fixture 229 s | fournir le média autorisé, hors dépôt | utilisateur | oui, si déclaré |
 | 8 | Flow Check humain | prononciation non validée | micro synthétique, 0 % | test humain autorisé au micro | utilisateur | oui, si marqué expérimental |
 | 9 | Relecture native | qualité linguistique non certifiée | 221 ln / 157 wo | relecture par locuteurs | utilisateur | oui, si mentionné |
-| 10 | Paiement / IA / imports | fonctions non validées | clés absentes | sandbox + clés | utilisateur | oui, si désactivées |
+| 10 | Paiement réel / IA / imports | sandbox et clés absentes | clés absentes ; checkout désactivé testé | sandbox + clés | utilisateur | oui, si désactivées |
 | 11 | Appareils physiques | mobile réel non validé | émulation seulement | test sur iPhone/Android | utilisateur | oui, avec réserve |
 | 12 | Vulnérabilités `bun audit` | 1 critique dev + avis élevés | `bun audit` | mettre à jour et re-tester | équipe | **non** pour un GO sécurité |
 
@@ -314,8 +326,8 @@ Voir [deploiement-production.md](deploiement-production.md).
    `deployment:backups:create` et `deployment:data:view`, exporter et vérifier
    une sauvegarde avant tout déploiement.
 4. **Vercel/DNS** : décider du domaine officiel. Attacher `app.kilingo.com` au
-   projet `kilingo` et corriger son certificat, ou modifier la canonique et les
-   URLs Open Graph.
+   projet `kilingo` **et** remplacer son certificat TLS faible, ou modifier la
+   canonique et les URLs Open Graph.
 5. **Média Tory Lanez 3:49** : déposer le fichier autorisé hors dépôt (chemin
    temporaire) pour rejouer Shadow.
 6. **Flow Check** : effectuer un test humain au microphone, puis indiquer le
@@ -335,7 +347,7 @@ Aucune de ces actions ne peut être remplacée par une simulation.
 |---:|---|---|---|
 | 1 | Dépôt propre, commits identifiés | **PASS** | `git status` : seul `artifacts/` non suivi ; code `f590bd0` |
 | 2 | Branche de livraison correcte | **PASS** | `work/p034-shadow-privacy` |
-| 3 | Build de Production | **PASS (réserve)** | `bun run build` 14,41 s ; **avec URL Development**, pas l'env Production |
+| 3 | Build de Production | **PASS (réserve)** | build Vite avec `VITE_CONVEX_URL=formal-vulture-518` : exit 0, 13,76 s, bundle sans hôte Development ; build Vercel non exécuté |
 | 4 | Typecheck | **PASS** | sortie 0 |
 | 5 | Tests unitaires/intégration | **PASS** | 835 PASS / 2 SKIP / 0 FAIL |
 | 6 | Sécurité sans critique/élevé non résolu | **FAIL** | `bun audit` 79 avis ; révocation Production absente |
@@ -363,7 +375,8 @@ sont pas PASS.
 ## N. NOT TESTED — aucune preuve
 
 - Lighthouse, performance, accessibilité automatisée (axe/Lighthouse).
-- Statuts Premium `trialing`, `cancelled`, `past_due`, échéance absente.
+- Paiement réel en sandbox (les statuts Premium `trialing`, `cancelled`,
+  `past_due`, avec et sans échéance, sont testés localement/CI).
 - CORS et limitation de débit (rate limiting) sous charge.
 - Session invitée après **fermeture/réouverture** complète du navigateur
   (seul le rechargement a été testé).
@@ -374,7 +387,6 @@ sont pas PASS.
   en cours de lecture.
 - Firefox, WebKit/Safari, navigateurs mobiles réels, appareils physiques.
 - OTP expiré, réutilisé, demandes répétées et limitation de tentatives.
-- Paiement Lemon Squeezy en sandbox, webhooks, remboursements.
 - Imports YouTube/TMDB/Deezer et réponses Groq.
 - Export/restauration d'une sauvegarde Production.
 - Média Tory Lanez 3:49 et validation humaine de la prononciation.
