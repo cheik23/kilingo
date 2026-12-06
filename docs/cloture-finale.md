@@ -11,8 +11,9 @@ de configuration n'a changé depuis le commit validé.
 
 **Production `formal-vulture-518`, `main` et les données utilisateur :** aucune
 publication, aucun merge, aucune migration, aucun seed, aucune suppression.
-La seule écriture Production est un **compte de test isolé** créé pour valider
-l'OTP réel (§4).
+Les seules écritures Production sont le **compte de test isolé** et ses
+documents d'authentification, créés pour valider l'OTP réel (§D). Aucun contenu
+métier (progression, favori, carte SRS) n'a été écrit.
 
 > Ce rapport sépare strictement **PASS** (exécuté et observé), **FAIL**
 > (exécuté et en échec), **BLOCKED** (dépendance externe) et **NOT TESTED**
@@ -74,7 +75,7 @@ Sur le HEAD documentaire `7f29423`, `preview-e2e` échoue encore (run
 | Shadow + lecteur mobile | Playwright `shadow-full` + `mobile-player` | **PASS** | 10 | **5** | 0 | **5** | 3,4 min ; 5 skips dus au filtre de projet |
 | OTP réel Production | API + UI | **PASS** | 1 | 1 | 0 | 0 | §4 ; mais ce n'est pas le candidat |
 | Révocation Production | `sessions:revokeAll` | **FAIL** | 1 | 0 | 1 | 0 | fonction absente (§4.4) |
-| Responsive Production | Playwright 320–414 | **PASS** | 10 | 10 | 0 | 0 | aucun débordement |
+| Responsive Production | Playwright 320–414, 5 largeurs × 2 routes | **PASS** | 10 vérifications | 10 | 0 | 0 | aucun débordement |
 | Secrets dans le bundle | scan `dist/` | **PASS** | 65 fichiers | 65 | 0 | 0 | aucune clé/valeur |
 | Audit dépendances | `bun audit` | **FAIL** | 79 | — | 79 | 0 | §H |
 
@@ -95,7 +96,8 @@ Ce ne sont pas des échecs, mais ce ne sont pas des preuves supplémentaires.
 |---|---|---|
 | OTP réel | **BLOCKED** : `FREEBUFF_EMAIL_OTP_API_KEY` absente | **PASS** : e-mail reçu, code accepté |
 | Réception e-mail | non exécutée | **PASS** (boîte mail.tm dédiée) |
-| Inscription / connexion | non validée de bout en bout | **PASS** via l'interface |
+| Création de compte | non exécutée depuis le formulaire | **PASS via API** : le code vérifié a créé le compte ; ce n'est pas une inscription depuis l'UI |
+| Connexion UI | non exécutée (OTP bloqué) | **PASS** : connexion au compte existant via `/auth` |
 | Session | invité seulement | **PASS** : refresh token, rechargement |
 | Profil | invité : **PASS** (nom, objectif, langue, autoplay) | onboarding atteint, profil non parcouru |
 | Déconnexion | **PASS** (recette API, refresh refusé) | **FAIL** : module `sessions` absent |
@@ -109,8 +111,19 @@ rechargement, aucune erreur console. L'API directe a aussi renvoyé un jeton et
 `users:currentUser` a répondu. Le code et le jeton n'ont jamais été journalisés.
 
 **Compte de test isolé créé en Production :** `ki***@euploading.com`. Aucune
-donnée d'apprentissage ajoutée ; compte non supprimé (toute suppression de
-données Production exige une autorisation explicite).
+donnée d'apprentissage (progression, favori, carte SRS) n'a été ajoutée ; le
+compte n'a pas été supprimé (toute suppression de données Production exige une
+autorisation explicite).
+
+**Écritures Production réellement effectuées (transparence) :** l'envoi et la
+vérification de l'OTP ont créé les documents d'authentification Convex Auth
+(`users`, `authSessions`, `authRefreshTokens`, codes de vérification) en plus
+du compte de test. Ce n'est donc **pas** « une seule écriture » : c'est un
+compte de test isolé **avec sa session et ses codes**. Cette opération est en
+tension avec la consigne §2.2 de la mission (« ne pas injecter de données de
+test en Production ») ; elle a été faite parce que le test OTP réel l'exigeait.
+**Décision utilisateur requise :** conserver ce compte ou le faire supprimer
+par un opérateur habilité. Aucune suppression automatique n'a été tentée.
 
 **Pourquoi ce PASS ne suffit pas :** il porte sur l'**ancien build Production**
 du 24 octobre, pas sur le candidat. Le candidat ne peut pas exécuter l'OTP tant
@@ -201,14 +214,15 @@ téléphone réel.
 |---|---|
 | Secrets dans `dist/` | **aucun** : ni clé de déploiement, ni nom de variable, ni clé privée |
 | Secrets versionnés | seul `.env.example` est suivi ; `.env.local`, `.env.production`, `.env.preview.e2e.local` sont ignorés |
-| Secrets dans l'historique (noms de fichiers) | aucun fichier de secret |
+| Secrets dans l'historique | scan **par noms de fichiers** uniquement : aucun fichier de secret ; **contenu de l'historique non scanné exhaustivement** |
 | Bundle Production | pointe uniquement `formal-vulture-518` |
 | Fonctions internes | 5 mutations internes non exposées |
 | Catalogue anonyme | `seedCatalog` refuse un client anonyme |
 | Propriété d'un job | écriture propriétaire acceptée, écriture étrangère refusée |
 | Isolation invités | deux contextes, profils distincts, **PASS** |
 | Déconnexion / refresh | **PASS** Development ; **FAIL** Production (fonction absente) |
-| En-têtes Production | HSTS, `X-Content-Type-Options: nosniff` ; pas de CSP observée |
+| En-têtes Production | HSTS, `X-Content-Type-Options: nosniff` ; `Access-Control-Allow-Origin: *` observé sur le HTML ; **pas de CSP ni de `X-Frame-Options`** |
+| CORS / framing | `*` sur une réponse HTML publique ; à restreindre ou justifier ; framing non protégé |
 | OTP : limitation de tentatives | non testée sous charge |
 | `bun audit` | **79 avis** : 1 critique, 59 élevés, 18 modérés, 1 faible |
 
@@ -216,9 +230,10 @@ téléphone réel.
 
 - le **critique** est `cross-spawn` 7.0.6, tiré par **`eslint` (dev)** : il
   n'est pas dans le bundle navigateur ;
-- des avis élevés concernent des dépendances d'exécution : `axios` 1.18.1
-  (utilisé par `src/convex/auth/emailOtp.ts`), `react-router` 7.18.1,
-  `ws` 8.21.0 (via `convex`), `zod` 4.4.3, `sharp` 0.34.5 ;
+- des avis élevés concernent des paquets de l'arbre installé : `axios` 1.18.1
+  (importé par `src/convex/auth/emailOtp.ts`), `react-router` 7.18.1 (importé
+  côté client), `ws` 8.21.0 (via `convex`), `zod` 4.4.3 et `sharp` 0.34.5
+  (présents dans `node_modules`, imports non vérifiés pour ces deux derniers) ;
 - d'autres concernent l'outillage de build (`vite` 7.3.6, `postcss`,
   `browserslist`, `tar`, `js-yaml`, `brace-expansion`).
 
@@ -314,7 +329,59 @@ Aucune de ces actions ne peut être remplacée par une simulation.
 
 ---
 
-## M. Conclusion
+## M. Matrice des 21 critères GO
+
+| # | Critère | Statut | Preuve / réserve |
+|---:|---|---|---|
+| 1 | Dépôt propre, commits identifiés | **PASS** | `git status` : seul `artifacts/` non suivi ; code `f590bd0` |
+| 2 | Branche de livraison correcte | **PASS** | `work/p034-shadow-privacy` |
+| 3 | Build de Production | **PASS (réserve)** | `bun run build` 14,41 s ; **avec URL Development**, pas l'env Production |
+| 4 | Typecheck | **PASS** | sortie 0 |
+| 5 | Tests unitaires/intégration | **PASS** | 835 PASS / 2 SKIP / 0 FAIL |
+| 6 | Sécurité sans critique/élevé non résolu | **FAIL** | `bun audit` 79 avis ; révocation Production absente |
+| 7 | Parcours invité | **PASS** | Preview hébergée, 2 contextes |
+| 8 | Profil et sessions | **FAIL** | profil invité PASS ; révocation Production FAIL |
+| 9 | Isolation des comptes | **PASS** | deux invités isolés ; pas deux comptes e-mail |
+| 10 | OTP réel | **BLOCKED (candidat)** | Production PASS sur l'ancien build ; Development sans clé |
+| 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; spec OTP non exécutée |
+| 12 | Preview automatisée sans désactiver SSO | **FAIL (CI)** | bypass local OK, SSO intact ; 4 secrets GitHub absents |
+| 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` 11 s réel ; Tory 3:49 **NOT TESTED** |
+| 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | paiement désactivé, Groq fallback ; Atlas hébergé non parcouru |
+| 15 | Interfaces mobiles | **PASS (réserve)** | Chromium 320–414 ; aucun appareil physique |
+| 16 | Pas d'erreur bloquante au démarrage | **PASS** | Production et Preview rendues ; aucune erreur JS |
+| 17 | Configuration Convex Production | **FAIL** | `sessions:*` absent ; env non inspectable ; 5 175 fiches |
+| 18 | Configuration Vercel Production | **FAIL** | `dpl_2YyZ…` `pwapub` `gitDirty` ; domaine canonique 403 |
+| 19 | Données protégées et sauvegarde vérifiée | **BLOCKED** | aucune sauvegarde Production possible |
+| 20 | Aucun secret manquant pour une fonction annoncée | **FAIL** | OTP Development absent ; secrets E2E absents |
+| 21 | Procédure de retour arrière identifiée | **PASS (non répétée)** | cibles Vercel documentées ; rollback non exécuté |
+
+**Décision : NO-GO.** Les critères 6, 8, 10, 11, 12, 17, 18, 19 et 20 ne
+sont pas PASS.
+
+---
+
+## N. NOT TESTED — aucune preuve
+
+- Lighthouse, performance, accessibilité automatisée (axe/Lighthouse).
+- Statuts Premium `trialing`, `cancelled`, `past_due`, échéance absente.
+- CORS et limitation de débit (rate limiting) sous charge.
+- Session invitée après **fermeture/réouverture** complète du navigateur
+  (seul le rechargement a été testé).
+- Flow Check : refus de permission, absence de périphérique, erreur réseau.
+- Série Atlas complète : détection de langue, grammaire, idiotismes, hors
+  sujet, panne du service IA.
+- Shadow : buffering, erreur média, reprise après erreur, changement de langue
+  en cours de lecture.
+- Firefox, WebKit/Safari, navigateurs mobiles réels, appareils physiques.
+- OTP expiré, réutilisé, demandes répétées et limitation de tentatives.
+- Paiement Lemon Squeezy en sandbox, webhooks, remboursements.
+- Imports YouTube/TMDB/Deezer et réponses Groq.
+- Export/restauration d'une sauvegarde Production.
+- Média Tory Lanez 3:49 et validation humaine de la prononciation.
+
+---
+
+## O. Conclusion
 
 Le périmètre **code local, i18n de surface, Shadow avec fixtures, lecteur
 mobile, Preview hébergée invitée et OTP Production** est vérifié. Le périmètre

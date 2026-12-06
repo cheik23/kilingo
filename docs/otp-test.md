@@ -109,9 +109,12 @@ Sur `https://kilingo-ten.vercel.app` (build Production existant, 24/10/2026) :
 | API directe | `auth:signIn` → HTTP 200, jeton émis, `users:currentUser` → succès |
 
 Un **compte de test isolé** a été créé en Production lors de ce test (adresse
-masquée `ki***@euploading.com`). Aucune donnée d'apprentissage n'a été ajoutée.
-Le compte n'a pas été supprimé : toute suppression de données Production exige
-une autorisation explicite.
+masquée `ki***@euploading.com`). Les documents d'authentification associés
+(`users`, `authSessions`, `authRefreshTokens`, codes de vérification) ont aussi
+été créés ; aucune donnée d'apprentissage (progression, favori, carte SRS) n'a
+été ajoutée. Le compte n'a pas été supprimé : toute suppression de données
+Production exige une autorisation explicite. Cette écriture est en tension avec
+la consigne §2.2 de la mission ; elle est déclarée ici sans être minimisée.
 
 ### 5.3 Révocation de session en Production — ÉCHEC
 

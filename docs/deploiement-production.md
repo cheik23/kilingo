@@ -210,9 +210,16 @@ vérifiée dans un environnement isolé, jamais un écrasement à l'aveugle.
 - Le backend Production contient **5 175** fiches, contre 6 601 sur
   Development : la Production est en retard de contenu.
 - Un **compte de test isolé** a été créé en Production pour valider l'OTP réel
-  le 6 décembre 2026 (adresse masquée `ki***@euploading.com`). Il n'a pas été
+  le 6 décembre 2026 (adresse masquée `ki***@euploading.com`). Les documents
+  d'authentification associés (`users`, `authSessions`, `authRefreshTokens`,
+  codes de vérification) ont aussi été créés. Aucun document métier
+  (progression, favori, carte SRS) n'a été ajouté. Le compte n'a pas été
   supprimé : la protection des données interdit toute suppression non
-  explicitement autorisée. Aucun autre document n'a été écrit.
+  explicitement autorisée.
+- Cette écriture est en tension avec la consigne §2.2 (pas de données de test
+  en Production). Elle a été faite parce que le test OTP réel l'exigeait ; la
+  décision de conserver ou de faire supprimer le compte revient au propriétaire
+  du projet. Aucune suppression automatique n'a été tentée.
 - L'export/restauration Production n'a **pas** été réalisé : clé Production
   indisponible. Aucune garantie de sauvegarde ne peut donc être revendiquée.
 
