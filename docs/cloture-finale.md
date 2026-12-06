@@ -21,11 +21,11 @@ destructif n'a été effectué ; les travaux antérieurs ont été conservés.
 
 | Rôle | Commit |
 |---|---|
-| Correctifs et tests | `fa2f3c3a7bfb1da8becc1f468e669c5ec9b73f39` — `fix(auth): borner les appels d'authentification qui ne répondent jamais` |
+| Correctifs et tests | `3b1c5541225d911c64bf22249adbab10d5408ddf` — `fix(i18n): traduire la page de connexion dans les neuf langues` |
 | Documentation de clôture | ce commit (voir `git log -1`) |
 
-La branche a été poussée sur `origin` ; le commit de code correspond au
-déploiement Preview Vercel `fa2f3c3` (deployment `dpl_2VLdHT8P7zSjvAjndVEaFtmLYX5Y`,
+La branche a été poussée sur `origin` ; ce commit correspond au déploiement
+Preview Vercel `3b1c554` (deployment `dpl_CaY94jAP1D8FUUX3mGdWaw1sZtyd`,
 état READY, alias de branche assigné).
 
 ## 3. État de la branche
@@ -66,6 +66,8 @@ Vercel et documentation de sauvegarde/restauration.
    répond pas, `signIn` ne rejette jamais ; l'écran restait sur « Envoi… ».
 6. **Recette obsolète** : helpers E2E franco-centrés, test mobile mesurant le
    titre derrière la modale, spec Preview sans traversée de la porte.
+7. **Page de connexion entièrement française** : le premier écran après la
+   porte de langue ignorait le choix de l'utilisateur, erreurs comprises.
 
 ## 6. Causes racines
 
@@ -77,6 +79,8 @@ Vercel et documentation de sauvegarde/restauration.
   overlays existants ; primitives UI sans contrainte de taille ni de langue.
 - (5) Aucune borne temporelle côté client sur les appels d'authentification.
 - (6) Helpers et specs écrits avant la porte de première ouverture.
+- (7) `/auth` n'avait jamais été branchée sur l'i18n ; les messages d'erreur
+  étaient des constantes françaises dans `authErrorMessage.ts`.
 
 ## 7. Corrections apportées
 
@@ -97,8 +101,12 @@ Vercel et documentation de sauvegarde/restauration.
   liste de langues et la ferme avec Échap — indépendant de la langue ; les
   parcours invité, invitation, mobile, « application connectée » et la spec
   Preview l'appellent.
-- Matrice de couverture générée par script et documentée ; aucune langue
-  déclarée complète à tort.
+- Connexion : titre, sous-titre, formulaire, code, messages d'erreur et
+  retour à l'accueil traduits dans les neuf langues (`i18n.auth.ts`), avec
+  repli français documenté ; parcours E2E qui choisit l'anglais et vérifie la
+  persistance après rechargement.
+- Matrice de couverture générée par script (littéraux d'une seule ligne) et
+  documentée ; aucune langue déclarée complète à tort.
 
 ## 8. Fichiers modifiés
 
@@ -107,11 +115,13 @@ Vercel et documentation de sauvegarde/restauration.
 `src/components/learner/InterfaceLanguageGate.tsx`,
 `src/components/ui/dialog.tsx`, `src/lib/atlasLinguistics.ts`,
 `src/lib/requestTimeout.ts` (nouveau), `src/lib/authErrorMessage.ts`,
-`src/pages/Auth.tsx`, `tests/e2e-local/guestSession.ts`,
+`src/lib/i18n.auth.ts` (nouveau), `src/pages/Auth.tsx`,
+`tests/e2e-local/guestSession.ts`,
 `tests/e2e-local/guest.e2e.ts`, `tests/e2e-local/invite.e2e.ts`,
 `tests/e2e-local/mobile.e2e.ts`, `tests/e2e-preview/preview.e2e.ts`,
-`tests/i18nPipelineCopy.test.ts` (nouveau), `tests/requestTimeout.test.ts`
-(nouveau), `tests/authErrorMessage.test.ts`, `scripts/report-i18n-coverage.mjs`
+`tests/e2e-local/auth-lang.e2e.ts` (nouveau), `tests/i18nPipelineCopy.test.ts`
+(nouveau), `tests/requestTimeout.test.ts` (nouveau),
+`tests/authErrorMessage.test.ts`, `scripts/report-i18n-coverage.mjs`
 (nouveau), `docs/matrice-langues.md` (nouveau), `docs/cloture-finale.md`.
 
 ## 9. Fonctionnalités validées
@@ -128,41 +138,43 @@ Vercel et documentation de sauvegarde/restauration.
 - Application connectée : dix largeurs sans débordement, mobile émulé.
 - Shadow : synchronisation sous-titres/média sur les quinze cas de la recette
   média (trous, seek, pause, vitesse, fin), panneau de sous-titres réel.
+- Connexion : choix de l'anglais dans la porte, titre, formulaire, boutons et
+  retour à l'accueil anglais, persistance après rechargement (E2E local).
 - Atlas : raisons traduites dans neuf langues, repli explicite pour une raison
   inconnue, erreurs d'action traduites.
 - Sécurité (recette `verify:preview`) : fonctions internes non exposées,
   catalogue anonyme refusé, job propriétaire isolé, quota Shadow par fuseau,
   déconnexion avec refus du refresh, bundle lié au Development.
 
-## 10. Tests exécutés (commit `fa2f3c3`)
+## 10. Tests exécutés (commit `3b1c554`)
 
 | Commande | Résultat |
 |---|---|
 | `bun run typecheck` | **PASS** (0 erreur) |
-| `bun test` | **PASS** — 825 pass / 2 skip / 0 fail (54 fichiers, 8,7 s) |
-| `bun run build` | **PASS** — Vite en 12,6 s ; `dist` 55 Mo, index 1,88 Mo / 587 kB gzip |
+| `bun test` | **PASS** — 829 pass / 2 skip / 0 fail (54 fichiers, 16,3 s) |
+| `bun run build` | **PASS** — Vite en 25,6 s ; `dist` 55 Mo, index 1,88 Mo / 587 kB gzip |
 | `bun run verify:honesty` | **PASS** — 0 écart |
 | `bun run verify:seeds` | **PASS** — 6 601 entrées, 6 601 slugs uniques |
 | `bun run verify:preview` | **PASS partiel** — 15 PASS / 0 FAIL / 1 SKIP, code 3 (dépendance de vérification e-mail) |
-| `playwright test -c playwright.local.config.ts` | 71 PASS / 1 FAIL (OTP bloqué) / 120 SKIP, 5,4 min |
+| `playwright test -c playwright.local.config.ts` | 72 PASS / 1 FAIL (OTP bloqué) / 131 SKIP, 5,7 min |
 | `playwright test -c playwright.media.config.ts` | **PASS** — 15/15 |
 | `test:e2e:preview` (parcours invité + garde-fous) | **PASS** — 6/6 sur la Preview hébergée |
 | `test:e2e:preview` (spec OTP complète) | **FAIL explicite** — refus du fournisseur en quelques secondes, classé BLOCKED |
 
 Le FAIL local est le test « demande OTP réelle » : il **échoue volontairement**
-avec un message `BLOCKED` au lieu d'être transformé en SKIP. Les 120 SKIP sont
+avec un message `BLOCKED` au lieu d'être transformé en SKIP. Les 131 SKIP sont
 les mêmes parcours métier non rejoués sur les projets de largeur qui ne les
 concernent pas (exécution unique par projet dédié), pas des tests évités.
 
 ## 11–14. Décompte des statuts
 
-- **PASS** : 825 unitaires + 71 E2E locaux + 15 média + 15 Preview + 6
-  parcours hébergés = **932 exécutions réussies** (les catégories ne se
+- **PASS** : 829 unitaires + 72 E2E locaux + 15 média + 15 Preview + 6
+  parcours hébergés = **937 exécutions réussies** (les catégories ne se
   recoupent pas).
 - **FAIL** : **0** défaut fonctionnel après correction. Trois exécutions
   échouent volontairement pour motif externe et sont classées **BLOCKED** :
   le test OTP local, la spec OTP Preview et le job CI Preview correspondant.
-- **SKIP** : 2 unitaires + 120 E2E locaux + 1 Preview = **123**, tous justifiés.
+- **SKIP** : 2 unitaires + 131 E2E locaux + 1 Preview = **134**, tous justifiés.
 - **BLOCKED** : vérification e-mail (dépendance privée non configurée sur
   Development) ; Lemon Squeezy, Groq, YouTube Data, TMDB, Deezer (clés
   absentes) ; média original du propriétaire absent ; appareils physiques
@@ -170,27 +182,29 @@ concernent pas (exécution unique par projet dédié), pas des tests évités.
 
 ## 15. Résultats de la CI
 
-Workflow `verify.yml` sur `fa2f3c3` (run 47651454052) : **succès**, deux jobs
-verts — `verify` (assertions premium, unicité des slugs, typecheck, 825 tests,
-build) et « Responsive, mobile émulé et PWA » (dix largeurs, PWA hors ligne).
-Le workflow `preview-e2e.yml` (run 47651663854) échoue à ses deux étapes
-(recette API et navigateur). La spec navigateur de ce commit ne traversait pas
-encore la porte de langue (correctif de test postérieur) et la recette OTP
-dépend de la vérification e-mail absente ; les journaux détaillés du job ne
-sont pas accessibles dans cet environnement, donc la cause exacte côté CI
-n'est pas prouvée au-delà de ces deux faits. Ce n'est pas une régression du
-code applicatif : le parcours hébergé sans OTP passe 6/6 et la spec OTP
-échoue désormais en quelques secondes avec le motif explicite.
+Workflow `verify.yml` sur `3b1c554` (run 77, id 47655061645) : **succès**,
+deux jobs verts — `verify` (assertions premium, unicité des slugs, typecheck,
+829 tests, build) et « Responsive, mobile émulé et PWA » (dix largeurs, PWA
+hors ligne). Le workflow `preview-e2e.yml` (run 30, id 47655265280) échoue à
+ses deux étapes (recette API et navigateur). Ce commit contient la traversée
+de la porte par la spec navigateur ; la recette restante dépend de la
+vérification e-mail absente, comme le montrent les exécutions locales et
+hébergées. Les journaux détaillés du job ne sont pas accessibles dans cet
+environnement, donc la cause exacte côté CI n'est pas prouvée au-delà de ce
+fait. Ce n'est pas une régression du code applicatif : le parcours hébergé
+sans OTP passe 6/6 et la spec OTP échoue en quelques secondes avec le motif
+explicite.
 
 ## 16. État du déploiement Preview
 
-Preview du commit `fa2f3c3` : déploiement Vercel READY, alias de branche
+Preview du commit `3b1c554` : déploiement Vercel READY, alias de branche
 `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` assigné. Le chunk
-`Auth` servi par la Preview contient bien la borne d'authentification. Sur
-cette Preview : garde-fous de cible 4/4 PASS, parcours invité et isolation
-2/2 PASS (6/6 au total), spec OTP complète bloquée par la dépendance de
-vérification e-mail — refus affiché et test terminé en secondes, plus aucun
-timeout de 180 s. **Aucune promotion Production n'a été demandée ni effectuée.**
+`Auth` servi par la Preview contient les libellés anglais et français, ainsi
+que la borne d'authentification. Sur cette Preview : garde-fous de cible 4/4
+PASS, parcours invité et isolation 2/2 PASS (6/6 au total). La spec OTP
+complète reste bloquée par la dépendance de vérification e-mail, mais elle
+s'arrête désormais en secondes avec le refus affiché, plus après un timeout de
+180 s. **Aucune promotion Production n'a été demandée ni effectuée.**
 
 ## 17. Captures avant/après
 
@@ -210,9 +224,9 @@ aucune n'est présentée comme opérationnelle.
 ## 19. Limites de validation
 
 - Aucune langue autre que `fr` n'est complète ; la matrice le documente et le
-  repli est français, jamais un mélange silencieux. La page de connexion et
-  plusieurs écrans secondaires (médias, openverse, tableaux de bord) restent
-  entièrement français : c'est un repli cohérent, pas une traduction.
+  repli est français, jamais un mélange silencieux. Les écrans secondaires
+  (médias, openverse, tableaux de bord) restent entièrement français : c'est
+  un repli cohérent, pas une traduction.
 - L'ASR et quelques notes techniques de Shadow restent français.
 - L'OTP réel, la spec Preview complète et l'installation PWA physique ne sont
   pas validés dans cet environnement.
