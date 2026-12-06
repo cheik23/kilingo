@@ -907,6 +907,55 @@ describe("SRS intégration — idempotence de recordSession", () => {
     ).toBe(0);
   });
 
+  test("test 11 — drawNewCards respecte le plafond de 10 nouvelles cartes par jour", async () => {
+    const t = makeApp();
+    const seeds = await seedDeck(t);
+    // Décor : 12 cartes neuves au total (celle du décor + 11 ajoutées).
+    await t.run(async (ctx) => {
+      await ctx.db.patch(seeds.cardId, { status: "new", firstSeenAt: undefined });
+      for (let i = 0; i < 11; i += 1) {
+        const slangId = await ctx.db.insert("slangExpressions", {
+          language: "en",
+          expression: `cap-${i}`,
+          meaning: `sens ${i}`,
+          context: `contexte ${i}`,
+          register: "street",
+          region: "US",
+          popularity: 10,
+        });
+        await ctx.db.insert("srsCards", {
+          userId: seeds.userId,
+          language: "en",
+          slangId,
+          register: "street",
+          ...newCardDefaults(Date.now() - 60_000),
+          status: "new" as const,
+          firstSeenAt: undefined,
+        });
+      }
+    });
+    const asUser = t.withIdentity({ subject: seeds.userId });
+
+    // Le tirage est plafonné à 10, même si 12 cartes sont éligibles.
+    expect((await asUser.mutation(api.learning.drawNewCards, { language: "en" })).drawn).toBe(10);
+    // Le plafond est DÉJÀ consommé : un second tirage le jour même ne rend rien.
+    expect((await asUser.mutation(api.learning.drawNewCards, { language: "en" })).drawn).toBe(0);
+
+    const state = await t.run(async (ctx) => {
+      const rows = await ctx.db.query("srsCards").collect();
+      return {
+        learning: rows.filter((row) => row.status === "learning").length,
+        fresh: rows.filter((row) => row.status === "new").length,
+        queue: rows.filter(
+          (row) =>
+            (row.status === "learning" || row.status === "confirming") &&
+            (row.due ?? row.nextReview) <= Date.now(),
+        ).length,
+      };
+    });
+    expect(state).toEqual({ learning: 10, fresh: 2, queue: 10 });
+  });
+
   test("test 9 — une clé sans ligne de langue est refusée sans écriture", async () => {
     const t = makeApp();
     const userId = await t.run(async (ctx) =>
