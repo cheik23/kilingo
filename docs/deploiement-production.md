@@ -5,7 +5,6 @@
 **SHA de code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
 **Preview vérifiée :** `7f294238cc672fe3f8b87f18ec383545bf18c58e`
 **HEAD documentaire :** commit poussé contenant ce document (`git log -1`).
-**Code validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
 **Décision :** **NO-GO** — aucune publication Production n'a été effectuée par
 cette clôture. Ce document décrit ce qui a été observé, la procédure à suivre
 et le retour arrière. Il ne contient aucune valeur secrète.
@@ -43,8 +42,9 @@ l'exemple du message d'erreur de `convex`, pas une URL configurée).
 | Déploiement Production actif | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk` — **READY / PROMOTED** |
 | Date de ce déploiement | **24 octobre 2026 01:41 UTC** |
 | Source | **CLI**, branche `pwapub`, commit `e9adc878…`, **`gitDirty: 1`** |
-| Déploiement de `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a…`, READY, **non aliasé** |
-| Preview du HEAD | `dpl_H5YVQkGKtE9CxxS5VG6C6v6z8MZQ` — READY (commit `7f29423`) |
+| Déploiement de `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a…`, READY, **non promu sur `kilingo-ten`** ; alias de branche `main` actif (302 SSO) |
+| Preview de code vérifiée | `dpl_H5YVQkGKtE9CxxS5VG6C6v6z8MZQ` — READY (commit `7f29423`) |
+| Preview documentaire finale | `dpl_5c4bxs5QeVVApPK6wjuVmzstw8MV` — READY (`f0bbf08`, docs-only) |
 | Protection Preview | SSO actif (`all_except_custom_domains`) + bypass d'automatisation |
 
 Conséquences factuelles :
@@ -105,9 +105,9 @@ canonique qui renvoie 403 ou dont le certificat est refusé.
 | `SITE_URL` | origine publique validée par Convex Auth | non inspectable (clé Production indisponible) ; OTP fonctionne, donc l'auth est configurée |
 | `FREEBUFF_EMAIL_OTP_API_KEY` | envoi des codes OTP | **fonctionnel en Production** (OTP réellement reçu et validé le 6 décembre 2026) |
 | `JWKS` / `JWT_PRIVATE_KEY` | signature et vérification des sessions | non inspectables ; les jetons de session sont émis et `users:currentUser` répond |
-| `LEMONSQUEEZY_*` | paiement | non configuré ; l'interface affiche « Paiement bientôt disponible » |
-| `GROQ_API_KEY` | traduction/chat cloud | non configuré ; fallback local uniquement |
-| `YOUTUBE_*`, `TMDB_*`, `DEEZER_*` | imports externes | non configurés ; aucune promesse de résultat distant |
+| `LEMONSQUEEZY_*` | paiement | **non inspectable** ; désactivation testée Development/Preview uniquement |
+| `GROQ_API_KEY` | traduction/chat cloud | **non inspectable** ; fallback local testé Development/Preview |
+| `YOUTUBE_*`, `TMDB_*`, `DEEZER_*` | imports externes | **non inspectables** ; aucune promesse de résultat distant testée en Production |
 
 **Ne jamais** copier les secrets Development en Production, ni l'inverse.
 La clé `CONVEX_DEPLOY_KEY` disponible dans cet environnement est une clé
@@ -189,7 +189,8 @@ Avant un nouveau déploiement, noter la cible de retour :
 - **Production actuelle :** `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`
   (24 octobre 2026, `pwapub`, `gitDirty`).
 - **Déploiement `main` disponible :** `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`
-  (`main@6693e6a…`), plus ancien et non aliasé.
+  (`main@6693e6a…`), plus ancien, **non promu sur `kilingo-ten`** ; son alias
+  de branche `kilingo-git-main-g-c35c.vercel.app` répond (302 SSO).
 
 Procédure Vercel :
 
@@ -238,3 +239,4 @@ vérifiée dans un environnement isolé, jamais un écrasement à l'aveugle.
 | 4 | OTP absent sur Development | `verify:preview` : SKIP `FREEBUFF_EMAIL_OTP_API_KEY` | poser la clé sur le déploiement Development |
 | 5 | CI Preview rouge | 4 secrets GitHub absents (runs `47684076191`, `47686120351`) | ajouter les secrets Actions, sans désactiver le SSO |
 | 6 | Sauvegarde Production non vérifiée | clé Production indisponible | export vérifié avant tout déploiement |
+| 7 | Compte de test + docs auth en Production | `users`, `authSessions`, `authRefreshTokens`, codes | décision propriétaire : conserver ou faire supprimer |

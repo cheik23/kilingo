@@ -78,6 +78,7 @@ aucun code modifié).
 | Recette Preview API | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 | **15** | **0** | **1** | OTP Development absent |
 | Preview hébergée — navigateur | Playwright `guard` + `guest-profile` | **PASS** | 6 | **6** | 0 | 0 | 27,5 s, Preview réelle |
 | Shadow + lecteur mobile | Playwright `shadow-full` + `mobile-player` | **PASS** | 10 | **5** | 0 | **5** | 3,4 min ; 5 skips dus au filtre de projet |
+| Invité — fermeture/réouverture | navigateur persistant, Preview réelle | **PASS** | 1 | 1 | 0 | 0 | refresh token + pseudo retrouvés après relance |
 | E2E locaux (CI) | 19 déclarations `tests/e2e-local`, 12 profils | **PASS** (job vert) | 19 | — | 0 | skips by design | run `47683842104`, 16 min 54 s |
 | OTP réel Production | API + UI | **PASS** | 1 | 1 | 0 | 0 | §D ; mais ce n'est pas le candidat |
 | Révocation Production | `sessions:revokeAll` | **FAIL** | 1 | 0 | 1 | 0 | fonction absente (§D) |
@@ -108,7 +109,7 @@ Ce ne sont pas des échecs, mais ce ne sont pas des preuves supplémentaires.
 | Réception e-mail | non exécutée | **PASS** (boîte mail.tm dédiée) |
 | Création de compte | non exécutée depuis le formulaire | **PASS via API** : le code vérifié a créé le compte ; ce n'est pas une inscription depuis l'UI |
 | Connexion UI | non exécutée (OTP bloqué) | **PASS** : connexion au compte existant via `/auth` |
-| Session | invité seulement | **PASS** : refresh token, rechargement |
+| Session | invité seulement | **PASS** : refresh token, rechargement, fermeture/réouverture complète du navigateur |
 | Profil | invité : **PASS** (nom, objectif, langue, autoplay) | onboarding atteint, profil non parcouru |
 | Déconnexion | **PASS** (recette API, refresh refusé) | **FAIL** : module `sessions` absent |
 | Révocation | **PASS** sur Development | **FAIL** sur Production |
@@ -258,16 +259,19 @@ avant un GO, pas un point « corrigé ».
 
 ## I. Services externes
 
-| Service | Configuré | Testé | Fonction exposée |
-|---|---|---|---|
-| Lemon Squeezy | **non** | statuts + checkout désactivé : **PASS local/CI** ; paiement sandbox : **non** | achat désactivé ; l'interface affiche « Paiement bientôt disponible » ; aucun Premium accordé sur retour frontend |
-| Groq | **non** | non | fallback déterministe uniquement ; aucune réponse externe revendiquée |
-| YouTube | **non** | non | import externe indisponible ; aucun faux résultat |
-| TMDB | **non** | non | idem |
-| Deezer | **non** | non | idem |
-| Fournisseur OTP | **oui en Production**, **non en Development** | oui en Production | voir §D |
+| Service | Development/Preview | Production | Testé | Fonction exposée |
+|---|---|---|---|---|
+| Lemon Squeezy | non configuré | **non inspectable** (clé absente) | statuts + checkout désactivé : **PASS local/CI** ; paiement sandbox : **non** | achat désactivé sur Development/Preview ; aucun Premium accordé sur retour frontend |
+| Groq | non configuré | **non inspectable** | fallback déterministe local | aucune réponse externe revendiquée |
+| YouTube | non configuré | **non inspectable** | non | import externe indisponible ; aucun faux résultat |
+| TMDB | non configuré | **non inspectable** | non | idem |
+| Deezer | non configuré | **non inspectable** | non | idem |
+| Fournisseur OTP | non configuré | **fonctionnel** (OTP réel reçu) | oui en Production | voir §D |
 
-Aucune intégration non configurée ne doit être présentée comme opérationnelle.
+**La Production n'est pas inspectable** (clé absente) : aucun état Production de
+ce tableau n'est certifié. Le comportement de désactivation n'a été vérifié
+que sur Development/Preview. Aucune intégration non configurée ne doit être
+présentée comme opérationnelle.
 
 ---
 
@@ -281,12 +285,13 @@ Aucune intégration non configurée ne doit être présentée comme opérationne
 | Backend Production | **5 175 fiches**, 30 langues |
 | Fonctions `sessions:*` Production | **absentes** (`Could not find public function`) |
 | Frontend Production | bundle lié à `formal-vulture-518` |
-| Vercel Preview HEAD | `dpl_H5YVQkGKtE9CxxS5VG6C6v6z8MZQ`, READY, `7f29423` |
+| Preview de code vérifiée | `dpl_H5YVQkGKtE9CxxS5VG6C6v6z8MZQ`, READY, `7f29423` |
+| Preview documentaire finale | `dpl_5c4bxs5QeVVApPK6wjuVmzstw8MV`, READY, `f0bbf08` (docs-only ; 200 avec bypass, 302 SSO sans) |
 | Vercel Production | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, READY/PROMOTED |
 | Date Production | **24 octobre 2026 01:41 UTC** |
 | Source Production | CLI, branche **`pwapub`**, `e9adc878…`, **`gitDirty: 1`** |
 | Alias | `kilingo-ten.vercel.app` |
-| `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a…`) — **non aliasée** |
+| `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a…`) — **non promue sur `kilingo-ten`** ; alias de branche `kilingo-git-main-g-c35c.vercel.app` actif (302 SSO) |
 | Sauvegarde Production | **non réalisée** (clé Production indisponible) |
 | Domaine canonique | `app.kilingo.com` → **HTTP 403** ; **HTTPS échoue en TLS** (`EE certificate key too weak`) ; non attaché au projet Vercel |
 
@@ -311,6 +316,7 @@ Voir [deploiement-production.md](deploiement-production.md).
 | 10 | Paiement réel / IA / imports | sandbox et clés absentes | clés absentes ; checkout désactivé testé | sandbox + clés | utilisateur | oui, si désactivées |
 | 11 | Appareils physiques | mobile réel non validé | émulation seulement | test sur iPhone/Android | utilisateur | oui, avec réserve |
 | 12 | Vulnérabilités `bun audit` | 1 critique dev + avis élevés | `bun audit` | mettre à jour et re-tester | équipe | **non** pour un GO sécurité |
+| 13 | Compte de test + docs auth en Production | écriture de test non autorisée explicitement ; données Production non intactes | `users`, `authSessions`, `authRefreshTokens`, codes | décider conservation ou suppression par un opérateur habilité | propriétaire | oui techniquement ; décision requise |
 
 ---
 
@@ -336,6 +342,9 @@ Voir [deploiement-production.md](deploiement-production.md).
    wolof.
 8. **Intégrations** : fournir les clés sandbox Lemon Squeezy, Groq,
    YouTube/TMDB/Deezer si elles doivent être activées.
+9. **Compte de test Production** : décider de le conserver ou de le faire
+   supprimer par un opérateur habilité. Ne pas le laisser comme donnée de test
+   non déclarée.
 
 Aucune de ces actions ne peut être remplacée par une simulation.
 
@@ -352,13 +361,13 @@ Aucune de ces actions ne peut être remplacée par une simulation.
 | 5 | Tests unitaires/intégration | **PASS** | 835 PASS / 2 SKIP / 0 FAIL |
 | 6 | Sécurité sans critique/élevé non résolu | **FAIL** | `bun audit` 79 avis ; révocation Production absente |
 | 7 | Parcours invité | **PASS** | Preview hébergée, 2 contextes |
-| 8 | Profil et sessions | **FAIL** | profil invité PASS ; révocation Production FAIL |
+| 8 | Profil et sessions | **FAIL** | profil invité PASS (reload + fermeture/réouverture) ; révocation Production FAIL |
 | 9 | Isolation des comptes | **PASS** | deux invités isolés ; pas deux comptes e-mail |
 | 10 | OTP réel | **BLOCKED (candidat)** | Production PASS sur l'ancien build ; Development sans clé |
 | 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; spec OTP non exécutée |
 | 12 | Preview automatisée sans désactiver SSO | **FAIL (CI)** | bypass local OK, SSO intact ; 4 secrets GitHub absents |
 | 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` 11 s réel ; Tory 3:49 **NOT TESTED** |
-| 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | paiement désactivé, Groq fallback ; Atlas hébergé non parcouru |
+| 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | désactivation et fallback testés Development/Preview ; Production non inspectable ; Atlas hébergé non parcouru |
 | 15 | Interfaces mobiles | **PASS (réserve)** | Chromium 320–414 ; aucun appareil physique |
 | 16 | Pas d'erreur bloquante au démarrage | **PASS** | Production et Preview rendues ; aucune erreur JS |
 | 17 | Configuration Convex Production | **FAIL** | `sessions:*` absent ; env non inspectable ; 5 175 fiches |
@@ -374,12 +383,11 @@ sont pas PASS.
 
 ## N. NOT TESTED — aucune preuve
 
-- Lighthouse, performance, accessibilité automatisée (axe/Lighthouse).
+- Lighthouse, performance, accessibilité automatisée (axe/Lighthouse) :
+  outils absents du workspace, aucun résultat produit.
 - Paiement réel en sandbox (les statuts Premium `trialing`, `cancelled`,
   `past_due`, avec et sans échéance, sont testés localement/CI).
 - CORS et limitation de débit (rate limiting) sous charge.
-- Session invitée après **fermeture/réouverture** complète du navigateur
-  (seul le rechargement a été testé).
 - Flow Check : refus de permission, absence de périphérique, erreur réseau.
 - Série Atlas complète : détection de langue, grammaire, idiotismes, hors
   sujet, panne du service IA.
