@@ -148,7 +148,7 @@ export function ShadowTransport({
         </span>
         <div
           role="slider"
-          aria-label="Position"
+          aria-label={t("shadow.transportPosition")}
           aria-valuemin={0}
           aria-valuemax={Math.max(1, Math.round(duration))}
           aria-valuenow={Math.round(time)}
@@ -194,7 +194,7 @@ export function ShadowTransport({
           type="button"
           onClick={() => onPrevSeg(starts)}
           disabled={!hasMedia}
-          aria-label="Segment précédent"
+          aria-label={t("shadow.previousSegment")}
           className="flex size-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
         >
           <SkipBack className="size-4" />
@@ -203,7 +203,7 @@ export function ShadowTransport({
           type="button"
           onClick={() => onNudge(-5)}
           disabled={!hasMedia}
-          aria-label="Reculer de 5 secondes"
+          aria-label={t("shadow.back5")}
           className="flex h-9 min-w-9 items-center justify-center rounded-full px-1.5 font-mono text-[0.6875rem] text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
         >
           −5s
@@ -212,7 +212,7 @@ export function ShadowTransport({
           type="button"
           onClick={onToggle}
           disabled={!hasMedia}
-          aria-label={playing ? "Pause" : "Lecture"}
+          aria-label={playing ? t("shadow.pause") : t("shadow.play")}
           className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-soft text-noir transition-transform active:scale-95 disabled:opacity-40"
         >
           {buffering ? (
@@ -227,7 +227,7 @@ export function ShadowTransport({
           type="button"
           onClick={() => onNudge(5)}
           disabled={!hasMedia}
-          aria-label="Avancer de 5 secondes"
+          aria-label={t("shadow.forward5")}
           className="flex h-9 min-w-9 items-center justify-center rounded-full px-1.5 font-mono text-[0.6875rem] text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
         >
           +5s
@@ -236,7 +236,7 @@ export function ShadowTransport({
           type="button"
           onClick={() => onNextSeg(starts)}
           disabled={!hasMedia}
-          aria-label="Segment suivant"
+          aria-label={t("shadow.nextSegment")}
           className="flex size-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
         >
           <SkipForward className="size-4" />
@@ -251,7 +251,7 @@ export function ShadowTransport({
               type="button"
               onClick={() => onNudge(-10)}
               disabled={!hasMedia}
-              aria-label="Reculer de 10 secondes"
+              aria-label={t("shadow.back10")}
               className="rounded-md px-1.5 py-1 font-mono text-[0.5625rem] text-ink-3 transition-colors hover:text-gold disabled:opacity-30"
             >
               −10s
@@ -260,7 +260,7 @@ export function ShadowTransport({
               type="button"
               onClick={() => onNudge(10)}
               disabled={!hasMedia}
-              aria-label="Avancer de 10 secondes"
+              aria-label={t("shadow.forward10")}
               className="rounded-md px-1.5 py-1 font-mono text-[0.5625rem] text-ink-3 transition-colors hover:text-gold disabled:opacity-30"
             >
               +10s
@@ -274,7 +274,7 @@ export function ShadowTransport({
                   type="button"
                   onClick={onMute}
                   disabled={!hasMedia}
-                  aria-label={muted ? "Réactiver le son" : t("shadow.volume")}
+                  aria-label={muted ? t("shadow.unmute") : t("shadow.volume")}
                   className="flex size-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
                 >
                   {muted || volume === 0 ? (

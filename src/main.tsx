@@ -118,15 +118,11 @@ class ToolbarErrorBoundary extends React.Component<
 /** Hard guard so runtime errors never leave the preview as a blank page. */
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; message: string; stack: string }
+  { hasError: boolean }
 > {
-  state = { hasError: false, message: "", stack: "" };
-  static getDerivedStateFromError(error: Error) {
-    return {
-      hasError: true,
-      message: error.message || "Unknown runtime error",
-      stack: error.stack || "",
-    };
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
   componentDidCatch(err: Error) {
     console.error("[WebContainer preview] Root crash:", err);
@@ -163,21 +159,6 @@ class RootErrorBoundary extends React.Component<
                 Retour à l'accueil
               </button>
             </div>
-            {this.state.message && (
-              <details className="mt-5 text-left">
-                <summary className="cursor-pointer text-xs text-ink-3">
-                  Détails techniques
-                </summary>
-                <p className="mt-2 text-xs break-words text-ink-3">
-                  {this.state.message}
-                </p>
-                {this.state.stack && (
-                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-white/10 p-2 text-[0.625rem] leading-4 text-ink-3">
-                    {this.state.stack}
-                  </pre>
-                )}
-              </details>
-            )}
           </div>
         </div>
       );

@@ -363,6 +363,7 @@ export function SubtitlePanel({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            data-testid="subtitle-prev"
             onClick={() => prev && onSeek?.(prev.start)}
             disabled={!prev || !onSeek}
             aria-label={t("shadow.previousLine")}
@@ -372,6 +373,7 @@ export function SubtitlePanel({
           </button>
           <button
             type="button"
+            data-testid="subtitle-next"
             onClick={() => next && onSeek?.(next.start)}
             disabled={!next || !onSeek}
             aria-label={t("shadow.nextLine")}

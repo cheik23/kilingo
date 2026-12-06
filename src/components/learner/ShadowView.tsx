@@ -1759,6 +1759,8 @@ export function ShadowView() {
             subtitles={status.subtitles}
             currentTime={playbackTime}
             language={status.language}
+            paused={playbackPaused}
+            onSeek={seekTo}
           />
         </div>
       )}

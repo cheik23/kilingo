@@ -65,12 +65,14 @@ export const UI_LANGS = [
   "wo",
 ] as const;
 
-/* Trois langues d'interface SUPPLÉMENTAIRES, à couverture partielle
-   (noyau traduit + repli français explicite). Elles ne rejoignent pas
-   UI_LANGS : les contrôles d'honnêteté du dépôt garantissent que les 12
-   langues de UI_LANGS portent une copie COMPLÈTE (Premium, Flow, PWA…).
-   Les ajouter à UI_LANGS sans leur copie complète ferait échouer — à juste
-   titre — ces contrôles. */
+/* Trois langues d'interface SUPPLÉMENTAIRES dont le NOYAU de dictionnaire
+   est partiel (de/pt/ja). Elles ne rejoignent pas UI_LANGS : les contrôles
+   d'honnêteté du dépôt garantissent que les 12 langues de UI_LANGS portent
+   une copie COMPLÈTE des modules historiques (Premium, Flow, PWA…).
+   Attention : UI_LANG_PARTIAL ne décrit PAS la couverture affichée à
+   l'utilisateur. Celle-ci vit dans INTERFACE_LANGUAGE_META.coverage et
+   marque aussi en/es/zh/ar/ru « partial », car des écrans rendus gardent du
+   français. Les deux notions sont distinctes et ne doivent pas fusionner. */
 export const UI_LANG_PARTIAL = ["de", "pt", "ja"] as const;
 export type UiLang =
   | (typeof UI_LANGS)[number]
