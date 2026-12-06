@@ -37,8 +37,11 @@ dans le lecteur, soit deux à quatre lignes répétées.
   ajout à Ma mémoire (`ShadowExpressions.tsx`).
 
 Le titre d'un import texte devient « Texte importé · 0:06 » et la première
-phrase n'est plus répétée dans le lecteur. Les libellés de cette surface sont
-portés par l'overlay `i18n.shadow.ts` (9 langues, repli français).
+phrase n'est plus répétée dans le lecteur. Les libellés principaux et les
+libellés d'accessibilité du transport sont portés par l'overlay
+`i18n.shadow.ts` (9 langues, repli français). Les toasts de statut du pipeline
+et plusieurs messages d'erreur de `ShadowView` restent en français : cette
+surface est donc **partielle**, pas intégralement traduite.
 
 ### B. Synchronisation vidéo / sous-titres
 
@@ -137,9 +140,10 @@ contexte culturel, provenance) sont maintenant traduits pour `en`, `es`, `de`,
 explicitement sur le français.
 
 **Limite restante** : les raisons de correction d'Atlas, les valeurs de
-registre venant de la base (« courant ») et plusieurs écrans historiques
-(accueil, profil, réglages Openverse) gardent du français. La préférence
-fonctionne, les menus, Shadow et la fiche Atlas sont traduits, mais
+registre venant de la base (« courant »), les toasts/statuts de Shadow, les
+écrans d'erreur et plusieurs écrans historiques (accueil, profil, réglages
+Openverse) gardent du français. Les menus, les panneaux Shadow, les
+libellés d'accessibilité du transport et la fiche Atlas sont traduits, mais
 **l'interface entière n'est pas encore intégralement traduite**. Ce point
 reste partiel et n'est pas déclaré PASS.
 
@@ -188,6 +192,18 @@ exacte de la capture d'origine n'a pas pu être rejouée.
   explicite indique que l'horloge locale n'est pas branchée sur cet embed.
 - **Code mort** : `subsClockRef`, `flowOpen`, `ficheOpen`, l'effet
   `activeSubtitle` et la durée factice ont été supprimés.
+- **Panneau en cours de transcription (audit #2)** : `SubtitlePanel` recevait
+  seulement les sous-titres et le temps. Il reçoit maintenant `paused` et
+  `onSeek`, donc la pause entre deux répliques conserve la dernière phrase et
+  les boutons précédent/suivant déplacent réellement le lecteur, même avant
+  la fin du pipeline. Un test SSR monte maintenant le vrai `SubtitlePanel`
+  (pause dans un trou, absence de phrase en lecture, boutons actifs avec
+  `onSeek`) et une assertion source vérifie le câblage `ShadowView`.
+  Le parcours complet de `ShadowView` en navigateur n'est pas monté par un
+  test automatisé ; le banc média couvre l'horloge et la timeline pures.
+- **Libellés d'accessibilité** : les `aria-label` du transport
+  (position, segments, ±5/10 s, lecture/pause, son) sont désormais traduits
+  dans les neuf langues de l'overlay.
 - **Couverture** : voir D ; les langues non françaises ne sont plus déclarées
   complètes.
 
@@ -196,14 +212,15 @@ exacte de la capture d'origine n'a pas pu être rejouée.
 | Vérification | Résultat |
 |---|---|
 | `bun run typecheck` | **0 erreur**, code 0 |
-| `bun test` | **810 PASS / 2 SKIP / 0 FAIL**, 812 tests, 51 fichiers |
+| `bun test` | **814 PASS / 2 SKIP / 0 FAIL**, 816 tests, 52 fichiers |
 | Atlas (moteur + libellés) | **66 PASS** |
+| Panneau de sous-titres (rendu SSR réel) | **4 PASS** |
 | Timeline sous-titres | **35 PASS** |
 | Horloge média | **10 PASS** |
 | Langue d'interface (dont overlay 15 langues) | **19 PASS** |
-| Build production local | **code 0**, `vite build` 11,78 s |
+| Build production local | **code 0**, `vite build` 13,69 s |
 | Banc média Playwright | **14/14 PASS**, 3 exécutions consécutives |
-| Responsive navigateur (320/360/375/390/414/768/1280) | aucun débordement horizontal, aucun contrôle hors écran |
+| Responsive navigateur (320/360/375/390/414/768/1280) | aucun débordement horizontal ; volume fichier/YouTube à 320 px non capturé |
 | Atlas navigateur, cible EN | corrigé + « How are you? » + « How's it going? », aucune mention cocktail |
 | Allemand navigateur | « Shadow-Inhalt », « Übersetzen nach », conservé après reload |
 | Boot suspendu | `loading` → `error` après 12 s, Réessayer + accueil présents |
@@ -213,6 +230,19 @@ exacte de la capture d'origine n'a pas pu être rejouée.
 
 Les deux SKIP sont les tests du pipeline ASR réel (worker et word timestamps)
 qui exigent les moteurs/clés externes ; ils ne sont pas comptés comme PASS.
+
+**Portée exacte du banc média** : `tests/media-harness.ts` monte un DOM maison
+autour de `attachMediaClock` et `buildTimeline`. Les 14/14 prouvent le moteur
+d'horloge et la timeline, **pas** le rendu de `SubtitlePanel` /
+`ShadowTranscript` en React. Le panneau progressif a désormais son propre test
+SSR (`tests/subtitlePanel.render.test.tsx`) ; `ShadowTranscript` et le parcours
+complet de `ShadowView` ne sont pas montés.
+
+**Volume à 320 px** : la capture `shadow-subtitles-320.png` montre le lecteur
+texte (`minimal`), qui n'affiche pas la ligne volume/vitesse. Le volume du
+lecteur fichier/YouTube à 320 px n'est donc pas démontré par une capture ; le
+CSS (`w-12 min-[380px]:w-14`) et l'audit de débordement le couvrent seulement
+indirectement.
 
 ### Couverture média
 
