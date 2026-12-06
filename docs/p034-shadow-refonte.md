@@ -3,8 +3,8 @@
 Branche : `work/p034-shadow-privacy`
 Base : `a13ce5c5274560441b3186464b560d93403aa61d`
 Commits de la mission : `918352f` (code), `449c8da` (stabilisation du banc
-média), `eda4f80` (premier rapport), `18e8727` et `7baf6c3` (correctifs), puis le
-commit de documentation courant (rapport et captures finaux).
+média), `eda4f80` (premier rapport), puis une série de correctifs (`18e8727`,
+`7baf6c3`, `749b932`, `866e562`) et le commit de documentation courant.
 
 Toutes les vérifications ci-dessous ont été exécutées le 2026-12-06 dans le
 workspace local, contre le backend **Development** `whimsical-kookabura-560`.
@@ -142,10 +142,11 @@ explicitement sur le français.
 **Limite restante** : les raisons de correction d'Atlas, les valeurs de
 registre venant de la base (« courant »), les toasts/statuts de Shadow, les
 écrans d'erreur et plusieurs écrans historiques (accueil, profil, réglages
-Openverse) gardent du français. Les menus, les panneaux Shadow, les
-libellés d'accessibilité du transport et la fiche Atlas sont traduits, mais
-**l'interface entière n'est pas encore intégralement traduite**. Ce point
-reste partiel et n'est pas déclaré PASS.
+Openverse) gardent du français. Les menus, les panneaux de sous-titres
+(y compris leurs libellés d'accessibilité), les contrôles du transport et la
+fiche Atlas sont traduits ; les toasts et statuts du pipeline Shadow restent
+français. **L'interface entière n'est pas encore intégralement traduite** :
+ce point reste partiel et n'est pas déclaré PASS.
 
 ### E. Écran turquoise bloqué
 
@@ -196,11 +197,11 @@ exacte de la capture d'origine n'a pas pu être rejouée.
   seulement les sous-titres et le temps. Il reçoit maintenant `paused` et
   `onSeek`, donc la pause entre deux répliques conserve la dernière phrase et
   les boutons précédent/suivant déplacent réellement le lecteur, même avant
-  la fin du pipeline. Un test SSR monte maintenant le vrai `SubtitlePanel`
-  (pause dans un trou, absence de phrase en lecture, boutons actifs avec
-  `onSeek`) et une assertion source vérifie le câblage `ShadowView`.
-  Le parcours complet de `ShadowView` en navigateur n'est pas monté par un
-  test automatisé ; le banc média couvre l'horloge et la timeline pures.
+  la fin du pipeline. Un test SSR monte le vrai `SubtitlePanel` (pause dans un
+  trou, absence de phrase en lecture, boutons actifs avec `onSeek`), un test
+  Playwright clique réellement pause et précédent/suivant dans le panneau, et
+  une assertion source vérifie le câblage `ShadowView`. Le parcours complet de
+  `ShadowView` (route, pipeline, lecteur) n'est pas monté de bout en bout.
 - **Libellés d'accessibilité** : les `aria-label` du transport
   (position, segments, ±5/10 s, lecture/pause, son) sont désormais traduits
   dans les neuf langues de l'overlay.
@@ -214,12 +215,12 @@ exacte de la capture d'origine n'a pas pu être rejouée.
 | `bun run typecheck` | **0 erreur**, code 0 |
 | `bun test` | **814 PASS / 2 SKIP / 0 FAIL**, 816 tests, 52 fichiers |
 | Atlas (moteur + libellés) | **66 PASS** |
-| Panneau de sous-titres (rendu SSR réel) | **4 PASS** |
+| Panneau de sous-titres (SSR + navigateur) | **4 PASS** + **1 test Playwright** |
 | Timeline sous-titres | **35 PASS** |
 | Horloge média | **10 PASS** |
 | Langue d'interface (dont overlay 15 langues) | **19 PASS** |
-| Build production local | **code 0**, `vite build` 13,69 s |
-| Banc média Playwright | **14/14 PASS**, 3 exécutions consécutives |
+| Build production local | **code 0** (`vite build`) |
+| Banc média Playwright | **15/15 PASS** (14 moteur + 1 panneau réel), 3 exécutions du moteur |
 | Responsive navigateur (320/360/375/390/414/768/1280) | aucun débordement horizontal ; volume fichier/YouTube à 320 px non capturé |
 | Atlas navigateur, cible EN | corrigé + « How are you? » + « How's it going? », aucune mention cocktail |
 | Allemand navigateur | « Shadow-Inhalt », « Übersetzen nach », conservé après reload |
@@ -232,11 +233,11 @@ Les deux SKIP sont les tests du pipeline ASR réel (worker et word timestamps)
 qui exigent les moteurs/clés externes ; ils ne sont pas comptés comme PASS.
 
 **Portée exacte du banc média** : `tests/media-harness.ts` monte un DOM maison
-autour de `attachMediaClock` et `buildTimeline`. Les 14/14 prouvent le moteur
-d'horloge et la timeline, **pas** le rendu de `SubtitlePanel` /
-`ShadowTranscript` en React. Le panneau progressif a désormais son propre test
-SSR (`tests/subtitlePanel.render.test.tsx`) ; `ShadowTranscript` et le parcours
-complet de `ShadowView` ne sont pas montés.
+autour de `attachMediaClock` et `buildTimeline`. Les 14 premiers tests
+prouvent le moteur d'horloge et la timeline ; le 15e monte le vrai
+`SubtitlePanel` dans Chromium et clique pause, précédent et suivant. Le test
+SSR (`tests/subtitlePanel.render.test.tsx`) couvre le rendu statique et
+`ShadowTranscript` / le parcours complet de `ShadowView` ne sont pas montés.
 
 **Volume à 320 px** : la capture `shadow-subtitles-320.png` montre le lecteur
 texte (`minimal`), qui n'affiche pas la ligne volume/vitesse. Le volume du
@@ -258,7 +259,7 @@ l'avoir fait.
 ### Non-régression
 
 Les tests existants (auth, favoris, SRS, premium, sécurité Convex, PWA,
-onboarding, paiements, maintenance, seeds) restent dans les 810 PASS. Le
+onboarding, paiements, maintenance, seeds) restent dans les 814 PASS. Le
 parcours invité réel a été exercé dans Chromium : connexion, onboarding,
 pseudo, import Shadow, changement de langue, reload. Aucune donnée n'a été
 supprimée.
