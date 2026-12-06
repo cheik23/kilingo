@@ -33,7 +33,8 @@ import { getValidationCopy } from "./i18n.validation";
 import { getAdultCopy } from "./i18n.adult";
 import { getShadowCopy } from "./i18n.shadow";
 import { getAtlasUiCopy } from "./i18n.atlas";
-import { COMPLETION } from "./i18n.completion";
+import { COMPLETION, normalizeCompletionPlaceholders } from "./i18n.completion";
+import { normalizePlaceholders } from "./i18n.placeholders";
 import { setScreenCopyLang } from "./i18n.screen";
 import { de as deCore, pt as ptCore, ja as jaCore } from "./i18n.interface";
 import {
@@ -897,6 +898,9 @@ export function ensureDictionaryOverlays(): void {
   if (overlaysApplied) return;
   overlaysApplied = true;
   applyDictionaryOverlays();
+  // Normalise aussi les valeurs brutes de la complétion : un test peut les
+  // inspecter avant l'interpolation finale.
+  normalizeCompletionPlaceholders(frenchDictionaryEntries());
 }
 
 function applyDictionaryOverlays(): void {
@@ -4125,37 +4129,7 @@ function interpolate(
  * Exportée pour que les tests vérifient le VRAI contenu des dictionnaires
  * (et pas seulement la présence d'un code dans une liste).
  */
-function placeholders(text: string): string[] {
-  return [...text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
-}
-
-/** Une traduction automatique peut renommer `{amount}` en `{montant}`.
-    On réinjecte les noms français dans l'ordre ; si le nombre de variables
-    diffère, on préfère le français complet à une interpolation cassée. */
-export function normalizePlaceholders(
-  source: string,
-  translated: string,
-): string {
-  const expected = placeholders(source);
-  if (expected.length === 0) return translated;
-  const used = new Set<string>();
-  const rewritten = translated.replace(/\{([^}]+)\}/g, (_match, raw: string) => {
-    const name = raw.trim();
-    // Un nom déjà correct est conservé, même si la langue a réordonné la
-    // phrase : renommer par position inverserait les valeurs (5 / Badge).
-    if (expected.includes(name)) {
-      used.add(name);
-      return `{${name}}`;
-    }
-    const replacement = expected.find((candidate) => !used.has(candidate));
-    if (!replacement) return "";
-    used.add(replacement);
-    return `{${replacement}}`;
-  });
-  const missing = expected.filter((name) => !used.has(name));
-  if (missing.length === 0) return rewritten;
-  return `${rewritten.trim()} ${missing.map((name) => `{${name}}`).join(" ")}`.trim();
-}
+export { normalizePlaceholders } from "./i18n.placeholders";
 
 export function translateFor(
   lang: UiLang,

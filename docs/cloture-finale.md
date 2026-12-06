@@ -9,6 +9,34 @@ Ce rapport distingue strictement **PASS** (exécuté et réussi), **FAIL**
 **NOT TESTED** (non réalisé) et **SKIP** (volontairement non exécuté, justifié).
 Aucun secret, jeton, code de vérification ou valeur d'environnement n'y figure.
 
+> ## Mise à jour de clôture — 6 décembre 2026
+>
+> État de la branche au commit de code `32fd474` ; le commit de documentation
+> qui contient cette mise à jour est le dernier de la branche.
+>
+> - i18n : 1 097 clés × 15 langues, 1 053 libellés d'écran, 15 blocs auth ;
+>   audit Chromium 21 routes × 15 : 0 résidu réel, seul faux positif allemand
+>   sur `/app/conversation`. 87 valeurs lingala / 31 wolof gardent un emprunt
+>   français (qualité native non revendiquée).
+> - Shadow : SRT fixture 7 segments avec 3:45, WAV 229 s importé et lu,
+>   voix anglaise réelle 11 s transcrite (2 segments, 22 mots), 6 expressions,
+>   fiche, Flow Check rendu à 0 % avec micro synthétique, Ma mémoire vérifiée.
+> - Mobile : lecteur 320/360/375/390/414 px, aucun débordement, volume
+>   réglable et mute réellement appliqué au média.
+> - Tests : 832 pass / 2 skip / 0 fail ; typecheck et build PASS.
+> - CI : `verify` PASS ; job responsive PASS (16 min 43 s) ; `preview-e2e`
+>   FAIL externe (exit 3 configuration Convex/OTP, exit 1 secrets CI).
+> - Vercel : déploiement READY sur le SHA, Preview derrière SSO Vercel (contenu
+>   non inspectable ici).
+> - Tory Lanez 3:49 : ABSENT du workspace — BLOCKED, le fixture 229 s n'est
+>   pas présenté comme ce média.
+> - Production `formal-vulture-518`, `main` et les données utilisateur : non
+>   touchés.
+>
+> Les sections 1–20 ci-dessous restent l'historique du commit `0702bc5` ;
+> leurs chiffres ne doivent plus être lus comme l'état final.
+
+
 ---
 
 ## 1. Commit de départ

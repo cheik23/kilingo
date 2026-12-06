@@ -2,6 +2,7 @@
    Les clés sont les chaînes françaises EXACTES rendues par l'interface ; `tx()`
    les traduit dans la langue active. Généré puis contrôlé : variables, marques
    et URL protégées ; aucune clé ne doit manquer. */
+import { normalizePlaceholders } from "./i18n.placeholders";
 import { SCREEN_EXTRA } from "./i18n.screen.extra";
 import { SCREEN_FIXES } from "./i18n.screen.fixes";
 
@@ -7382,26 +7383,6 @@ export function setScreenCopyLang(lang: string): void {
 
 /** Traduit un libellé français exact ; repli français si absent.
     `params` remplit les jetons `{nom}` après traduction. */
-function withFrenchPlaceholders(source: string, translated: string): string {
-  const expected = [...source.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
-  if (expected.length === 0) return translated;
-  const used = new Set<string>();
-  const rewritten = translated.replace(/\{([^}]+)\}/g, (_match, raw: string) => {
-    const name = raw.trim();
-    if (expected.includes(name)) {
-      used.add(name);
-      return `{${name}}`;
-    }
-    const replacement = expected.find((candidate) => !used.has(candidate));
-    if (!replacement) return "";
-    used.add(replacement);
-    return `{${replacement}}`;
-  });
-  const missing = expected.filter((name) => !used.has(name));
-  if (missing.length === 0) return rewritten;
-  return `${rewritten.trim()} ${missing.map((name) => `{${name}}`).join(" ")}`.trim();
-}
-
 export function tx(
   french: string,
   params?: Record<string, string | number>,
@@ -7417,7 +7398,7 @@ export function tx(
   const safe =
     activeScreenLang === "fr"
       ? template
-      : withFrenchPlaceholders(french, template);
+      : normalizePlaceholders(french, template);
   if (!params) return safe;
   return safe.replace(/\{(\w+)\}/g, (_, key: string) =>
     key in params ? String(params[key]) : `{${key}}`,

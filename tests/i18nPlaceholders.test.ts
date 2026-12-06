@@ -6,6 +6,7 @@ import {
   SUPPORTED_UI_LANGS,
   translateFor,
 } from "../src/lib/i18n";
+import { COMPLETION } from "../src/lib/i18n.completion";
 import { SCREEN_COPY, setScreenCopyLang, tx } from "../src/lib/i18n.screen";
 import { SCREEN_EXTRA } from "../src/lib/i18n.screen.extra";
 import { SCREEN_FIXES } from "../src/lib/i18n.screen.fixes";
@@ -39,6 +40,21 @@ describe("interpolation des traductions", () => {
         for (const value of Object.values(values)) {
           expect(rendered, `${lang}.${key}`).toContain(value);
         }
+      }
+    }
+  });
+
+  test("les valeurs brutes de la complétion portent les variables françaises", () => {
+    ensureDictionaryOverlays();
+    const french = frenchDictionaryEntries();
+    for (const lang of SUPPORTED_UI_LANGS) {
+      if (lang === "fr") continue;
+      for (const [key, value] of Object.entries(COMPLETION[lang] ?? {})) {
+        const expected = variables(french[key] ?? "");
+        if (expected.length === 0) continue;
+        expect(new Set(variables(value)), `${lang}.raw:${key}`).toEqual(
+          new Set(expected),
+        );
       }
     }
   });

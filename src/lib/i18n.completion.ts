@@ -1,6 +1,7 @@
 /* GÉNÉRÉ — complétion de toutes les clés françaises (dictionnaires + overlays)
    réellement absentes ou restées identiques au français dans chaque langue. */
 import { COMPLETION_MANUAL } from "./i18n.completion.manual";
+import { normalizePlaceholders } from "./i18n.placeholders";
 
 export const COMPLETION: Record<string, Record<string, string>> = {
   "fr": {
@@ -10635,4 +10636,16 @@ export const COMPLETION: Record<string, Record<string, string>> = {
 // supprimer les autres clés générées pour la langue.
 for (const [lang, entries] of Object.entries(COMPLETION_MANUAL)) {
   Object.assign((COMPLETION[lang] ??= {}), entries);
+}
+
+/** Normalise les valeurs brutes inspectables par les tests, pas seulement
+    la sortie de `translateFor`. */
+export function normalizeCompletionPlaceholders(
+  source: Record<string, string>,
+): void {
+  for (const entries of Object.values(COMPLETION)) {
+    for (const [key, value] of Object.entries(entries)) {
+      if (source[key]) entries[key] = normalizePlaceholders(source[key], value);
+    }
+  }
 }
