@@ -54,10 +54,11 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
-  // Le libellé de fermeture suit la langue d'interface ; hors provider,
-  // useI18n retombe sur le français sans planter.
+  // Le libellé de fermeture suit la langue d'interface. Hors provider,
+  // useI18n renvoie la clé brute : on retombe explicitement sur « Fermer ».
   const { t } = useI18n()
-  const closeLabel = t("common.close")
+  const translated = t("common.close")
+  const closeLabel = translated === "common.close" ? "Fermer" : translated
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />

@@ -15,6 +15,8 @@ import {
   otpErrorMessage,
 } from "@/lib/authErrorMessage";
 import { withTimeout } from "@/lib/requestTimeout";
+import { getAuthCopy } from "@/lib/i18n.auth";
+import { useI18n } from "@/lib/i18n";
 import { ArrowRight, Flame, Loader2, Mail, UserX } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router";
@@ -35,6 +37,8 @@ function resolveRedirectAfterAuth(
 
 function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const { isLoading: authLoading, isAuthenticated, signIn } = useAuth();
+  const { lang } = useI18n();
+  const copy = getAuthCopy(lang);
   const trackReferral = useMutation(api.referrals.trackReferral);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -79,7 +83,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       // Jamais le message serveur brut : il peut nommer une variable
       // d'environnement interne (cf. src/lib/authErrorMessage.ts).
       console.error("Email sign-in failed");
-      setError(emailRequestErrorMessage(err));
+      setError(emailRequestErrorMessage(err, lang));
     } finally {
       setIsLoading(false);
     }
@@ -100,7 +104,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       navigate(redirect);
     } catch (err) {
       console.error("OTP verification failed");
-      setError(otpErrorMessage(err));
+      setError(otpErrorMessage(err, lang));
       setOtp("");
     } finally {
       setIsLoading(false);
@@ -120,7 +124,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       navigate(redirect);
     } catch (err) {
       console.error("Guest login failed");
-      setError("Connexion invité impossible pour le moment. Réessaie dans un instant.");
+      setError(copy.guestFailed);
     } finally {
       setIsLoading(false);
     }
@@ -147,11 +151,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             <>
               <div className="text-center">
                 <h1 className="font-display text-3xl font-semibold">
-                  Entre dans le mouvement
+                  {copy.title}
                 </h1>
                 <p className="mt-2 text-sm text-ink-2">
-                  Ta progression, ta mémoire et tes contenus t'attendent.
-                  Watch it. Hear it. Get it.
+                  {copy.subtitle} Watch it. Hear it. Get it.
                 </p>
               </div>
 
@@ -160,7 +163,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 className="mt-8 rounded-2xl border border-white/10 bg-noir-2/90 p-6 shadow-[0_16px_32px_rgba(0,0,0,0.6)]"
               >
                 <label className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                  Email
+                  {copy.emailLabel}
                 </label>
                 <div className="relative mt-2">
                   <Mail className="absolute top-3 left-3 size-4 text-ink-3" />
@@ -187,7 +190,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
                     <>
-                      Recevoir mon code
+                      {copy.sendCode}
                       <ArrowRight className="size-4" />
                     </>
                   )}
@@ -199,7 +202,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   </div>
                   <div className="relative flex justify-center">
                     <span className="bg-noir-2 px-3 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                      ou
+                      {copy.or}
                     </span>
                   </div>
                 </div>
@@ -212,7 +215,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   disabled={isLoading}
                 >
                   <UserX className="mr-2 size-4" />
-                  Continuer en invité
+                  {copy.continueGuest}
                 </Button>
               </form>
             </>
@@ -223,10 +226,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   <Flame className="size-6 text-gold" />
                 </div>
                 <h1 className="mt-5 font-display text-3xl font-semibold">
-                  Vérifie ta boîte mail
+                  {copy.checkMailTitle}
                 </h1>
                 <p className="mt-2 text-sm text-ink-2">
-                  Code envoyé à{" "}
+                  {copy.codeSentTo}{" "}
                   <span className="text-gold">{step.email}</span>
                 </p>
               </div>
@@ -277,10 +280,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 size-4 animate-spin" />
-                      Vérification…
+                      {copy.verifying}
                     </>
                   ) : (
-                    "Vérifier le code"
+                    copy.verifyCode
                   )}
                 </Button>
 
@@ -290,7 +293,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   disabled={isLoading}
                   className="mt-4 w-full text-center text-sm text-ink-3 hover:text-ink-2"
                 >
-                  Utiliser une autre adresse
+                  {copy.otherEmail}
                 </button>
               </form>
             </>
@@ -298,7 +301,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
           <p className="mt-6 text-center font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
             <Link to="/" className="hover:text-gold">
-              ← Retour à l'accueil
+              {copy.backHome}
             </Link>
           </p>
         </div>

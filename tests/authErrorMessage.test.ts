@@ -48,6 +48,22 @@ describe("otpErrorMessage", () => {
     expect(otpErrorMessage(timeout)).not.toMatch(/incorrect/i);
   });
 
+  test("les messages suivent la langue de la page de connexion", () => {
+    expect(
+      otpErrorMessage(new Error("Could not verify code"), "en"),
+    ).toBe("The verification code is incorrect.");
+    expect(
+      otpErrorMessage(new RequestTimeoutError(15_000), "en"),
+    ).toContain("too long");
+    expect(otpErrorMessage(new Error("boom"), "de")).toContain(
+      "vorübergehend",
+    );
+    // Langue sans bloc : repli français, jamais une chaîne vide.
+    expect(otpErrorMessage(new Error("boom"), "sw")).toContain(
+      "indisponible",
+    );
+  });
+
   test("valeur non-Error : message générique, jamais le contenu brut", () => {
     expect(otpErrorMessage("boom")).toBe(UNAVAILABLE);
     expect(otpErrorMessage(undefined)).toBe(UNAVAILABLE);
@@ -67,6 +83,15 @@ describe("emailRequestErrorMessage", () => {
   test("fournisseur muet : délai explicite au lieu d'un « Envoi… » sans fin", () => {
     expect(emailRequestErrorMessage(new RequestTimeoutError(15_000))).toBe(
       "Le serveur met trop de temps à répondre. Réessaie dans un instant.",
+    );
+  });
+
+  test("les refus d'envoi suivent aussi la langue de la page", () => {
+    expect(
+      emailRequestErrorMessage(new Error("Too many requests"), "en"),
+    ).toContain("Too many");
+    expect(emailRequestErrorMessage(new Error("boom"), "en")).toBe(
+      "Could not send the code. Try again in a moment.",
     );
   });
 

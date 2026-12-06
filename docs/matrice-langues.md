@@ -36,48 +36,49 @@ silencieux : une clé absente s'affiche en français, jamais en anglais tronqué
 
 Les overlays Shadow et Atlas couvrent neuf langues (`fr en es de pt ja zh ar
 ru`) : importation, analyse, toasts du pipeline, erreurs d'upload, étapes,
-libellés d'action, raisons de correction linguistique. Les six langues
-africaines restent couvertes par leur dictionnaire de base et le repli
-français ; elles ne sont pas déclarées complètes.
+libellés d'action, raisons de correction linguistique. La page de connexion
+a sa propre copie (`src/lib/i18n.auth.ts`, neuf langues également), y compris
+ses messages d'erreur. Les six langues africaines restent couvertes par leur
+dictionnaire de base et le repli français ; elles ne sont pas déclarées
+complètes.
 
 ## 2. Ce qui reste en français dans les écrans
 
 Inventaire heuristique des chaînes littérales françaises dans
 `src/components`, `src/pages` et `src/main.tsx` :
 
-**220 occurrences** au total, réparties sur 73 fichiers (le script compte aussi
-les `.ts` de `src/components`). Les plus denses :
+**95 occurrences** au total, réparties sur 30 fichiers (chaînes littérales
+d'une seule ligne ; le script compte aussi les `.ts` de `src/components`).
+Les plus denses :
 
 | Fichier | Occurrences |
 |---|---:|
-| `src/components/learner/MediaHubBooksTalk.tsx` | 14 |
-| `src/components/media/MediaRoomView.tsx` | 13 |
-| `src/components/openverse/Players.tsx` | 13 |
-| `src/components/learner/MediaHubView.tsx` | 12 |
-| `src/components/learner/ShadowView.tsx` | 10 |
-| `src/components/openverse/views.tsx` | 10 |
-| `src/components/learner/MediaHubScreen.tsx` | 8 |
-| `src/components/learner/StatsDashboard.tsx` | 8 |
-| `src/components/learner/MySpaceView.tsx` | 6 |
-| `src/components/learner/RankingDashboard.tsx` | 6 |
-| `src/components/learner/SleepView.tsx` | 6 |
-| `src/components/BootScreen.tsx` | 5 |
-| `src/components/learner/AchievementsView.tsx` | 5 |
-| `src/components/openverse/EpisodeList.tsx` | 5 |
-| `src/components/learner/AIConversationRoom.tsx` | 4 |
-| `src/components/learner/ProfileView.tsx` | 4 |
-| `src/pages/AppRoutes.tsx` | 4 |
+| `src/components/learner/MediaHubBooksTalk.tsx` | 13 |
+| `src/components/learner/MediaHubView.tsx` | 10 |
+| `src/components/media/MediaRoomView.tsx` | 10 |
+| `src/components/openverse/Players.tsx` | 9 |
+| `src/components/learner/MediaHubScreen.tsx` | 6 |
+| `src/components/learner/ShadowView.tsx` | 6 |
+| `src/components/learner/AchievementsView.tsx` | 4 |
+| `src/components/learner/SleepView.tsx` | 3 |
+| `src/components/learner/SubtitleImportPanel.tsx` | 3 |
+| `src/components/BootScreen.tsx` | 2 |
+| `src/components/learner/AnalyticsDashboard.tsx` | 2 |
+| `src/components/learner/DailySlangCard.tsx` | 2 |
+| `src/components/learner/MySpaceView.tsx` | 2 |
+| `src/components/learner/ProfileView.tsx` | 2 |
+| `src/components/learner/SubscriptionCard.tsx` | 2 |
 
 Le compteur inclut des libellés d'accessibilité (`aria-label`), des messages
 techniques du panneau de diagnostic ASR et des valeurs internes qui ne sont
 pas tous visibles. Il sous-estime en revanche les pages entièrement rédigées
 en français dont les phrases ne contiennent aucun mot-clé de la liste : c'est
-le cas de `src/pages/Auth.tsx` (connexion, code, bouton invité), des écrans
-médias (`MediaHub*`, `MediaRoomView`), d'`openverse/*` et des tableaux de
-bord (`StatsDashboard`, `RankingDashboard`, `AchievementsView`, `SleepView`).
-Ces pages restent françaises quelle que soit la langue choisie : c'est un
-repli cohérent, pas une traduction complète, et elles ne sont donc pas
-déclarées couvertes.
+le cas des écrans médias (`MediaHub*`, `MediaRoomView`), d'`openverse/*` et
+de plusieurs tableaux de bord (`StatsDashboard`, `RankingDashboard`,
+`AchievementsView`, `SleepView`). Ces pages restent françaises quelle que
+soit la langue choisie : c'est un repli cohérent, pas une traduction
+complète, et elles ne sont donc pas déclarées couvertes. La connexion, elle,
+est traduite dans les neuf langues ; ses erreurs aussi.
 
 Il **prouve** en revanche qu'aucune langue autre que le français ne peut être
 déclarée complète aujourd'hui.

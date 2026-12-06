@@ -8,10 +8,10 @@
  *   2. combien de libellés français restent codés en dur dans les écrans ?
  *
  * La seconde mesure est un INVENTAIRE HEURISTIQUE : elle cherche des mots
- * français dans des chaînes littérales de `src/components`, `src/pages` et
- * `src/main.tsx`. Elle peut compter un `aria-label` ou un texte technique ;
- * elle ne prouve donc pas qu'une langue est complète, elle prouve le
- * contraire quand le compteur n'est pas nul.
+ * français dans des chaînes littérales d'UNE SEULE LIGNE de `src/components`,
+ * `src/pages` et `src/main.tsx`. Elle peut compter un `aria-label` ou un texte
+ * technique ; elle ne prouve donc pas qu'une langue est complète, elle prouve
+ * le contraire quand le compteur n'est pas nul.
  *
  * Usage : node scripts/report-i18n-coverage.mjs
  */
@@ -38,8 +38,10 @@ const languages = [...registry.matchAll(
   /^\s{2}([a-z]{2}): \{[^}]*coverage: "(full|partial)"/gm,
 )].map(([, code, coverage]) => ({ code, coverage }));
 
+// Une chaîne littérale sur UNE ligne : la classe exclut le saut de ligne,
+// sinon un bloc JSX entier serait compté entre deux guillemets distants.
 const FRENCH =
-  /"[^"]*(Réessayer|Chargement|Aucun|Aucune|Enregistrer|Supprimer|Rechercher|Veuillez|Fermer|Annuler|Suivant|Précédent|Impossible|indisponible|Déconnexion|Connexion|Paramètres|Boutique|Profil)[^"]*"/g;
+  /"[^"\n]*(Réessayer|Chargement|Aucun|Aucune|Enregistrer|Supprimer|Rechercher|Veuillez|Fermer|Annuler|Suivant|Précédent|Impossible|indisponible|Déconnexion|Connexion|Paramètres|Boutique|Profil)[^"\n]*"/g;
 
 const files = [
   ...walk(join(ROOT, "src/components")),
@@ -67,8 +69,9 @@ const partial = languages.filter((l) => l.coverage === "partial").map((l) => l.c
 console.log("# Matrice des langues d'interface — inventaire\n");
 console.log(`Langues déclarées : ${languages.length}`);
 console.log(`· full    (${full.length}) : ${full.join(", ") || "aucune"}`);
-console.log(`· partial (${partial.length}) : ${partial.join(", ")}`);
+console.log(`· partial (${partial.length}) : ${partial.join(", ") || "aucune"}`);
 console.log(`\nChaînes françaises littérales dans les écrans : ${total}`);
+console.log(`Fichiers concernés : ${perFile.length}`);
 console.log("\n| Fichier | Occurrences |");
 console.log("|---|---:|");
 for (const { file, count } of perFile) {

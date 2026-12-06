@@ -35,7 +35,9 @@ export async function dismissInterfaceLanguageGate(page: Page): Promise<void> {
     .then(() => true)
     .catch(() => false);
   if (!closed) {
-    await page
+    // Repli borné à la porte elle-même : ne jamais cliquer la fermeture
+    // d'un autre dialogue qui se serait ouvert entre-temps.
+    await gate
       .locator('[data-slot="dialog-close"]')
       .first()
       .click()

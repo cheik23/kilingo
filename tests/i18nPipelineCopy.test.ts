@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { CORRECTION_REASONS } from "../src/lib/atlasLinguistics";
+import { AUTH_LANGS, getAuthCopy } from "../src/lib/i18n.auth";
 import {
   getAtlasReasonCopy,
   translateAtlasReason,
@@ -77,6 +78,38 @@ describe("Atlas — raisons de correction traduites", () => {
         "en",
       ),
     ).toBe("“ça va” is third person: “ça vas” does not exist.");
+  });
+});
+
+describe("Connexion — copie de la page", () => {
+  test("les neuf langues couvrent tous les libellés, sans valeur vide", () => {
+    expect(AUTH_LANGS).toEqual([
+      "fr",
+      "en",
+      "es",
+      "de",
+      "pt",
+      "ja",
+      "zh",
+      "ar",
+      "ru",
+    ]);
+    for (const lang of AUTH_LANGS) {
+      const copy = getAuthCopy(lang);
+      for (const [key, value] of Object.entries(copy)) {
+        expect(value.trim().length, `${lang}.${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("l'anglais ne réutilise pas les libellés français", () => {
+    const en = getAuthCopy("en");
+    const fr = getAuthCopy("fr");
+    expect(en.title).toBe("Step into the movement");
+    expect(en.sendCode).toBe("Send my code");
+    expect(en.title).not.toBe(fr.title);
+    // Langue sans bloc (swahili) : repli français explicite, pas de vide.
+    expect(getAuthCopy("sw")).toEqual(fr);
   });
 });
 
