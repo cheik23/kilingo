@@ -64,7 +64,9 @@ export function isPremiumFor(
 ): boolean {
   if (status === "active" || status === "trialing") return true;
   if (status === "cancelled" || status === "past_due") {
-    return typeof currentPeriodEnd === "number" && currentPeriodEnd > now;
+    // Date absente = information manquante, pas expiration : on conserve
+    // l'accès (voir la règle ci-dessus). Une date passée, elle, le ferme.
+    return currentPeriodEnd === undefined || currentPeriodEnd > now;
   }
   return false; // "expired" — le seul état qui ferme l'accès sans délai.
 }

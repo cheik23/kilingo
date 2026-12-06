@@ -477,7 +477,7 @@ function AppShellInner() {
 
       {/* ── Colonne de contenu ────────────────────────────────────── */}
       <div className="relative flex min-h-screen flex-col lg:ps-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/5 bg-noir/80 px-4 backdrop-blur lg:h-16 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-white/5 bg-noir/80 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:h-16 lg:px-8">
           <div className="lg:hidden">
             <Brand compact />
           </div>
@@ -535,7 +535,7 @@ function AppShellInner() {
           <button
             type="button"
             onClick={() => { const next = soundEngine.toggleMuted(); setSoundMuted(next); soundEngine.play("click"); }}
-            className="flex size-9 items-center justify-center rounded-full border border-white/10 text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
+            className="hidden size-9 items-center justify-center rounded-full border border-white/10 text-ink-2 transition-colors hover:border-gold/40 hover:text-gold min-[340px]:flex"
             aria-label={t(soundMuted ? "sound.unmute" : "sound.mute")}
             title={t(soundMuted ? "sound.unmute" : "sound.mute")}
           >

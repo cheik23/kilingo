@@ -49,6 +49,7 @@ import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { envValue } from "./ovEnv";
+import { resolveReturnOrigin } from "./paymentOrigin";
 import { verifyWebhookSignature } from "./webhookSignature";
 import { PREMIUM } from "../lib/pricing";
 import { normalizeStatus, type PremiumStatus, type Subscription } from "./subscriptions";
@@ -351,6 +352,7 @@ export type CheckoutResult =
         | "not_signed_in"
         | "no_variant"
         | "price_mismatch"
+        | "invalid_origin"
         | "provider_error";
       /** Message affichable tel quel, déjà rédigé en français. */
       message: string;
@@ -359,21 +361,18 @@ export type CheckoutResult =
 /**
  * Origine de retour après paiement.
  *
- * `origin` vient du client (`window.location.origin`) : le serveur ne
- * connaît pas le domaine de la preview, et le deviner serait inventer. On
- * refuse malgré tout une origine qui n'est pas une URL web — un
- * `redirect_url` malveillant est un vecteur d'open redirect depuis la
- * page de paiement du prestataire.
+ * `origin` vient du client (`window.location.origin`), mais il n'est
+ * accepté que s'il correspond à une origine configurée du serveur
+ * (`APP_URL` / `SITE_URL`). Accepter n'importe quelle URL web laissait un
+ * client imposer un `redirect_url` vers un domaine arbitraire après
+ * paiement (open redirect / phishing). Sans configuration, aucune origine
+ * n'est posée.
  */
 function safeOrigin(origin: string | undefined): string | null {
-  if (!origin) return envValue(ENV_APP_URL) ?? null;
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
+  return resolveReturnOrigin(origin, [
+    envValue(ENV_APP_URL),
+    envValue("SITE_URL"),
+  ]);
 }
 
 export const createCheckoutSession = action({
@@ -431,6 +430,14 @@ export const createCheckoutSession = action({
     }
 
     const origin = safeOrigin(args.origin);
+    if (args.origin && origin === null) {
+      return {
+        ok: false,
+        reason: "invalid_origin",
+        message:
+          "Impossible de revenir à cette adresse après le paiement. Recharge la page et réessaie.",
+      };
+    }
 
     // 3 · Création de la caisse. L'essai de 7 jours, le prix et sa
     //     périodicité sont configurés DANS Lemon Squeezy, sur la variante :

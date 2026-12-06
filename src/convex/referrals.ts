@@ -168,7 +168,8 @@ export const getMyReferrals = query({
         // `displayName`. Sans ce repli, tout filleul invité s'affichait
         // « Kilingo » dans la liste du parrain.
         name: user?.displayName ?? user?.name ?? "Kilingo",
-        email: user?.email ?? "",
+        // Pas d'e-mail : le parrain n'a pas besoin de l'adresse du filleul
+        // pour voir son filleul, et la minimisation prime sur le confort.
         joinedAt: row.createdAt,
         rewarded: row.rewarded,
       };
@@ -183,7 +184,7 @@ export const getMyReferrals = query({
   },
   returns: v.object({
     inviteCode: v.string(),
-    friends: v.array(v.object({ id: v.id("users"), name: v.string(), email: v.string(), joinedAt: v.number(), rewarded: v.boolean() })),
+    friends: v.array(v.object({ id: v.id("users"), name: v.string(), joinedAt: v.number(), rewarded: v.boolean() })),
     totalFriends: v.number(),
     rewardedFriends: v.number(),
     gemsEarned: v.number(),

@@ -39,7 +39,7 @@ export function InviteView() {
           </div>
           <h3 className="mt-7 font-display text-lg">{t("invite.list")}</h3>
           <div className="mt-3 space-y-2">
-            {(referrals?.friends ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-ink-3">{t("invite.empty")}</p> : referrals!.friends.map((friend) => <div key={friend.id} className="flex items-center gap-3 rounded-xl border border-white/8 bg-noir/60 p-3"><span className="flex size-9 items-center justify-center rounded-full bg-gold/15 text-lg">👤</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{friend.name}</p><p className="truncate text-xs text-ink-3">{friend.email}</p></div><span className="ms-auto text-xs text-gold">{friend.rewarded ? `+500 💎` : t("invite.pending")}</span></div>)}
+            {(referrals?.friends ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-ink-3">{t("invite.empty")}</p> : referrals!.friends.map((friend) => <div key={friend.id} className="flex items-center gap-3 rounded-xl border border-white/8 bg-noir/60 p-3"><span className="flex size-9 items-center justify-center rounded-full bg-gold/15 text-lg">👤</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{friend.name}</p></div><span className="ms-auto text-xs text-gold">{friend.rewarded ? `+500 💎` : t("invite.pending")}</span></div>)}
           </div>
         </section>
         <aside className="ln-card flex flex-col items-center justify-center p-6 text-center">

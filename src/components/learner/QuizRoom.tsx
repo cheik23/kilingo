@@ -217,7 +217,7 @@ function QuizHome({
             {stats.currentStreak} {t("quiz.streak")}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
           {BADGES.map((b) => {
             const owned = stats.badges.includes(b.id);
             const Icon = b.icon;
@@ -288,7 +288,7 @@ function QuizHome({
               <div
                 key={def.id}
                 className={cn(
-                  "ln-card flex items-center gap-3 p-4",
+                  "ln-card flex min-w-0 items-center gap-3 p-4",
                   owned && "border-gold/40",
                 )}
               >
@@ -304,8 +304,8 @@ function QuizHome({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-ink">{def.label}</p>
-                    <span className="text-[0.6875rem] text-ink-2">
+                    <p className="truncate text-sm font-medium text-ink">{def.label}</p>
+                    <span className="shrink-0 text-[0.6875rem] text-ink-2">
                       +{def.xpReward} XP
                     </span>
                   </div>

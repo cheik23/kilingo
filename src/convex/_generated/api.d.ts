@@ -92,6 +92,7 @@ import type * as ovSources from "../ovSources.js";
 import type * as ovStudio from "../ovStudio.js";
 import type * as ovStudioEngine from "../ovStudioEngine.js";
 import type * as ovStudioOps from "../ovStudioOps.js";
+import type * as paymentOrigin from "../paymentOrigin.js";
 import type * as premium from "../premium.js";
 import type * as quizEngine from "../quizEngine.js";
 import type * as ranking from "../ranking.js";
@@ -241,6 +242,7 @@ declare const fullApi: ApiFromModules<{
   ovStudio: typeof ovStudio;
   ovStudioEngine: typeof ovStudioEngine;
   ovStudioOps: typeof ovStudioOps;
+  paymentOrigin: typeof paymentOrigin;
   premium: typeof premium;
   quizEngine: typeof quizEngine;
   ranking: typeof ranking;
