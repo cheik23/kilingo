@@ -221,9 +221,10 @@ ou un rôle admin sont exclues).
 `BLOCKED — OTP`** (envoi refusé faute de `FREEBUFF_EMAIL_OTP_API_KEY`, pas un
 skip). `bun test` → **675 PASS, 2 SKIP, 0 FAIL**. `verify:preview` →
 **15 PASS, 0 FAIL, 1 SKIP OTP**, code 3. `test:e2e:preview` →
-**5 PASS, 1 FAIL OTP**, code 1 : le parcours email ne peut pas être vert sans
-la clé fournisseur ; le parcours invité **profil sur la Preview hébergée**
-passe réellement (édition + reload, 7,7 s).
+**6 PASS, 1 FAIL OTP**, code 1 : le parcours email ne peut pas être vert sans
+la clé fournisseur ; sur la Preview hébergée, le profil invité passe réellement
+(édition + reload) et **deux contextes invités distincts restent isolés**
+(11,4 s).
 
 **Non testé sur appareil physique** : iPhone/Safari réels et installation PWA
 sur l'écran d'accueil ; seuls Chromium et son émulation sont exercés. Les

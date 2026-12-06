@@ -51,3 +51,45 @@ test("Preview hébergée : invité, profil modifié et persistant", async ({
   expectCleanNetwork(net);
   expectNoBrowserErrors(net);
 });
+
+test("Preview hébergée : deux invités gardent des profils isolés", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+
+  const headers = BYPASS_SECRET
+    ? { "x-vercel-protection-bypass": BYPASS_SECRET }
+    : {};
+  const contextA = await browser.newContext({ baseURL, extraHTTPHeaders: headers });
+  const contextB = await browser.newContext({ baseURL, extraHTTPHeaders: headers });
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+
+  try {
+    const nameA = `IsoA${Date.now().toString(36).slice(-4)}`;
+    const nameB = `IsoB${Date.now().toString(36).slice(-4)}`;
+    await openGuest(pageA, nameA);
+    await openGuest(pageB, nameB);
+
+    const profileA = `RenamedA${Date.now().toString(36).slice(-4)}`;
+    await pageA.goto("/app/space?tab=profile", { waitUntil: "domcontentloaded" });
+    await pageA.getByRole("button", { name: "Modifier le nom" }).click();
+    await pageA.locator("#profile-display-name").fill(profileA);
+    await pageA
+      .getByRole("button", { name: "Enregistrer", exact: true })
+      .click();
+    await expect(pageA.getByText(profileA, { exact: true }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await pageB.goto("/app/space?tab=profile", { waitUntil: "domcontentloaded" });
+    await expect(pageB.getByText(nameB, { exact: true }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(pageB.getByText(profileA, { exact: true })).toHaveCount(0);
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
