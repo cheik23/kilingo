@@ -84,8 +84,10 @@ Vercel et documentation de sauvegarde/restauration.
 
 ## 7. Corrections apportées
 
-- Porte rendue dès le premier rendu, refermée dès qu'un profil porte déjà une
-  langue ; « Plus tard » enregistre explicitement le choix courant.
+- Porte rendue dès le premier rendu pour un visiteur non connecté, jamais
+  pendant la restauration de session ni pour une session authentifiée (plus
+  de réapparition par-dessus l'onboarding ni de flash pour un compte existant
+  sur un nouvel appareil) ; « Plus tard » enregistre le choix courant.
 - ~85 clés Shadow ajoutées dans neuf langues (`fr en es de pt ja zh ar ru`)
   et câblage de tous les toasts/statuts/erreurs ; variables `{n}`, `{error}`,
   `{name}`, `{mb}`, `{min}`, `{limit}` conservées et testées.
@@ -234,8 +236,10 @@ aucune n'est présentée comme opérationnelle.
   la procédure reste documentée et non testée.
 - La synchronisation média est validée sur la fixture de 229 s, pas sur le
   média original de 3:49 absent du workspace.
-- La porte peut apparaître brièvement pour un compte existant sur un nouvel
-  appareil avant que le profil ne la referme ; ce cas n'a pas de test dédié.
+- La porte ne s'ouvre plus pendant la restauration de session ni pour une
+  session authentifiée, mais le cas précis d'un compte existant sur un nouvel
+  appareil n'a pas de test dédié (le comportement est couvert par les
+  parcours invité/profil et la condition d'authentification).
 
 ## 20. Confirmation Production
 

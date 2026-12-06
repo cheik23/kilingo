@@ -47,7 +47,7 @@ function profileInterfaceLanguage(
  */
 export function InterfaceLanguageGate() {
   const { lang, t } = useI18n();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading, isAuthenticated } = useAuth();
   const { apply } = useInterfaceLanguageChoice();
   const profileLang = profileInterfaceLanguage(
     user as { interfaceLanguage?: string } | null,
@@ -68,13 +68,13 @@ export function InterfaceLanguageGate() {
     if (profileLang) setOpen(false);
   }, [profileLang]);
 
-  // La porte est rendue DÈS le premier rendu, sans attendre la restauration
-  // d'auth. Avant, elle attendait `isLoading` : sur une première ouverture,
-  // l'utilisateur pouvait cliquer « Continuer en invité » avant qu'elle
-  // n'apparaisse, puis la modale s'ouvrait PAR-DESSUS l'onboarding et
-  // bloquait le premier clic (défaut reproduit en recette locale).
-  // Un compte qui porte déjà sa langue la referme via `profileLang`.
-  if (!open || profileLang) return null;
+  // Elle ne s'ouvre jamais pendant la restauration de session ni pour une
+  // session déjà authentifiée : sur une première ouverture, un clic invité
+  // peut précéder la fin de l'auth, et une modale ouverte ensuite
+  // recouvrirait l'onboarding (défaut reproduit en recette locale). Elle est
+  // donc rendue dès le premier rendu seulement pour un visiteur non connecté.
+  // Un compte qui porte déjà sa langue la referme aussi via `profileLang`.
+  if (!open || profileLang || authLoading || isAuthenticated) return null;
 
   const closeWithCurrentLanguage = () => {
     // « Plus tard » = choix explicite de garder la langue courante. Sans ce
