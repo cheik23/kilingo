@@ -32,6 +32,7 @@ import { getFlowCopy } from "./i18n.flow";
 import { getValidationCopy } from "./i18n.validation";
 import { getAdultCopy } from "./i18n.adult";
 import { getShadowCopy } from "./i18n.shadow";
+import { getAtlasUiCopy } from "./i18n.atlas";
 import { de as deCore, pt as ptCore, ja as jaCore } from "./i18n.interface";
 import {
   INTERFACE_LANGUAGE_META,
@@ -928,6 +929,11 @@ function applyDictionaryOverlays(): void {
     // La refonte Shadow (sections vidéo / sous-titres / expressions) —
     // neuf langues, repli français pour les six langues africaines.
     mergeInto(dict, getShadowCopy(lang));
+    // Les libellés de la fiche Atlas (sens, exemples, culture) — huit
+    // langues non africaines ; repli français assumé pour les autres.
+    // Le merge DOIT viser atlas.ui : au niveau racine, les clés
+    // s'affichaient littéralement (« ATLAS.UI.SLANG »).
+    mergeInto(dict, { atlas: { ui: getAtlasUiCopy(lang) } });
     for (const key of PRUNED_NAV_KEYS) {
       const nav = dict.nav;
       if (nav && typeof nav === "object") {

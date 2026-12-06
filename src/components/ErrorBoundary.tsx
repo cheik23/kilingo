@@ -26,24 +26,34 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div className="min-h-screen bg-noir p-6 text-ink-2">
-        <div className="mx-auto max-w-xl pt-[12vh]">
+      <div className="min-h-dvh bg-noir p-6 text-ink-2">
+        <div role="alert" className="mx-auto max-w-xl pt-[12vh]">
           {/* Jabari cherche pourquoi ça coince (sprite 2D : zéro WebGL
-              dans un écran d'erreur, c'est le moment le moins adapted. */}
+              dans un écran d'erreur, c'est le moment le moins adapté. */}
           <MascotSprite state="think" className="mb-6 size-16" />
           <p className="font-display text-2xl font-semibold text-gold">
             Une erreur est survenue
           </p>
           <p className="mt-3 break-words text-sm text-ink">
-            Indisponible pour le moment. Recharge la page pour réessayer.
+            Cet écran n'a pas pu se charger. Tes données (profil, session,
+            progression) sont conservées. Réessaie, ou reviens à l'accueil.
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-6 rounded-full bg-gradient-to-r from-gold to-gold-soft px-6 py-2.5 text-sm font-semibold text-black transition-transform active:scale-[0.97]"
-          >
-            Recharger
-          </button>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-full bg-gradient-to-r from-gold to-gold-soft px-6 py-2.5 text-sm font-semibold text-black transition-transform active:scale-[0.97]"
+            >
+              Réessayer
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.assign("/")}
+              className="rounded-full border border-white/15 px-6 py-2.5 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
+            >
+              Retour à l'accueil
+            </button>
+          </div>
         </div>
       </div>
     );

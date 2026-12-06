@@ -681,7 +681,12 @@ export function Atlas() {
   const exampleTranslated = (contextRaw ? headContext.value : headExample.value) ?? undefined;
   const headLangMeta = LANGS.find((l) => l.code === headLang);
   const targetMeta = LANGS.find((l) => l.code === defLang);
-  const defLangName = LANGS.find((l) => l.code === defLang)?.label ?? defLang;
+  // Nom NATIF (English, Français…) : indépendant de la langue d'interface,
+  // contrairement aux libellés français de LANGS (« Anglais »).
+  const defLangName =
+    uiLangMeta(defLang as UiLang)?.native ??
+    LANGS.find((l) => l.code === defLang)?.label ??
+    defLang;
 
   const loading = (loadingDict || loadingContent) && !head;
 
@@ -949,7 +954,7 @@ export function Atlas() {
                 {analysis.correction.changed && (
                   <div className="mt-3 flex flex-wrap items-start gap-2 rounded-xl border border-gold/30 bg-gold/5 px-3.5 py-2.5">
                     <span className="rounded-full bg-gold/15 px-2 py-0.5 font-mono text-[0.5625rem] tracking-wider text-gold uppercase">
-                      Expression corrigée
+                      {t("atlas.ui.corrected")}
                     </span>
                     <p className="min-w-0 flex-1 text-sm text-ink">
                       <span className="font-semibold text-gold">
@@ -979,11 +984,12 @@ export function Atlas() {
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/10 px-3 py-1 text-[0.6875rem] text-gold">
                     <Languages className="size-3.5" />
-                    Langue : {headLangMeta?.flag ?? "🌐"} {langLabel(headLang)}
+                    {t("atlas.ui.language")} : {headLangMeta?.flag ?? "🌐"}{" "}
+                    {langLabel(headLang)}
                   </span>
                   {head?.register && (
                     <span className="rounded-full border border-white/10 px-3 py-1 text-[0.6875rem] text-ink-2">
-                      Registre :{" "}
+                      {t("atlas.ui.register")} :{" "}
                       {registerI18nKey(head.register)
                         ? t(`registers.${registerI18nKey(head.register)}`)
                         : head.register}
@@ -991,22 +997,22 @@ export function Atlas() {
                   )}
                   {head?.region && (
                     <span className="rounded-full border border-white/10 px-3 py-1 text-[0.6875rem] text-ink-2">
-                      Région : {head.region}
+                      {t("atlas.ui.region")} : {head.region}
                     </span>
                   )}
                   {isReference && head?.verified && (
                     <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[0.6875rem] text-emerald-300">
-                      Fiche vérifiée
+                      {t("atlas.ui.verified")}
                     </span>
                   )}
                   {head?.community && (
                     <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[0.6875rem] text-amber-200">
-                      Source communautaire — non vérifiée
+                      {t("atlas.ui.communitySource")}
                     </span>
                   )}
                   {analysis.contextDependent && (
                     <span className="rounded-full border border-white/10 px-3 py-1 text-[0.6875rem] text-ink-2">
-                      Sens dépendant du contexte
+                      {t("atlas.ui.contextDependent")}
                     </span>
                   )}
                 </div>
@@ -1022,7 +1028,8 @@ export function Atlas() {
                 {/* ── RÉSULTAT HORS BASE (dictionnaire dynamique) ────────── */}
                 {!isReference && dyn.status === "loading" && (
                   <p className="mt-5 flex items-center gap-2 text-sm text-ink-3">
-                    <Loader2 className="size-4 animate-spin" /> Recherche élargie pour « {query} »…
+                    <Loader2 className="size-4 animate-spin" />{" "}
+                    {t("atlas.ui.expandedSearch", { query })}
                   </p>
                 )}
                 {dyn.status === "done" && dyn.content && dynRejected && (
@@ -1038,10 +1045,10 @@ export function Atlas() {
                       <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[0.6875rem] text-ink-2">
                         <Globe className="size-3.5" />
                         {dyn.origin === "urban"
-                          ? "Définition communautaire"
+                          ? t("atlas.ui.communityDefinition")
                           : dyn.origin === "translated"
-                            ? "Traduction automatique"
-                            : "Hors base"}
+                            ? t("atlas.ui.automaticTranslation")
+                            : t("atlas.ui.outsideBase")}
                       </span>
                       <button
                         type="button"
@@ -1063,7 +1070,7 @@ export function Atlas() {
                         {/* Définition originale en repli (italique gris). */}
                         {dyn.contentSrc && dyn.content !== dyn.contentSrc && (
                           <p className="mt-1 text-xs italic text-ink-3">
-                            traduction indisponible — original : « {dyn.contentSrc} »
+                            {t("atlas.ui.autoUnavailable")} « {dyn.contentSrc} »
                           </p>
                         )}
                         {isRealSentence(dyn.example) && (
@@ -1075,7 +1082,7 @@ export function Atlas() {
                           </div>
                         )}
                         <p className="mt-2 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                          Source Urban Dictionary — non vérifiée
+                          {t("atlas.ui.unverifiedSource")}
                         </p>
                       </div>
                     ) : (
@@ -1093,17 +1100,22 @@ export function Atlas() {
 
                 {loading ? (
                   <p className="mt-5 flex items-center gap-2 text-sm text-ink-3">
-                    <Loader2 className="size-4 animate-spin" /> Recherche de « {query} »…
+                    <Loader2 className="size-4 animate-spin" />{" "}
+                    {t("atlas.ui.searching", { query })}
                   </p>
                 ) : !head ? (
                   <div className="mt-5 space-y-2">
                     <p className="text-sm text-ink-2">
                       <span className="font-semibold text-ink">
-                        Je n'ai pas de fiche fiable pour « {analysis.corrected || query} ».
+                        {t("atlas.ui.noReliable", {
+                          query: analysis.corrected || query,
+                        })}
                       </span>{" "}
                       {analysis.detection.lang !== "unknown" && (
                         <>
-                          Langue détectée : {langLabel(analysis.detection.lang)}.{" "}
+                          {t("atlas.ui.detectedLanguage", {
+                            lang: langLabel(analysis.detection.lang),
+                          })}{" "}
                         </>
                       )}
                       Essaie une orthographe proche, ou cherche le mot dans une
@@ -1131,17 +1143,23 @@ export function Atlas() {
                   <div className="mt-5 grid gap-x-8 lg:grid-cols-2">
                     <div>
                       {naturalShown && (
-                        <Field label="Traduction naturelle">
+                        <Field label={t("atlas.ui.naturalTranslation")}>
                           <span className="text-base font-medium text-gold">
                             {naturalShown}
                           </span>
                           <span className="mt-1 block font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                            vers {targetMeta?.flag ?? "🌐"} {defLangName}
+                            {t("atlas.ui.to")} {targetMeta?.flag ?? "🌐"} {defLangName}
                           </span>
                         </Field>
                       )}
 
-                      <Field label={isReference ? "Sens réel" : "Définition"}>
+                      <Field
+                        label={
+                          isReference
+                            ? t("atlas.ui.realMeaning")
+                            : t("atlas.ui.definition")
+                        }
+                      >
                         {headMeaning.loading ? (
                           <span className="flex items-center gap-2 text-sm text-ink-3">
                             <Loader2 className="size-3.5 animate-spin" />
@@ -1159,35 +1177,35 @@ export function Atlas() {
                           normWord(headMeaning.value ?? "") ===
                             normWord(head.meaning) && (
                             <span className="mt-1 block text-xs italic text-ink-3">
-                              traduction automatique indisponible — original : «{" "}
+                              {t("atlas.ui.autoUnavailable")} «{" "}
                               {head.meaning} »
                             </span>
                           )}
                         {head.literal && (
                           <span className="mt-1 block text-xs italic text-ink-3">
-                            littéralement : « {head.literal} »
+                            {t("atlas.ui.literally")} : « {head.literal} »
                           </span>
                         )}
                       </Field>
 
                       {contextualShown && (
-                        <Field label="Explication contextuelle">
+                        <Field label={t("atlas.ui.contextual")}>
                           {contextualShown}
                         </Field>
                       )}
 
-                      <Field label="Prononciation">
+                      <Field label={t("atlas.ui.pronunciation")}>
                         <span className="flex flex-wrap items-center gap-2">
                           <SpeakButton text={head.expression} language={headLang} />
                           <span className="text-xs text-ink-3">
-                            Écoute la prononciation, puis répète à voix haute.
+                            {t("atlas.ui.pronunciationHint")}
                           </span>
                         </span>
                       </Field>
                     </div>
 
                     <div>
-                      <Field label="Exemples">
+                      <Field label={t("atlas.ui.examples")}>
                         {isReference && (head.examples?.length ?? 0) > 0 ? (
                           <span className="space-y-2">
                             {head.examples!.slice(0, 2).map((ex, i) => (
@@ -1213,20 +1231,20 @@ export function Atlas() {
                                 </span>
                               ) : (
                                 <span className="block text-[0.6875rem] text-ink-3">
-                                  traduction de l'exemple indisponible
+                                  {t("atlas.ui.exampleUnavailable")}
                                 </span>
                               )
                             )}
                           </span>
                         ) : (
                           <span className="text-ink-3">
-                            Aucun exemple disponible pour ce terme.
+                            {t("atlas.ui.noExample")}
                           </span>
                         )}
                       </Field>
 
                       {(head.variants?.length ?? 0) > 0 && (
-                        <Field label="Variantes">
+                        <Field label={t("atlas.ui.variants")}>
                           <span className="flex flex-wrap gap-1.5">
                             {head.variants!.map((variant) => {
                               const known = findAtlasReference(variant);
@@ -1253,12 +1271,12 @@ export function Atlas() {
                       )}
 
                       {head.origin && (
-                        <Field label="Origine">
+                        <Field label={t("atlas.ui.origin")}>
                           <span className="text-sm text-ink-2">{head.origin}</span>
                         </Field>
                       )}
 
-                      <Field label="Expressions">
+                      <Field label={t("atlas.ui.expressions")}>
                         {expressions.length > 0 ? (
                           <span className="flex flex-wrap gap-1.5">
                             {expressions.slice(0, 6).map((row) => (
@@ -1274,12 +1292,12 @@ export function Atlas() {
                           </span>
                         ) : (
                           <span className="text-ink-3">
-                            Aucune expression associée pour le moment.
+                            {t("atlas.ui.noExpression")}
                           </span>
                         )}
                       </Field>
 
-                      <Field label="Argot & registre">
+                      <Field label={t("atlas.ui.slangRegister")}>
                         {head.register || slangs.length > 0 ? (
                           <span className="flex flex-wrap items-center gap-2">
                             {head.register && (
@@ -1296,13 +1314,15 @@ export function Atlas() {
                             )}
                             {slangs.length > 0 && (
                               <span className="text-xs text-ink-3">
-                                {slangs.length} terme(s) d'argot dans les résultats
+                                {t("atlas.ui.slangCount", {
+                                  count: slangs.length,
+                                })}
                               </span>
                             )}
                           </span>
                         ) : (
                           <span className="text-ink-3">
-                            Registre standard — pas d'argot identifié.
+                            {t("atlas.ui.standardRegister")}
                           </span>
                         )}
                       </Field>
@@ -1319,7 +1339,7 @@ export function Atlas() {
                       ) && (
                         <div className="mt-5 border-t border-white/5 pt-3">
                           <p className="mb-3 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                            Contexte culturel
+                            {t("atlas.ui.culturalContext")}
                           </p>
                           <ExpressionCultureBlock
                             expression={head.expression}
@@ -1339,7 +1359,7 @@ export function Atlas() {
               {words.length > 0 && (
                 <section>
                   <h3 className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-                    Mots
+                    {t("atlas.ui.words")}
                   </h3>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {words.map((row) => (
@@ -1360,7 +1380,7 @@ export function Atlas() {
               {expressions.length > 0 && (
                 <section>
                   <h3 className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-                    Expressions
+                    {t("atlas.ui.expressions")}
                   </h3>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {expressions.map((row) => (
@@ -1381,7 +1401,7 @@ export function Atlas() {
               {slangs.length > 0 && (
                 <section>
                   <h3 className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-                    Slang
+                    {t("atlas.ui.slang")}
                   </h3>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {slangs.map((row) => (

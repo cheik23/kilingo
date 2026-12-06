@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import {
   SUPPORTED_UI_LANGS,
+  translateFor,
   uiLangMeta,
   useI18n,
   type UiLang,
@@ -35,7 +36,9 @@ export function InterfaceLanguageSettings() {
     if (result.reason === "failed") {
       toast.error(t("common.uiLangChangeFailed"));
     } else {
-      toast.success(t("common.uiLangSaved"));
+      // Le toast doit parler la langue QU'ON VIENT DE CHOISIR, pas celle du
+      // rendu précédent : `t` est encore fermé sur l'ancienne langue ici.
+      toast.success(translateFor(code, "common.uiLangSaved"));
     }
   };
 
