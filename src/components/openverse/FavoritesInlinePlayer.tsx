@@ -4,6 +4,7 @@ import { api } from "@/convex/_generated/api";
 import { Heart, Loader2 } from "lucide-react";
 import { AudioPlayer } from "./Players";
 import type { Content } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    FAVORIS — mini-lecteur inline
@@ -51,8 +52,7 @@ export function FavoritesInlinePlayer({ items }: { items: Content[] }) {
   if (!docs) {
     return (
       <div className="ln-card flex items-center gap-2 p-4 text-sm text-ink-3">
-        <Loader2 className="size-4 animate-spin" /> Préparation de l'écoute…
-      </div>
+        <Loader2 className="size-4 animate-spin" /> {" "}{tx("Préparation de l'écoute…")}{" "}</div>
     );
   }
 
@@ -62,7 +62,7 @@ export function FavoritesInlinePlayer({ items }: { items: Content[] }) {
     <section className="ln-card mt-4 p-4">
       <p className="mb-3 flex items-center gap-2 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
         <Heart className="size-3 text-gold" />
-        Écouter tes favoris — {index + 1} sur {tracks.length}
+        {" "}{tx("Écouter tes favoris —")}{" "}{index + 1} {" "}{tx("sur")}{" "}{tracks.length}
       </p>
       <AudioPlayer
         key={current.key}

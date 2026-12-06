@@ -28,6 +28,7 @@ import { AlertTriangle, ExternalLink, Loader2, Sparkles } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { tx } from "@/lib/i18n.screen";
 
 /** Route officielle du studio (pas l'ancienne `/iframe` de l'overlay). */
 const STUDIO_URL =
@@ -58,8 +59,7 @@ function StudioSkeleton() {
         <div className="-mt-3 h-20 w-28 animate-pulse rounded-t-[3rem] bg-gradient-to-b from-gold/35 to-transparent" />
       </div>
       <p className="animate-pulse text-sm text-ink-3">
-        Chargement du studio…
-      </p>
+        {" "}{tx("Chargement du studio…")}{" "}</p>
     </div>
   );
 }

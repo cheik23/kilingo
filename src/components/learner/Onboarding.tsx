@@ -17,6 +17,7 @@ import {
 } from "@/lib/onboardingPersistence";
 import { isLanguageCapError } from "@/lib/premiumLimits";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 
 const INTERESTS = [
   "Séries & films",
@@ -137,15 +138,11 @@ export function Onboarding() {
         {step === 0 && (
           <div>
             <p className="font-mono text-xs tracking-widest text-gold uppercase">
-              Étape 1 / 2
-            </p>
+              {" "}{tx("Étape 1 / 2")}{" "}</p>
             <h2 className="mt-2 font-display text-3xl font-semibold">
-              Choisis ton focus
-            </h2>
+              {" "}{tx("Choisis ton focus")}{" "}</h2>
             <p className="mt-2 text-sm text-ink-2">
-              2 langues maximum en focus actif — les autres resteront en
-              maintenance passive.
-            </p>
+              {" "}{tx("2 langues maximum en focus actif — les autres resteront en maintenance passive.")}{" "}</p>
             <div className="mt-7 space-y-2.5">
               {LANGUAGES.map((l) => {
                 const isActive = selected.includes(l.code);
@@ -194,15 +191,11 @@ export function Onboarding() {
         {step === 1 && (
           <div>
             <p className="font-mono text-xs tracking-widest text-gold uppercase">
-              Étape 2 / 2
-            </p>
+              {" "}{tx("Étape 2 / 2")}{" "}</p>
             <h2 className="mt-2 font-display text-3xl font-semibold">
-              Ton lifestyle
-            </h2>
+              {" "}{tx("Ton lifestyle")}{" "}</h2>
             <p className="mt-2 text-sm text-ink-2">
-              Personnalise le contenu : l'argot que tu verras sera lié à ce que
-              tu aimes.
-            </p>
+              {" "}{tx("Personnalise le contenu : l'argot que tu verras sera lié à ce que tu aimes.")}{" "}</p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               {INTERESTS.map((name) => {
                 const on = interests.includes(name);
@@ -229,7 +222,7 @@ export function Onboarding() {
               className="ln-glow mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3.5 font-semibold text-noir transition-all hover:-translate-y-0.5 disabled:opacity-50"
             >
               <Sparkles className="size-4" />
-              {saving ? "Préparation…" : "Lancer mon premier jour"}
+              {saving ? tx("Préparation…") : tx("Lancer mon premier jour")}
             </button>
             <button
               type="button"

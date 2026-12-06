@@ -7,6 +7,7 @@ import { ScrambleHeading } from "@/components/fx/text";
 import { cn, friendlyError } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import type { HubMedia } from "@/components/media/MediaRoomView";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Media Hub — Musique : recherche iTunes structurée (artistes / titres
@@ -119,14 +120,14 @@ function AudioPreview({ src }: { src: string }) {
 
   if (!usable) {
     return (
-      <span title="Preview 30 s indisponible" className="inline-flex items-center gap-2">
+      <span title={tx("Preview 30 s indisponible")} className="inline-flex items-center gap-2">
         <span
           aria-disabled
           className="flex size-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/10 text-ink-3/60"
         >
           <Play className="size-4" />
         </span>
-        <span className="font-mono text-[0.625rem] text-ink-3">sans preview</span>
+        <span className="font-mono text-[0.625rem] text-ink-3">{tx("sans preview")}</span>
       </span>
     );
   }
@@ -175,8 +176,8 @@ function AudioPreview({ src }: { src: string }) {
             el.pause();
           }
         }}
-        aria-label={playing ? "Pause" : "Écouter l'aperçu de 30 secondes"}
-        title={broken ? "Preview 30 s indisponible" : undefined}
+        aria-label={playing ? tx("Pause") : tx("Écouter l'aperçu de 30 secondes")}
+        title={broken ? tx("Preview 30 s indisponible") : undefined}
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold transition-colors hover:bg-gold/25 disabled:cursor-not-allowed disabled:opacity-50"
         disabled={broken}
       >
@@ -455,8 +456,8 @@ export function MusicTab({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Une chanson, un artiste…"
-            aria-label="Rechercher une chanson"
+            placeholder={tx("Une chanson, un artiste…")}
+            aria-label={tx("Rechercher une chanson")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -472,8 +473,8 @@ export function MusicTab({
       {!results && !searching && (
         <EmptyState
           icon={<Music className="size-6 text-gold" />}
-          title="Cherche un morceau à décortiquer"
-          hint="Aperçus de 30 s gratuits, transcription + argot en un clic."
+          title={tx("Cherche un morceau à décortiquer")}
+          hint={tx("Aperçus de 30 s gratuits, transcription + argot en un clic.")}
           suggestions={MUSIC_SUGGESTIONS}
           onSuggestion={(s) => void doSearch(s)}
         />
@@ -490,7 +491,7 @@ export function MusicTab({
       {results && !hasResults && !searching && (
         <EmptyState
           icon={<Music className="size-6 text-ink-3" />}
-          title="Aucun résultat"
+          title={tx("Aucun résultat")}
           hint="Vérifie l'orthographe ou essaie un autre artiste."
           suggestions={MUSIC_SUGGESTIONS}
           onSuggestion={(s) => void doSearch(s)}
@@ -523,14 +524,12 @@ export function MusicTab({
 
       {/* ── CHARTS RÉELS (Deezer) — état d'accueil quand aucune recherche ── */}
       {!results && !searching && (
-        <section aria-label="Charts réels">
+        <section aria-label={tx("Charts réels")}>
           <p className="mb-2 flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-            <Flame className="size-3.5" /> Charts réels — classement Deezer
-          </p>
+            <Flame className="size-3.5" /> {" "}{tx("Charts réels — classement Deezer")}{" "}</p>
           {chartError ? (
             <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">
-              Charts indisponibles pour le moment — réessaie dans un instant.
-            </p>
+              {" "}{tx("Charts indisponibles pour le moment — réessaie dans un instant.")}{" "}</p>
           ) : chart === null ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2, 3].map((i) => (
@@ -566,14 +565,14 @@ export function MusicTab({
                     {al.previewUrl ? (
                       <AudioPreview src={al.previewUrl} />
                     ) : (
-                      <span title="Preview 30 s indisponible" className="inline-flex items-center gap-2">
+                      <span title={tx("Preview 30 s indisponible")} className="inline-flex items-center gap-2">
                         <span
                           aria-disabled
                           className="flex size-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/10 text-ink-3/60"
                         >
                           <Play className="size-4" />
                         </span>
-                        <span className="font-mono text-[0.625rem] text-ink-3">sans preview</span>
+                        <span className="font-mono text-[0.625rem] text-ink-3">{tx("sans preview")}</span>
                       </span>
                     )}
                     {al.trackId ? (
@@ -741,14 +740,14 @@ export function MusicTab({
                   {t.previewUrl ? (
                     <AudioPreview src={t.previewUrl} />
                   ) : (
-                    <span title="Preview 30 s indisponible" className="inline-flex items-center gap-2">
+                    <span title={tx("Preview 30 s indisponible")} className="inline-flex items-center gap-2">
                       <span
                         aria-disabled
                         className="flex size-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/10 text-ink-3/60"
                       >
                         <Play className="size-4" />
                       </span>
-                      <span className="font-mono text-[0.625rem] text-ink-3">sans preview</span>
+                      <span className="font-mono text-[0.625rem] text-ink-3">{tx("sans preview")}</span>
                     </span>
                   )}
                   <button
@@ -838,8 +837,7 @@ export function MusicTab({
           </div>
           {decadeAlbums.length === 0 && (
             <p className="py-4 text-center text-xs text-ink-3">
-              Aucun album de cette décennie dans les résultats.
-            </p>
+              {" "}{tx("Aucun album de cette décennie dans les résultats.")}{" "}</p>
           )}
         </section>
       )}

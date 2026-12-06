@@ -17,6 +17,7 @@ import { EmptyState } from "./MediaHubView";
 import { BookDetail, type BookDetailInput } from "./BookDetail";
 import type { UiLang } from "@/lib/i18n";
 import type { HubMedia } from "@/components/media/MediaRoomView";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Livres (Open Library + Gutenberg) et Talk (podcasts + radio).
@@ -36,7 +37,7 @@ function LangSelect({ value, onChange }: { value: string; onChange: (v: string) 
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      aria-label="Langue du média"
+      aria-label={tx("Langue du média")}
       className="rounded-lg border border-white/10 bg-noir px-3 py-2 text-xs text-ink focus:border-gold/60 focus:outline-none"
     >
       {LANGS.map((l) => (
@@ -152,16 +153,14 @@ function ReaderView({
       )}
       {!loading && !entry && (
         <p className="text-center text-xs text-ink-3">
-          Clique un mot pour sa définition.
-        </p>
+          {" "}{tx("Clique un mot pour sa définition.")}{" "}</p>
       )}
 
       <button
         onClick={onAnalyzeChapter}
         className="w-full rounded-xl bg-gradient-to-r from-gold-strong to-gold py-2.5 text-sm font-medium text-noir"
       >
-        Analyser ce chapitre
-      </button>
+        {" "}{tx("Analyser ce chapitre")}{" "}</button>
     </div>
   );
 }
@@ -325,8 +324,7 @@ export function BooksTab({
             onClick={() => setEmbed(null)}
             className="text-xs text-ink-3 hover:text-gold"
           >
-            ← Retour aux résultats
-          </button>
+            {" "}{tx("← Retour aux résultats")}{" "}</button>
         </div>
       ) : (
         <>
@@ -342,8 +340,8 @@ export function BooksTab({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Un livre… (ex : Sherlock Holmes, Dracula)"
-                aria-label="Rechercher un livre"
+                placeholder={tx("Un livre… (ex : Sherlock Holmes, Dracula)")}
+                aria-label={tx("Rechercher un livre")}
                 className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
               />
             </div>
@@ -360,7 +358,7 @@ export function BooksTab({
           {!ol && !gb && !searching && (
             <EmptyState
               icon={<BookOpen className="size-6 text-gold" />}
-              title="Lis et analyse des livres"
+              title={tx("Lis et analyse des livres")}
               hint="Texte intégral à lire et à traduire ici."
               suggestions={["Sherlock Holmes", "Dracula", "Alice in Wonderland"]}
             />
@@ -377,8 +375,7 @@ export function BooksTab({
           {gb && gb.length > 0 && (
             <div>
               <p className="mb-2 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-                Texte intégral — lisible ici
-              </p>
+                {" "}{tx("Texte intégral — lisible ici")}{" "}</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {gb.map((b, i) => (
                   <div
@@ -399,8 +396,7 @@ export function BooksTab({
                         onClick={() => void analyzeChapter()}
                         className="w-full rounded-lg border border-gold/30 py-1.5 text-[0.625rem] text-gold/80 hover:bg-gold/10"
                       >
-                        Analyser (après lecture)
-                      </button>
+                        {" "}{tx("Analyser (après lecture)")}{" "}</button>
                     </div>
                   </div>
                 ))}
@@ -411,8 +407,7 @@ export function BooksTab({
           {googleBooks && googleBooks.length > 0 && (
             <div>
               <p className="mb-2 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-                Couvertures réelles — Google Books 2000–2026
-              </p>
+                {" "}{tx("Couvertures réelles — Google Books 2000–2026")}{" "}</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {googleBooks.map((b, i) => (
                   <div
@@ -445,7 +440,7 @@ export function BooksTab({
                         });
                       }
                     }}
-                    title="Voir la fiche traduite"
+                    title={tx("Voir la fiche traduite")}
                     className="ln-stagger-item flex cursor-pointer flex-col rounded-2xl border border-white/5 bg-noir-2 p-3 transition-colors hover:border-gold/40 focus:outline-none focus-visible:border-gold"
                     style={{ "--ln-i": Math.min(i, 11) } as React.CSSProperties}
                   >
@@ -477,8 +472,7 @@ export function BooksTab({
                         onClick={(e) => e.stopPropagation()}
                         className="mt-2 w-full rounded-lg bg-gold/15 py-1.5 text-center text-xs text-gold transition-colors hover:bg-gold/25"
                       >
-                        Aperçu
-                      </a>
+                        {" "}{tx("Aperçu")}{" "}</a>
                     )}
                   </div>
                 ))}
@@ -489,8 +483,7 @@ export function BooksTab({
           {ol && ol.length > 0 && (
             <div>
               <p className="mb-2 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-                Catalogue & prêts légaux
-              </p>
+                {" "}{tx("Catalogue & prêts légaux")}{" "}</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {ol.map((b) => (
                   <div
@@ -521,7 +514,7 @@ export function BooksTab({
           {(ol ?? []).length === 0 && (gb ?? []).length === 0 && !searching && (ol !== null || gb !== null) && (
             <EmptyState
               icon={<BookOpen className="size-6 text-ink-3" />}
-              title="Aucun livre trouvé"
+              title={tx("Aucun livre trouvé")}
               hint="Essaie un titre ou un auteur en anglais."
             />
           )}
@@ -530,8 +523,7 @@ export function BooksTab({
             onClick={() => fileRef.current?.click()}
             className="w-full rounded-xl border border-dashed border-white/10 py-3 text-xs text-ink-2 hover:border-gold/40 hover:text-gold"
           >
-            Ou uploade ton propre .txt / .md
-          </button>
+            {" "}{tx("Ou uploade ton propre .txt / .md")}{" "}</button>
           <input
             ref={fileRef}
             type="file"
@@ -565,14 +557,14 @@ function StreamButton({ src, label }: { src: string; label: string }) {
   const usable = Boolean(src && src.trim() && /^https?:\/\//i.test(src.trim()));
   if (!usable) {
     return (
-      <span title="Flux indisponible" className="inline-flex items-center gap-2">
+      <span title={tx("Flux indisponible")} className="inline-flex items-center gap-2">
         <span
           aria-disabled
           className="flex size-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/10 text-ink-3/60"
         >
           <Play className="size-3.5" />
         </span>
-        <span className="font-mono text-[0.625rem] text-ink-3">sans flux</span>
+        <span className="font-mono text-[0.625rem] text-ink-3">{tx("sans flux")}</span>
       </span>
     );
   }
@@ -758,8 +750,8 @@ export function TalkTab({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Un podcast… (ex : true crime, business anglais)"
-              aria-label="Rechercher un podcast"
+              placeholder={tx("Un podcast… (ex : true crime, business anglais)")}
+              aria-label={tx("Rechercher un podcast")}
               className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
             />
           </div>
@@ -801,8 +793,7 @@ export function TalkTab({
             )}
             {!loadingEp && episodes.length === 0 && (
               <p className="py-6 text-center text-sm text-ink-3">
-                Aucun épisode avec audio trouvé dans ce flux.
-              </p>
+                {" "}{tx("Aucun épisode avec audio trouvé dans ce flux.")}{" "}</p>
             )}
             {episodes.map((ep, i) => (
               <div
@@ -834,7 +825,7 @@ export function TalkTab({
             {!podcasts && !searching && (
               <EmptyState
                 icon={<Headphones className="size-6 text-gold" />}
-                title="Le cœur argot : podcasts de la rue"
+                title={tx("Le cœur argot : podcasts de la rue")}
                 hint="Écoute en streaming depuis l'hébergeur d'origine, transcription courte gratuite."
                 suggestions={["true crime", "street interviews", "business anglais"]}
               />
@@ -849,7 +840,7 @@ export function TalkTab({
             {podcasts && podcasts.length === 0 && !searching && (
               <EmptyState
                 icon={<Headphones className="size-6 text-ink-3" />}
-                title="Aucun podcast trouvé"
+                title={tx("Aucun podcast trouvé")}
                 hint="Essaie en anglais pour plus de résultats."
               />
             )}
@@ -893,8 +884,8 @@ export function TalkTab({
           <input
             value={radioQ}
             onChange={(e) => setRadioQ(e.target.value)}
-            placeholder="Genre, ville, langue…"
-            aria-label="Rechercher une radio"
+            placeholder={tx("Genre, ville, langue…")}
+            aria-label={tx("Rechercher une radio")}
             className="h-9 flex-1 rounded-lg border border-white/10 bg-noir px-3 text-xs text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
           <button

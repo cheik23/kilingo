@@ -72,6 +72,7 @@ import {
   useI18n,
   type UiLang,
 } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 import { useInterfaceLanguageChoice } from "./useInterfaceLanguage";
 import { cn } from "@/lib/utils";
 import { soundEngine } from "@/lib/soundEngine";
@@ -493,7 +494,7 @@ function AppShellInner() {
           <NavList isAdmin={isAdmin} />
         </nav>
         <p className="border-t border-white/5 px-5 py-4 text-[0.6875rem] leading-relaxed text-ink-3">
-          Don't study the culture. Live it.
+          {tx("N'étudie pas la culture. Vis-la.")}
         </p>
       </aside>
 

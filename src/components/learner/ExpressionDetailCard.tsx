@@ -11,6 +11,7 @@ import {
   type SlangCulture,
   type SlangLevel,
 } from "@/data/slang-culture";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    FICHE D'EXPRESSION ENRICHIE — expression, sens, contexte culturel
@@ -126,7 +127,7 @@ export function ExpressionCultureBlock({
         </CultureLine>
       )}
       {level && (
-        <CultureLine icon={Signal} label="Niveau de langue">
+        <CultureLine icon={Signal} label={tx("Niveau de langue")}>
           <LevelBadge level={level.level} source={level.source} />
         </CultureLine>
       )}
@@ -186,12 +187,11 @@ export function ExpressionDetailCard({
       {meaning && (
         <p className="mt-3 border-t border-white/5 pt-3 text-sm leading-relaxed text-ink-2">
           <span className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-            Définition
-          </span>
+            {" "}{tx("Définition")}{" "}</span>
           <span className="mt-1 block font-medium text-gold">{meaning}</span>
           {literal && (
             <span className="mt-0.5 block text-xs text-ink-3 italic">
-              littéralement : « {literal} »
+              {" "}{tx("littéralement : «")}{" "}{literal} »
             </span>
           )}
         </p>

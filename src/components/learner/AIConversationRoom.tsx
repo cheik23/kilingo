@@ -38,6 +38,7 @@ import { Card3D } from "@/components/fx/Card3D";
 import { RpmHead } from "@/components/fx/RpmHead";
 import { PronunciationCheck } from "./PronunciationCheck";
 import type { LanguageCode } from "@/convex/languages";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    CONVERSATION IA (Phase 3/4) — personnages + scénarios + corrections
@@ -663,8 +664,8 @@ function ConversationHome({
                   // sur un verrouillé elle dit aussi comment l'ouvrir.
                   title={
                     c.locked
-                      ? `${c.description} · ${t("premium.characters.tooltip")}`
-                      : c.description
+                      ? `${tx(c.description)} · ${t("premium.characters.tooltip")}`
+                      : tx(c.description)
                   }
                   className={cn(
                     "ln-card flex h-full w-full flex-col items-start p-3 text-left transition-colors hover:border-gold/50",
@@ -681,7 +682,7 @@ function ConversationHome({
                   <span data-card3d-depth="40" className="text-2xl">{c.avatar}</span>
                   <span data-card3d-depth="20" className="mt-1 text-sm font-semibold text-ink">{c.name}</span>
                   <span className="line-clamp-2 text-[0.6875rem] text-ink-3">
-                    {c.description}
+                    {tx(c.description)}
                   </span>
                   <span className="mt-1 font-mono text-[0.5625rem] tracking-widest text-gold/70 uppercase">
                     {c.register}
@@ -763,14 +764,14 @@ function ConversationHome({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-ink">{s.title}</span>
+                  <span className="text-sm font-semibold text-ink">{tx(s.title)}</span>
                   <DifficultyStars level={s.difficulty} />
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-[0.6875rem] text-ink-3">
-                  {s.description}
+                  {tx(s.description)}
                 </p>
                 <p className="mt-1 line-clamp-1 font-mono text-[0.5625rem] tracking-wider text-gold/60 uppercase">
-                  {t("conv.objectives")}: {s.objectives.join(" · ")}
+                  {t("conv.objectives")}: {s.objectives.map((o) => tx(o)).join(" · ")}
                 </p>
               </button>
             ))}
@@ -878,7 +879,7 @@ function Briefing({
           </span>
           <div className="min-w-0">
             <p className="font-display text-xl font-bold text-ink">
-              {scenario.title}
+              {tx(scenario.title)}
             </p>
             <p className="text-xs text-ink-3">
               {character.name} · {character.register}
@@ -893,7 +894,7 @@ function Briefing({
           <Compass className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
           <span>
             {t("conv.briefing.lead", { character: character.name })}{" "}
-            {scenario.description}
+            {tx(scenario.description)}
           </span>
         </p>
 
@@ -1181,7 +1182,7 @@ function ChatRoom({
     <div className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-6">
       {achievements?.items.find((item) => item.achievementId === "actor-5") && (
         <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs text-ink-2">
-          <span>🎭 Plus que <strong className="text-gold">{Math.max(0, 5 - (achievements.items.find((item) => item.achievementId === "actor-5")?.progress ?? 0))} conversations</strong> pour Acteur Né</span>
+          <span>{tx("🎭 Plus que")}{" "}<strong className="text-gold">{Math.max(0, 5 - (achievements.items.find((item) => item.achievementId === "actor-5")?.progress ?? 0))} conversations</strong> {" "}{tx("pour Acteur Né")}</span>
           <span className="font-mono text-[0.625rem] text-ink-3">{achievements.items.find((item) => item.achievementId === "actor-5")?.progress ?? 0}/5</span>
         </div>
       )}

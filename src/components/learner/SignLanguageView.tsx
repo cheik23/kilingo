@@ -17,6 +17,7 @@ import {
 
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 import { cn } from "@/lib/utils";
 import { PlaceHeader } from "@/components/fx/PlaceHeader";
 
@@ -288,7 +289,7 @@ function SignSheet({
                       : "border-white/10 text-ink-2 hover:border-white/25",
                   )}
                 >
-                  {label}
+                  {tx(label)}
                 </button>
               ))}
             </div>
@@ -525,7 +526,7 @@ export function SignLanguageView() {
                   : "border-white/10 text-ink-2 hover:border-white/25",
               )}
             >
-              {item.label} · {item.count}
+              {tx(item.label)} · {item.count}
             </button>
           ))}
         </div>

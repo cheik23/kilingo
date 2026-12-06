@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { shouldUse3D } from "@/lib/perf";
 import { soundEngine } from "@/lib/soundEngine";
 import { RpmAvatarStudio } from "./RpmAvatarStudio";
+import { tx } from "@/lib/i18n.screen";
 
 /* Le lecteur GLB reste un chunk séparé : three.js n'entre dans le bundle
    que si l'utilisateur possède réellement un avatar 3D. */
@@ -425,7 +426,7 @@ function Studio({ layout, onClose }: { layout: "desktop" | "mobile"; onClose: ()
           <p className="mt-1 text-xs text-ink-3">{t("customization.currentLook")}</p>
           <div className="mt-4 rounded-(--radius-md) border border-gold/25 bg-gold/8 px-4 py-3">
             <p className="font-display text-2xl font-bold text-gold">{data?.gems ?? 0} 💎</p>
-            <p className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">{t("space.gems")}</p>
+            <p className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">{t(tx("space.gems"))}</p>
           </div>
           <Button onClick={onClose} className="mt-4 w-full bg-gradient-to-r from-gold-strong to-gold text-noir">
             {t("customization.done")}

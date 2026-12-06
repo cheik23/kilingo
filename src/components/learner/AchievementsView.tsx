@@ -30,6 +30,7 @@ import { Confetti, CountUp } from "@/components/fx/rewards";
 import { coinTrailFrom } from "@/components/fx/coinTrail";
 import { PlaceHeader } from "@/components/fx/PlaceHeader";
 import { ProgressRing } from "@/components/analytics/ProgressRing";
+import { tx } from "@/lib/i18n.screen";
 
 /* MODULE 4 — la scène 3D du déblocage vit dans un chunk séparé : three.js
    n'est téléchargé qu'à l'ouverture réelle d'un succès. `fallback` garde
@@ -107,7 +108,7 @@ function CompletionModal({ title, body, onClose }: { title: string; body: string
         <motion.div ref={cardRef} initial={reduced ? { opacity: 0 } : { rotateY: 180, opacity: 0 }} animate={reduced ? { opacity: 1 } : { rotateY: 0, opacity: 1 }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} style={{ transformPerspective: 1400 }} className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-gold/35 bg-noir-2 p-8 text-center shadow-[0_0_90px_rgba(212,165,116,0.2)]">
           {/* LOT H — 80 confettis or/noir à l'ouverture du succès. */}
           <Confetti pieces={80} />
-          <button type="button" onClick={onClose} aria-label="Fermer" className="absolute end-4 top-4 p-1 text-ink-3 hover:text-ink"><X className="size-4" /></button>
+          <button type="button" onClick={onClose} aria-label={tx("Fermer")} className="absolute end-4 top-4 p-1 text-ink-3 hover:text-ink"><X className="size-4" /></button>
           {/* MODULE 4 — trophée 3D (rotation + confettis 3D + flash) ; repli
               2D emoji si le 3D est indisponible. */}
           <Suspense
@@ -116,7 +117,7 @@ function CompletionModal({ title, body, onClose }: { title: string; body: string
                 animate={reduced ? undefined : { scale: [1, 1.12, 1], rotate: [0, 4, -4, 0] }}
                 transition={{ repeat: Infinity, duration: 1.8 }}
                 className="text-6xl"
-                aria-label="trophée"
+                aria-label={tx("trophée")}
               >
                 <Trophy className="size-12 text-yellow-400" />
               </motion.div>
@@ -137,7 +138,7 @@ function CompletionModal({ title, body, onClose }: { title: string; body: string
           <p className="mt-4 font-mono text-[0.625rem] tracking-[0.25em] text-gold uppercase">Achievement</p>
           <div className="mt-2 flex items-center gap-2">
             <Trophy className="size-5 text-yellow-400" />
-            <span className="text-xs text-ink-3">déblocage</span>
+            <span className="text-xs text-ink-3">{tx("déblocage")}</span>
           </div>
           <h2 className="mt-2 font-display text-2xl font-bold text-ink">{title}</h2>
           <p className="mt-2 text-sm text-ink-2">{body}</p>
@@ -233,8 +234,8 @@ export function AchievementsView() {
         actions={
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:min-w-[370px]">
             <div className="rounded-2xl border border-gold/25 bg-gold/10 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">{t("achievements.unlocked")}</p><p className="mt-1 font-display text-3xl font-bold text-gold"><CountUp value={completed} /><span className="text-base text-ink-3">/{total}</span></p></div>
-            <div className="rounded-2xl border border-white/8 bg-noir/70 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">XP gagnés</p><p className="mt-1 font-display text-2xl font-bold"><CountUp value={data?.summary.xpEarned ?? 0} prefix="+" /></p></div>
-            <div className="rounded-2xl border border-white/8 bg-noir/70 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">Gems gagnés</p><p className="mt-1 font-display text-2xl font-bold text-gold"><CountUp value={data?.summary.gemsEarned ?? 0} prefix="+" /></p></div>
+            <div className="rounded-2xl border border-white/8 bg-noir/70 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">{tx("XP gagnés")}</p><p className="mt-1 font-display text-2xl font-bold"><CountUp value={data?.summary.xpEarned ?? 0} prefix="+" /></p></div>
+            <div className="rounded-2xl border border-white/8 bg-noir/70 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">{tx("Gems gagnés")}</p><p className="mt-1 font-display text-2xl font-bold text-gold"><CountUp value={data?.summary.gemsEarned ?? 0} prefix="+" /></p></div>
           </div>
         }
       />
@@ -248,14 +249,14 @@ export function AchievementsView() {
         />
         <div className="min-w-0 flex-1 space-y-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-ink">Collection en cours</h2>
+            <h2 className="font-display text-lg font-semibold text-ink">{tx("Collection en cours")}</h2>
             <p className="mt-0.5 text-xs text-ink-3">
               {data === undefined
-                ? "Chargement du catalogue…"
-                : `${completed} succès débloqué${completed > 1 ? "s" : ""} · ${total - completed} à débloquer`}
+                ? tx("Chargement du catalogue…")
+                : `${completed} ${tx("succès débloqué")} · ${total - completed} ${tx("à débloquer")}`}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par état">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={tx("Filtrer par état")}>
             {STATUSES.map((option) => (
               <button
                 key={option.key}
@@ -269,7 +270,7 @@ export function AchievementsView() {
                     : "border-white/10 text-ink-2 hover:border-gold/30 hover:text-gold",
                 )}
               >
-                {option.label}
+                {tx(option.label)}
               </button>
             ))}
           </div>
@@ -287,23 +288,20 @@ export function AchievementsView() {
         <div className="ln-card flex min-h-52 flex-col items-center justify-center rounded-2xl p-8 text-center">
           <Award className="size-9 text-gold/60" />
           <p className="mt-3 font-display text-lg font-semibold text-ink">
-            Catalogue de succès vide sur ce déploiement
-          </p>
+            {" "}{tx("Catalogue de succès vide sur ce déploiement")}{" "}</p>
           <p className="mt-1 max-w-md text-sm text-ink-3">
-            Les succès sont définis côté serveur (mutation d'amorçage idempotente). Dès que le
-            catalogue est chargé, la collection s'affiche ici — aucune progression n'est perdue.
-          </p>
+            {" "}{tx("Les succès sont définis côté serveur (mutation d'amorçage idempotente). Dès que le catalogue est chargé, la collection s'affiche ici — aucune progression n'est perdue.")}{" "}</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="ln-card flex min-h-52 flex-col items-center justify-center rounded-2xl p-8 text-center">
           <Award className="size-9 text-gold/60" />
           <p className="mt-3 font-display text-lg font-semibold text-ink">
-            {status === "unlocked" ? "Aucun succès débloqué ici" : "Tout est déjà débloqué ici"}
+            {status === "unlocked" ? tx("Aucun succès débloqué ici") : tx("Tout est déjà débloqué ici")}
           </p>
           <p className="mt-1 max-w-md text-sm text-ink-3">
             {status === "unlocked"
-              ? "Change de famille ou repasse en « Tous » pour voir ce qu'il te reste à accomplir."
-              : "Chaque succès de ce filtre est acquis. Change de filtre pour en trouver d'autres."}
+              ? tx("Change de famille ou repasse en « Tous » pour voir ce qu'il te reste à accomplir.")
+              : tx("Chaque succès de ce filtre est acquis. Change de filtre pour en trouver d'autres.")}
           </p>
         </div>
       ) : filter === "all" ? (
@@ -379,7 +377,7 @@ export function AchievementsView() {
                     onClick={() => setExpanded((prev) => ({ ...prev, [key]: true }))}
                     className="w-full rounded-xl border border-white/10 py-2.5 text-xs text-ink-2 transition-colors hover:border-gold/35 hover:text-gold"
                   >
-                    Voir les {group.length - shownItems.length} autres « {t(label)} »
+                    {" "}{tx("Voir les")}{" "}{group.length - shownItems.length} autres « {t(label)} »
                   </button>
                 )}
                 {open && group.length > SECTION_PREVIEW && (
@@ -388,7 +386,7 @@ export function AchievementsView() {
                     onClick={() => setExpanded((prev) => ({ ...prev, [key]: false }))}
                     className="w-full rounded-xl border border-white/10 py-2.5 text-xs text-ink-2 transition-colors hover:border-gold/35 hover:text-gold"
                   >
-                    Replier « {t(label)} »
+                    {tx("Replier «")} {t(label)} »
                   </button>
                 )}
               </section>
@@ -445,17 +443,17 @@ function AchievementCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
           onOpen();
         }
       }}
-      aria-label={`${item.title} — ${t("achievements.titles.progress")}: ${item.progress}/${item.target}`}
+      aria-label={`${tx(item.title)} — ${t("achievements.titles.progress")}: ${item.progress}/${item.target}`}
     >
       {item.completed && <span className="absolute end-4 top-4 flex size-6 items-center justify-center rounded-full bg-gold text-noir"><Check className="size-4" /></span>}
       {!item.completed && <span className="absolute end-4 top-4 flex size-6 items-center justify-center rounded-full border border-white/10 bg-noir/80 text-ink-3"><Lock className="size-3.5" /></span>}
       {/* Le rang de rareté vit avec le compteur, pas en ligne avec le titre :
           sur une carte de 13rem il ne laissait au titre qu'une trentaine de
           pixels de large. */}
-      <div className="flex items-start gap-3"><span className={cn("shrink-0", !item.completed && "grayscale opacity-55")}><Icon className="size-7 text-gold" aria-hidden /></span><div className="min-w-0 flex-1"><h2 title={item.title} className="truncate font-display text-lg font-semibold text-ink">{item.title}</h2><p title={item.description} className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-3">{item.description}</p></div></div>
+      <div className="flex items-start gap-3"><span className={cn("shrink-0", !item.completed && "grayscale opacity-55")}><Icon className="size-7 text-gold" aria-hidden /></span><div className="min-w-0 flex-1"><h2 title={tx(item.title)} className="truncate font-display text-lg font-semibold text-ink">{tx(item.title)}</h2><p title={tx(item.description)} className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-3">{tx(item.description)}</p></div></div>
       <div className="mt-5 flex items-center justify-between gap-2 font-mono text-[0.625rem] text-ink-3"><span className="flex min-w-0 items-center gap-2"><span className={cn("shrink-0 rounded-full border px-1.5 py-0.5 text-[0.5rem] uppercase", item.tier === "gold" ? "border-gold/40 text-gold" : item.tier === "silver" ? "border-slate-300/35 text-slate-200" : "border-orange-400/35 text-orange-300")}>{item.tier}</span><span className="truncate">{item.progress}/{item.target}</span></span><span className="shrink-0">{item.completed ? t("achievements.completed") : item.progress === 0 ? t("achievements.notStarted") : `${percent}%`}</span></div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/8"><motion.div initial={{ width: 0 }} animate={{ width: `${percent}%` }} transition={{ duration: 0.6 }} className="h-full rounded-full bg-gradient-to-r from-gold-strong to-gold" /></div>
-      <div className="mt-4 flex items-center justify-between border-t border-white/6 pt-3 text-[0.6875rem] text-ink-3"><span className="flex items-center gap-1"><Award className="size-3.5 text-gold" /> +{item.reward.xp} XP · +{item.reward.gems} gems</span>{item.completed && <span className="flex items-center gap-1 text-gold"><Check className="size-3.5" aria-hidden /> {t("achievements.rewardClaimed")} <ChevronRight className="size-3" /></span>}</div>
+      <div className="mt-4 flex items-center justify-between border-t border-white/6 pt-3 text-[0.6875rem] text-ink-3"><span className="flex items-center gap-1"><Award className="size-3.5 text-gold" /> +{item.reward.xp} XP · +{item.reward.gems} {" "}{tx("gems")}</span>{item.completed && <span className="flex items-center gap-1 text-gold"><Check className="size-3.5" aria-hidden /> {t("achievements.rewardClaimed")} <ChevronRight className="size-3" /></span>}</div>
     </article>
   );
 }
@@ -468,23 +466,23 @@ function AchievementDetail({ item, onClose, onShare }: { item: Item; onClose: ()
     <AnimatePresence>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] flex items-center justify-center bg-noir/95 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onClick={onClose}>
         <motion.article initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative w-full max-w-md rounded-3xl border border-gold/35 bg-noir-2 p-7 shadow-[0_0_90px_rgba(212,165,116,0.2)]" onClick={(event) => event.stopPropagation()}>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="absolute end-4 top-4 p-1 text-ink-3 hover:text-ink"><X className="size-4" /></button>
+          <button type="button" onClick={onClose} aria-label={tx("Fermer")} className="absolute end-4 top-4 p-1 text-ink-3 hover:text-ink"><X className="size-4" /></button>
           <div className="flex items-start gap-4">
             <span className={cn("shrink-0", !item.completed && "grayscale opacity-60")}><Icon className="size-11 text-gold" aria-hidden /></span>
             <div>
               <p className="font-mono text-[0.5625rem] uppercase tracking-[0.22em] text-gold">{item.completed ? t("achievements.titles.completed") : t("achievements.titles.locked")}</p>
-              <h2 className="mt-1 font-display text-2xl font-bold">{item.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-2">{item.description}</p>
+              <h2 className="mt-1 font-display text-2xl font-bold">{tx(item.title)}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">{tx(item.description)}</p>
             </div>
           </div>
           <div className="mt-6 flex items-center justify-between font-mono text-[0.625rem] text-ink-3"><span>{t("achievements.titles.progress")}</span><span>{item.progress}/{item.target} · {percent}%</span></div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-gradient-to-r from-gold-strong to-gold" style={{ width: `${percent}%` }} /></div>
-          <button type="button" onClick={onShare} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-gold/35 py-2.5 text-sm font-semibold text-gold"><Share2 className="size-4" />Partager</button>
+          <button type="button" onClick={onShare} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-gold/35 py-2.5 text-sm font-semibold text-gold"><Share2 className="size-4" />{tx("Partager")}</button>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-gold/20 bg-gold/8 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">XP</p><p className="mt-1 text-xl font-bold text-gold">+{item.reward.xp}</p></div>
-            <div className="rounded-2xl border border-gold/20 bg-gold/8 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">Gems</p><p className="mt-1 text-xl font-bold text-gold">+{item.reward.gems}</p></div>
+            <div className="rounded-2xl border border-gold/20 bg-gold/8 p-4"><p className="font-mono text-[0.5625rem] uppercase tracking-widest text-ink-3">{tx("Gems")}</p><p className="mt-1 text-xl font-bold text-gold">+{item.reward.gems}</p></div>
           </div>
-          <button type="button" onClick={onClose} className="mt-6 w-full rounded-xl bg-gradient-to-r from-gold-strong to-gold py-3 font-semibold text-noir">Fermer</button>
+          <button type="button" onClick={onClose} className="mt-6 w-full rounded-xl bg-gradient-to-r from-gold-strong to-gold py-3 font-semibold text-noir">{tx("Fermer")}</button>
         </motion.article>
       </motion.div>
     </AnimatePresence>

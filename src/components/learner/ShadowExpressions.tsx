@@ -19,6 +19,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ExpressionDetailCard } from "./ExpressionDetailCard";
 import { PronunciationCheck } from "./PronunciationCheck";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    SECTION « EXPRESSIONS » DE SHADOW
@@ -161,8 +162,7 @@ export function ShadowExpressions({
         <div className="border-t border-white/5 px-3 pt-3 pb-3">
           {hits.length === 0 ? (
             <p className="px-1 py-4 text-center text-sm text-ink-3">
-              Aucune expression d'argot repérée dans ce média.
-            </p>
+              {" "}{tx("Aucune expression d'argot repérée dans ce média.")}{" "}</p>
           ) : (
             <>
               <label className="relative block">
@@ -226,7 +226,7 @@ export function ShadowExpressions({
                             aria-expanded={ficheOpen === hit.expression}
                             className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[0.6875rem] font-medium text-ink-2 transition-colors hover:border-gold/30 hover:text-gold"
                           >
-                            <BookOpen className="size-3" /> {t("shadow.fiche")}
+                            <BookOpen className="size-3" /> {t(tx("shadow.fiche"))}
                           </button>
                           <button
                             type="button"
@@ -294,8 +294,7 @@ export function ShadowExpressions({
       {!open && hits.length === 0 && (
         <p className="border-t border-white/5 px-4 py-2 text-[0.6875rem] text-ink-3">
           <Sparkles className="me-1 inline size-3" aria-hidden />
-          Aucune expression d'argot repérée dans ce média.
-        </p>
+          {" "}{tx("Aucune expression d'argot repérée dans ce média.")}{" "}</p>
       )}
     </section>
   );

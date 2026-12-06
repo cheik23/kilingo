@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { attachMediaClock } from "@/lib/mediaClock";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Lecteurs Shadow — fichier uploadé (audio/vidéo) + texte collé.
@@ -212,7 +213,7 @@ export function ShadowTransport({
           type="button"
           onClick={onToggle}
           disabled={!hasMedia}
-          aria-label={playing ? t("shadow.pause") : t("shadow.play")}
+          aria-label={playing ? t(tx("shadow.pause")) : t("shadow.play")}
           className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-soft text-noir transition-transform active:scale-95 disabled:opacity-40"
         >
           {buffering ? (
@@ -274,7 +275,7 @@ export function ShadowTransport({
                   type="button"
                   onClick={onMute}
                   disabled={!hasMedia}
-                  aria-label={muted ? t("shadow.unmute") : t("shadow.volume")}
+                  aria-label={muted ? t("shadow.unmute") : t(tx("shadow.volume"))}
                   className="flex size-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-gold disabled:opacity-30"
                 >
                   {muted || volume === 0 ? (
@@ -291,7 +292,7 @@ export function ShadowTransport({
                   value={muted ? 0 : volume}
                   onChange={(e) => onVolume(Number(e.target.value))}
                   disabled={!hasMedia}
-                  aria-label={t("shadow.volume")}
+                  aria-label={t(tx("shadow.volume"))}
                   // Le volume reste accessible au pouce dès 320 px ; seul le
                   // libellé de vitesse se resserre, jamais le contrôle.
                   className="block w-12 accent-gold disabled:opacity-40 min-[380px]:w-14"
@@ -611,7 +612,7 @@ export function UploadedPlayer({
               <Volume2 className="size-7 text-gold" />
             </div>
             <p className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
-              {playing ? "lecture en cours" : "audio prêt"}
+              {playing ? tx("lecture en cours") : tx("audio prêt")}
             </p>
           </div>
         )}
@@ -643,8 +644,7 @@ export function UploadedPlayer({
               }}
               className="rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-medium text-gold transition-colors hover:bg-gold/10"
             >
-              Réessayer
-            </button>
+              {" "}{tx("Réessayer")}{" "}</button>
           </div>
         )}
       </div>

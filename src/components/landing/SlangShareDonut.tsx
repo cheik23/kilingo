@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { LANGUAGES } from "@/convex/languages";
 import { useOptionalQuery } from "@/lib/optionalQuery";
 import { api } from "@/convex/_generated/api";
+import { tx } from "@/lib/i18n.screen";
 /* ═══════════════════════════════════════════════════════════════════
    RÉPARTITION DE LA BASE D'ARGOT PAR LANGUE
 
@@ -155,11 +156,9 @@ export default function SlangShareDonut() {
       <ul className="w-full flex-1 space-y-2">
         <li className="pb-2">
           <h3 className="font-display text-lg font-semibold">
-            Répartition de la base d'argot
-          </h3>
+            {" "}{tx("Répartition de la base d'argot")}{" "}</h3>
           <p className="mt-1 text-xs text-ink-3">
-            Expressions servies par langue — mesure réelle, pas une promesse.
-          </p>
+            {" "}{tx("Expressions servies par langue — mesure réelle, pas une promesse.")}{" "}</p>
         </li>
         {data?.slices.map((s, i) => (
           <li key={s.code}>

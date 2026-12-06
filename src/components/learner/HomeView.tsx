@@ -28,6 +28,7 @@ import { GrainOverlay, MotifBackdrop } from "@/components/fx/motifs";
 import { Card3D } from "@/components/fx/Card3D";
 import { Scroll3D } from "@/components/fx/Scroll3D";
 import { MascotStage, useMascotSafe } from "@/components/three/MascotProvider";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    ACCUEIL — « LA PLACE » (bento grid)
@@ -113,8 +114,8 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
 
   /** Les trois gestes du quotidien — petites cartes du bento. */
   const QUICK = [
-    { icon: Clapperboard, label: "Shadow un contenu", view: "shadow", motif: "kente" as const },
-    { icon: Layers, label: "Réviser mon deck", view: "review", motif: "halftone" as const },
+    { icon: Clapperboard, label: tx("Shadow un contenu"), view: "shadow", motif: "kente" as const },
+    { icon: Layers, label: tx("Réviser mon deck"), view: "review", motif: "halftone" as const },
     { icon: Compass, label: "Atlas & recherche", view: "discover", motif: "adinkra" as const },
   ];
 
@@ -151,7 +152,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
             <span className="flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/10 px-3.5 py-1.5 text-sm text-gold">
               <Flame className="size-4" aria-hidden />
               <CountUp value={streak} />
-              <span className="text-ink-2">jours de streak</span>
+              <span className="text-ink-2">{tx("jours de streak")}</span>
             </span>
           </div>
         </section>
@@ -168,27 +169,23 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                 </span>
                 <div>
                   <p className="font-mono text-[0.625rem] tracking-[0.22em] text-gold uppercase">
-                    Défi du jour
-                  </p>
+                    {" "}{tx("Défi du jour")}{" "}</p>
                   <h2 className="mt-1 font-display text-xl font-semibold">
-                    30 secondes pour garder le cap.
-                  </h2>
+                    {" "}{tx("30 secondes pour garder le cap.")}{" "}</h2>
                   <p className="mt-1 text-sm text-ink-2">
-                    Une expression, une réponse, une récompense immédiate.
-                  </p>
+                    {" "}{tx("Une expression, une réponse, une récompense immédiate.")}{" "}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 {dailyChallenge && !dailyChallenge.completedAt && dailyUrgent && (
                   <span className="font-mono text-xs font-semibold text-terracotta-ink">
-                    Expire dans {dailyHours}h
+                    {" "}{tx("Expire dans")}{" "}{dailyHours}h
                   </span>
                 )}
                 {dailyChallenge?.completedAt ? (
                   <span className="flex items-center gap-1.5 rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-sm font-semibold text-gold">
                     <Check className="size-4" aria-hidden />
-                    Complété
-                  </span>
+                    {" "}{tx("Complété")}{" "}</span>
                 ) : (
                   <button
                     type="button"
@@ -196,7 +193,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                     disabled={!dailyChallenge}
                     className="rounded-lg bg-gradient-to-r from-gold-strong to-gold px-4 py-2.5 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-50"
                   >
-                    {dailyChallenge ? "Jouer" : "Préparation…"}
+                    {dailyChallenge ? "Jouer" : tx("Préparation…")}
                   </button>
                 )}
               </div>
@@ -212,12 +209,10 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
             <MotifBackdrop variant="kente" opacity={0.05} />
             <div className="relative z-10">
               <p data-card3d-depth="25" className="font-mono text-[0.625rem] tracking-[0.22em] text-ink-3 uppercase">
-                Ta langue
-              </p>
+                {" "}{tx("Ta langue")}{" "}</p>
               {focus.length === 0 ? (
                 <p className="mt-3 text-sm text-ink-2">
-                  Aucune langue en focus — ouvre « Focus » pour en choisir.
-                </p>
+                  {" "}{tx("Aucune langue en focus — ouvre « Focus » pour en choisir.")}{" "}</p>
               ) : (
                 focus.slice(0, 2).map((l) => {
                   const meta = LANGUAGES.find((x) => x.code === l.language);
@@ -240,8 +235,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                         />
                       </div>
                       <p className="mt-2 font-mono text-[0.625rem] text-ink-3">
-                        {l.cards} cartes · {l.due} à revoir
-                      </p>
+                        {l.cards} cartes · {l.due} {" "}{tx("à revoir")}{" "}</p>
                       {languageIsComingSoon(l.language) && (
                         <p className="mt-2 flex items-start gap-2 rounded-lg border border-gold/25 bg-gold/[0.07] px-2.5 py-2 text-[0.6875rem] leading-snug text-ink-2">
                           <Info className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
@@ -291,8 +285,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs">
           <span className="flex items-center gap-2 text-ink-2">
             <MessagesSquare className="size-4 text-gold" aria-hidden />
-            Plus que <strong className="text-gold">{Math.max(0, 500 - (yoruba.progress ?? 0))} expressions</strong> pour Maître du Yoruba
-          </span>
+            {" "}{tx("Plus que")}{" "}<strong className="text-gold">{Math.max(0, 500 - (yoruba.progress ?? 0))} expressions</strong> {" "}{tx("pour Maître du Yoruba")}{" "}</span>
           <span className="font-mono text-[0.625rem] text-ink-3">{yoruba.progress ?? 0}/500</span>
         </section>
       )}
@@ -330,7 +323,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                 <div className="mt-5 grid grid-cols-3 gap-2 text-center">
                   {[
                     [l.cards, "Cartes"],
-                    [l.due, "À revoir"],
+                    [l.due, tx("À revoir")],
                     [l.minutes, "Minutes"],
                   ].map(([value, label]) => (
                     <div key={String(label)} className="rounded-lg border border-white/5 bg-noir/50 py-2.5">
@@ -348,14 +341,13 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                     className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold to-gold-soft py-2.5 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"
                   >
                     <Layers className="size-4" aria-hidden />
-                    Réviser {l.due > 0 ? `(${l.due})` : ""}
+                    {" "}{tx("Réviser")}{" "}{l.due > 0 ? `(${l.due})` : ""}
                   </button>
                   <button
                     onClick={() => onNavigate("discover")}
                     className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                   >
-                    Découvrir
-                  </button>
+                    {" "}{tx("Découvrir")}{" "}</button>
                 </div>
               </motion.div>
             );
@@ -389,7 +381,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
                   </div>
                   <button
                     onClick={() => startSleep(l.language)}
-                    title="Lancer un mini SleepShadow"
+                    title={tx("Lancer un mini SleepShadow")}
                     className="rounded-lg border border-white/10 p-2 text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                   >
                     <Moon className="size-4" aria-hidden />
@@ -408,8 +400,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="flex items-center gap-1.5 font-mono text-xs tracking-widest text-gold uppercase">
-                <Sparkles className="size-3.5" aria-hidden /> Expression du jour
-              </p>
+                <Sparkles className="size-3.5" aria-hidden /> {" "}{tx("Expression du jour")}{" "}</p>
               <div className="mt-3 flex items-center gap-3">
                 <p className="font-display text-3xl italic">{daily.expression}</p>
                 <SpeakButton text={daily.expression} language={daily.language} />
@@ -450,8 +441,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
             <Upload className="size-5" aria-hidden />
           </span>
           <span className="text-sm text-ink-2">
-            Apporte un fichier, un lien ou un texte — on s'occupe du reste.
-          </span>
+            {" "}{tx("Apporte un fichier, un lien ou un texte — on s'occupe du reste.")}{" "}</span>
         </button>
       </div>
     </div>

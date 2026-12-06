@@ -38,6 +38,7 @@ import { LEAGUE_LABELS, type RankingEntry } from "@/components/analytics/leagues
 import { TrendIndicator } from "@/components/analytics/TrendIndicator";
 import { PlaceHeader } from "@/components/fx/PlaceHeader";
 import { cn } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    CLASSEMENT — global ou entre filleuls, sur trois fenêtres.
@@ -109,7 +110,7 @@ function Podium({ entries }: { entries: RankingEntry[] }) {
   const tones = ["#c0c8d0", "#d4af37", "#cd7f32"];
 
   return (
-    <div className="grid grid-cols-3 items-end gap-3" aria-label="Podium du top 3">
+    <div className="grid grid-cols-3 items-end gap-3" aria-label={tx("Podium du top 3")}>
       {order.map((entry) => {
         const position = entry.rank;
         return (
@@ -210,7 +211,7 @@ export function RankingDashboard() {
       current: false,
     }));
     const live = livePoint
-      ? [{ label: "En cours", rank: livePoint.rank, xp: livePoint.xp, current: true }]
+      ? [{ label: tx("En cours"), rank: livePoint.rank, xp: livePoint.xp, current: true }]
       : [];
     return [...finalized, ...live];
   }, [history, livePoint]);
@@ -245,27 +246,22 @@ export function RankingDashboard() {
       <div className="mx-auto max-w-6xl space-y-6">
         <PlaceHeader
           place="leaderboard"
-          title="Classement"
+          title={tx("Classement")}
           icon={Trophy}
           motif="kente"
-          description="Global · par semaine, par mois ou depuis le début"
+          description={tx("Global · par semaine, par mois ou depuis le début")}
         />
         <section className="ln-card rounded-xl border-white/5 p-8 text-center">
           <Info className="mx-auto size-9 text-gold/60" aria-hidden />
           <h2 className="mt-4 font-display text-xl font-semibold text-ink">
-            Classement indisponible pour le moment
-          </h2>
+            {" "}{tx("Classement indisponible pour le moment")}{" "}</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-ink-2">
-            Le serveur ne fournit pas encore cette vue du classement
-            {scope === "friends" ? " (filleuls)" : ""}. Ton XP et ta ligue restent enregistrés :
-            ils réapparaîtront dès la prochaine mise à jour du backend.
-          </p>
+            {" "}{tx("Le serveur ne fournit pas encore cette vue du classement")}{" "}{scope === "friends" ? " (filleuls)" : ""}{tx(". Ton XP et ta ligue restent enregistrés : ils réapparaîtront dès la prochaine mise à jour du backend.")}{" "}</p>
           <Link
             to="/app/dashboard"
             className="mt-5 inline-block rounded-xl border border-gold/35 px-4 py-2.5 text-sm font-semibold text-gold"
           >
-            Voir mon tableau de bord
-          </Link>
+            {" "}{tx("Voir mon tableau de bord")}{" "}</Link>
         </section>
       </div>
     );
@@ -275,19 +271,19 @@ export function RankingDashboard() {
     <div className="mx-auto max-w-6xl space-y-6">
       <PlaceHeader
         place="leaderboard"
-        title="Classement"
+        title={tx("Classement")}
         icon={Trophy}
         motif="kente"
         description={
           scope === "global"
-            ? "XP réellement gagné sur la fenêtre choisie, toutes ligues confondues"
-            : "Toi et tes filleuls rattachés à ton code de parrainage"
+            ? tx("XP réellement gagné sur la fenêtre choisie, toutes ligues confondues")
+            : tx("Toi et tes filleuls rattachés à ton code de parrainage")
         }
         actions={
           <div className="flex flex-col items-stretch gap-2 sm:items-end">
             <div
               role="group"
-              aria-label="Portée du classement"
+              aria-label={tx("Portée du classement")}
               className="flex gap-1 rounded-xl border border-white/8 bg-noir/60 p-1"
             >
               {SCOPE_LABELS.map((option) => {
@@ -307,14 +303,14 @@ export function RankingDashboard() {
                     )}
                   >
                     <Icon className="size-3.5" aria-hidden />
-                    {option.label}
+                    {tx(option.label)}
                   </button>
                 );
               })}
             </div>
             <div
               role="group"
-              aria-label="Période du classement"
+              aria-label={tx("Période du classement")}
               className="flex gap-1 rounded-xl border border-white/8 bg-noir/60 p-1"
             >
               {PERIOD_LABELS.map((option) => (
@@ -330,7 +326,7 @@ export function RankingDashboard() {
                       : "text-ink-3 hover:bg-white/5 hover:text-ink",
                   )}
                 >
-                  {option.label}
+                  {tx(option.label)}
                 </button>
               ))}
             </div>
@@ -341,10 +337,8 @@ export function RankingDashboard() {
       {legacyActive && (
         <p className="flex items-start gap-2 rounded-xl border border-gold/15 bg-gold/5 px-4 py-3 text-xs text-ink-2">
           <Info className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
-          Vue hebdomadaire servie par le classement existant : les fenêtres <strong>Ce mois</strong>{" "}
-          et <strong>Tout</strong>, ainsi que le classement entre filleuls, s'activeront avec la
-          prochaine mise à jour du backend.
-        </p>
+          {" "}{tx("Vue hebdomadaire servie par le classement existant : les fenêtres")}{" "}<strong>{tx("Ce mois")}</strong>{" "}
+          et <strong>{tx("Tout")}</strong>{tx(", ainsi que le classement entre filleuls, s'activeront avec la prochaine mise à jour du backend.")}{" "}</p>
       )}
 
       {/* ── Ma position ─────────────────────────────────────────────── */}
@@ -356,16 +350,16 @@ export function RankingDashboard() {
             </span>
             <div>
               <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-                Ma position · {PERIOD_LABELS.find((p) => p.key === period)?.label}
+                {" "}{tx("Ma position ·")}{" "}{tx(PERIOD_LABELS.find((p) => p.key === period)?.label ?? "")}
               </p>
               <p className="mt-1 font-display text-3xl font-bold text-ink">
-                {my === null || my.xp === 0 ? "Non classé" : `#${my.rank}`}
+                {my === null || my.xp === 0 ? tx("Non classé") : `#${my.rank}`}
                 <span className="ms-2 font-mono text-xs font-normal text-ink-3">
                   {my === null
                     ? "—"
                     : my.xp === 0
-                      ? `aucun XP sur cette fenêtre · ${my.participants} classé(s)`
-                      : `sur ${my.participants} classé(s)`}
+                      ? `${tx("aucun XP sur cette fenêtre")} · ${my.participants} ${tx("classé(s)")}`
+                      : tx("sur {n} classé(s)", { n: my.participants })}
                 </span>
               </p>
             </div>
@@ -374,8 +368,7 @@ export function RankingDashboard() {
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div>
               <dt className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">
-                XP gagné
-              </dt>
+                {" "}{tx("XP gagné")}{" "}</dt>
               <dd className="mt-1 font-mono text-xl font-bold text-gold tabular-nums">
                 {(my?.xp ?? 0).toLocaleString("fr-FR")}
               </dd>
@@ -394,7 +387,7 @@ export function RankingDashboard() {
               </dt>
               <dd className="mt-1 flex items-center gap-2">
                 {my?.previousRank == null ? (
-                  <span className="text-xs text-ink-3">pas de période précédente</span>
+                  <span className="text-xs text-ink-3">{tx("pas de période précédente")}</span>
                 ) : (
                   <TrendIndicator delta={my.rankDelta} suffix=" pl." invert />
                 )}
@@ -406,9 +399,7 @@ export function RankingDashboard() {
         {scope === "friends" && (
           <p className="mt-4 flex items-start gap-2 border-t border-white/8 pt-3 text-xs text-ink-3">
             <Users className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
-            Le classement « Mes filleuls » ne contient que les comptes rattachés à ton code de
-            parrainage. Invite quelqu'un depuis la page Inviter pour l'y voir apparaître.
-          </p>
+            {" "}{tx("Le classement « Mes filleuls » ne contient que les comptes rattachés à ton code de parrainage. Invite quelqu'un depuis la page Inviter pour l'y voir apparaître.")}{" "}</p>
         )}
       </section>
 
@@ -418,7 +409,7 @@ export function RankingDashboard() {
             <Award className="size-4 text-gold" aria-hidden />
             Top 10
           </h2>
-          {active && <span className="font-mono text-[0.625rem] text-ink-3">{entries.length} classé(s)</span>}
+          {active && <span className="font-mono text-[0.625rem] text-ink-3">{entries.length} {" "}{tx("classé(s)")}</span>}
         </div>
 
         {active === undefined ? (
@@ -431,12 +422,11 @@ export function RankingDashboard() {
           <div className="mt-4 flex flex-col items-center py-10 text-center">
             <Trophy className="size-9 text-gold/60" aria-hidden />
             <p className="mt-3 font-display text-lg font-semibold text-ink">
-              Aucun XP sur cette fenêtre
-            </p>
+              {" "}{tx("Aucun XP sur cette fenêtre")}{" "}</p>
             <p className="mt-1 max-w-md text-sm text-ink-3">
               {scope === "friends"
-                ? "Ni toi ni tes filleuls n'avez gagné d'XP sur cette période : lance une session pour ouvrir le classement."
-                : "Personne n'a encore gagné d'XP sur cette fenêtre. Une session, une révision ou une conversation suffisent."}
+                ? tx("Ni toi ni tes filleuls n'avez gagné d'XP sur cette période : lance une session pour ouvrir le classement.")
+                : tx("Personne n'a encore gagné d'XP sur cette fenêtre. Une session, une révision ou une conversation suffisent.")}
             </p>
           </div>
         ) : (
@@ -464,7 +454,7 @@ export function RankingDashboard() {
       {/* ── Visualisations ─────────────────────────────────────────── */}
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
-          title="Évolution de mon rang"
+          title={tx("Évolution de mon rang")}
           subtitle={
             history === undefined
               ? undefined
@@ -472,27 +462,23 @@ export function RankingDashboard() {
                 ? `Meilleur rang : #${history.bestRank} · ${history.points.length} semaine(s) finalisée(s)`
                 : history.current !== null
                   ? `Aucune semaine finalisée : seul le rang live de la semaine en cours (#${history.current.rank}) est connu`
-                  : "Aucune semaine finalisée ni XP sur la semaine en cours"
+                  : tx("Aucune semaine finalisée ni XP sur la semaine en cours")
           }
         >
           {historyRead.unavailable ? (
             <p className="text-sm text-ink-3">
-              Historique indisponible pour le moment : le serveur ne fournit pas encore la
-              lecture semaine par semaine.
-            </p>
+              {" "}{tx("Historique indisponible pour le moment : le serveur ne fournit pas encore la lecture semaine par semaine.")}{" "}</p>
           ) : history === undefined ? (
             <Loading className="h-52" />
           ) : historyData.length === 0 ? (
             <p className="text-sm text-ink-3">
-              Aucune semaine finalisée pour l'instant : ton rang apparaîtra ici dimanche soir, à la
-              clôture de la semaine ISO.
-            </p>
+              {" "}{tx("Aucune semaine finalisée pour l'instant : ton rang apparaîtra ici dimanche soir, à la clôture de la semaine ISO.")}{" "}</p>
           ) : (
             <div
               className="h-52"
               role="img"
               aria-label={`Courbe de mon rang par semaine : ${historyData
-                .map((point) => `${point.label} rang ${point.rank}`)
+                .map((point) => `${tx(point.label)} rang ${point.rank}`)
                 .join(", ")}.`}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -543,13 +529,13 @@ export function RankingDashboard() {
         </ChartCard>
 
         <ChartCard
-          title="Répartition des scores"
+          title={tx("Répartition des scores")}
           subtitle="XP de la fenêtre, du 1er au 10e"
         >
           {active === undefined ? (
             <Loading className="h-52" />
           ) : top.length === 0 ? (
-            <p className="text-sm text-ink-3">Rien à comparer sur cette fenêtre.</p>
+            <p className="text-sm text-ink-3">{tx("Rien à comparer sur cette fenêtre.")}</p>
           ) : (
             <div
               className="h-52"
@@ -607,8 +593,8 @@ export function RankingDashboard() {
         </ChartCard>
 
         <ChartCard
-          title="Mes catégories dominantes"
-          subtitle="Succès réellement débloqués, par famille"
+          title={tx("Mes catégories dominantes")}
+          subtitle={tx("Succès réellement débloqués, par famille")}
           className="lg:col-span-2"
         >
           {categories === null ? (
@@ -616,16 +602,14 @@ export function RankingDashboard() {
           ) : categories.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-ink-3">
               <Sparkles className="size-4 text-gold" aria-hidden />
-              Aucun succès débloqué pour l'instant — les catégories apparaîtront ici dès le premier
-              badge.
-            </p>
+              {" "}{tx("Aucun succès débloqué pour l'instant — les catégories apparaîtront ici dès le premier badge.")}{" "}</p>
           ) : (
             <div className="flex flex-wrap items-center gap-8">
               <div
                 className="h-52 w-52 shrink-0"
                 role="img"
                 aria-label={`Diagramme circulaire de mes succès débloqués : ${categories
-                  .map((entry) => `${entry.label} ${entry.count}`)
+                  .map((entry) => `${tx(entry.label)} ${entry.count}`)
                   .join(", ")}.`}
               >
                 <ResponsiveContainer width="100%" height="100%">
@@ -667,7 +651,7 @@ export function RankingDashboard() {
                         aria-hidden
                       />
                       <Icon className="size-4 shrink-0 text-ink-3" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-ink">{entry.label}</span>
+                      <span className="min-w-0 flex-1 truncate text-ink">{tx(entry.label)}</span>
                       <span className="font-mono text-xs text-ink-3 tabular-nums">
                         {entry.count} · {Math.round((entry.count / total) * 100)} %
                       </span>
@@ -682,10 +666,7 @@ export function RankingDashboard() {
 
       <p className="flex items-start gap-3 rounded-2xl border border-gold/15 bg-gold/5 p-4 text-xs leading-relaxed text-ink-2">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-        Chaque semaine ISO, l'XP gagné est finalisé dans une ligue : les 20 % les mieux classés
-        montent, les 20 % les moins actifs descendent (sous réserve d'atteindre le seuil d'XP de la
-        ligue supérieure). Le classement se réinitialise chaque lundi.
-      </p>
+        {" "}{tx("Chaque semaine ISO, l'XP gagné est finalisé dans une ligue : les 20 % les mieux classés montent, les 20 % les moins actifs descendent (sous réserve d'atteindre le seuil d'XP de la ligue supérieure). Le classement se réinitialise chaque lundi.")}{" "}</p>
     </div>
   );
 }

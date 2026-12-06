@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    BADGE DE SUCCÈS — icône, titre, description, progression.
@@ -84,7 +85,7 @@ export function AchievementBadge({
         </div>
         <div className="mt-1.5 flex items-center justify-between font-mono text-[0.625rem] text-ink-3">
           <span className="tabular-nums">
-            {item.completed ? "Débloqué" : `${item.progress} / ${item.target}`}
+            {item.completed ? tx("Débloqué") : `${item.progress} / ${item.target}`}
           </span>
           <span className="tabular-nums">
             {item.completed && item.completedAt
@@ -113,7 +114,7 @@ export function AchievementBadge({
       type="button"
       onClick={() => onOpen(item)}
       className={shell}
-      aria-label={`${item.title} — ${item.completed ? "débloqué" : `${item.progress} sur ${item.target}`}`}
+      aria-label={`${item.title} — ${item.completed ? tx("débloqué") : `${item.progress} sur ${item.target}`}`}
     >
       {content}
     </button>

@@ -50,6 +50,7 @@ import { TrendIndicator } from "@/components/analytics/TrendIndicator";
 import { useChartPalette } from "@/components/analytics/chartTheme";
 import { cn } from "@/lib/utils";
 import { languageIsComingSoon } from "@/data/contentLanguages";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    TABLEAU DE BORD — données réelles Convex (aucune constante de démo).
@@ -274,7 +275,7 @@ export function StatsDashboard() {
       } pays pleins${
         languageIsComingSoon(selectedLang) ? ` · ${t("soon.title")}` : ""
       }`
-    : "Sélectionne une langue pour voir sa couverture géographique";
+    : tx("Sélectionne une langue pour voir sa couverture géographique");
 
   // Lecture TOLÉRANTE : ces deux fonctions sont récentes — un backend en
   // retard (front déployé avant lui) doit dégrader proprement, jamais faire
@@ -354,7 +355,7 @@ export function StatsDashboard() {
 
   const skillBars = useMemo(() => {
     if (!skills) return null;
-    return SKILL_LABELS.map(({ key, label }) => ({ label, value: skills[key] }));
+    return SKILL_LABELS.map(({ key, label }) => ({ label: tx(label), value: skills[key] }));
   }, [skills]);
 
   /** Avancement moyen des objectifs actifs (0..1) — 0 sans objectif. */
@@ -448,19 +449,14 @@ export function StatsDashboard() {
         <section className="ln-card rounded-xl border-white/5 p-8 text-center">
           <Info className="mx-auto size-9 text-gold/60" aria-hidden />
           <h2 className="mt-4 font-display text-xl font-semibold text-ink">
-            Statistiques indisponibles pour le moment
-          </h2>
+            {" "}{tx("Statistiques indisponibles pour le moment")}{" "}</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-ink-2">
-            Cette vue n'est pas encore disponible. Aucune donnée n'est perdue : tes sessions,
-            cartes et conversations restent intactes et réapparaîtront ici dès que la mise à jour
-            sera terminée.
-          </p>
+            {" "}{tx("Cette vue n'est pas encore disponible. Aucune donnée n'est perdue : tes sessions, cartes et conversations restent intactes et réapparaîtront ici dès que la mise à jour sera terminée.")}{" "}</p>
           <Link
             to="/app/analytics"
             className="mt-5 inline-block rounded-xl border border-gold/35 px-4 py-2.5 text-sm font-semibold text-gold"
           >
-            Voir mes statistiques détaillées
-          </Link>
+            {" "}{tx("Voir mes statistiques détaillées")}{" "}</Link>
         </section>
       </div>
     );
@@ -474,25 +470,20 @@ export function StatsDashboard() {
         <div className="ln-card flex flex-col items-center rounded-xl border-white/5 p-10 text-center">
           <BarChart3 className="size-10 text-gold/60" />
           <h2 className="mt-4 font-display text-xl font-semibold text-ink">
-            Commence à pratiquer pour voir tes stats
-          </h2>
+            {" "}{tx("Commence à pratiquer pour voir tes stats")}{" "}</h2>
           <p className="mt-2 max-w-md text-sm text-ink-2">
-            Aucune session enregistrée pour l'instant. Une séance de Shadowing, une révision ou
-            une conversation suffisent : le tableau de bord se remplit tout seul.
-          </p>
+            {" "}{tx("Aucune session enregistrée pour l'instant. Une séance de Shadowing, une révision ou une conversation suffisent : le tableau de bord se remplit tout seul.")}{" "}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link
               to="/app/shadow"
               className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-4 py-2.5 text-sm font-semibold text-noir"
             >
-              Lancer un Shadowing
-            </Link>
+              {" "}{tx("Lancer un Shadowing")}{" "}</Link>
             <Link
               to="/app/memory"
               className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-ink hover:border-gold/40"
             >
-              Réviser mes cartes
-            </Link>
+              {" "}{tx("Réviser mes cartes")}{" "}</Link>
           </div>
         </div>
       </div>
@@ -514,7 +505,7 @@ export function StatsDashboard() {
       {/* ── 1. KPIs ─────────────────────────────────────────────────── */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Temps d'étude"
+          label={tx("Temps d'étude")}
           value={loading ? 0 : formatMinutes(view?.minutesCurrent ?? 0)}
           icon={Clock3}
           trend={view?.minutesTrend}
@@ -529,7 +520,7 @@ export function StatsDashboard() {
           accent
         />
         <StatCard
-          label="Leçons terminées"
+          label={tx("Leçons terminées")}
           value={view?.sessionsCurrent ?? 0}
           icon={BookOpenCheck}
           trend={view?.sessionsTrend}
@@ -541,7 +532,7 @@ export function StatsDashboard() {
           loading={loading}
         />
         <StatCard
-          label="Jours consécutifs"
+          label={tx("Jours consécutifs")}
           value={view?.streakCurrent ?? 0}
           icon={Flame}
           trend={view?.streakTrend}
@@ -554,7 +545,7 @@ export function StatsDashboard() {
           loading={loading}
         />
         <StatCard
-          label="Précision moyenne"
+          label={tx("Précision moyenne")}
           value={`${Math.round((overview?.retention7d ?? 0) * 100)} %`}
           icon={Target}
           trend={null}
@@ -568,15 +559,15 @@ export function StatsDashboard() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-mono text-[0.6875rem] tracking-[0.2em] text-ink-3 uppercase">
-              Activité — {activePeriod.label}
+              {" "}{tx("Activité —")}{" "}{tx(activePeriod.label)}
             </h2>
             {view && (
               <p className="mt-1 text-xs text-ink-3">
-                {view.shadowingCurrent} min de Shadowing · {view.conversationCurrent} min de
+                {view.shadowingCurrent} {tx("min de Shadowing")} · {view.conversationCurrent} {tx("min de")}
                 conversation ·{" "}
                 {view.bestDay && view.bestDay.minutes > 0
                   ? `meilleur jour : ${dayLabel(view.bestDay.date, true)} (${view.bestDay.minutes} min)`
-                  : "aucune minute enregistrée sur la période"}
+                  : tx("aucune minute enregistrée sur la période")}
               </p>
             )}
           </div>
@@ -606,7 +597,7 @@ export function StatsDashboard() {
           <div
             className="mt-4 h-64"
             role="img"
-            aria-label={`Graphique d'aire : minutes de Shadowing et de conversation IA par jour sur ${activePeriod.label}. ${view?.shadowingCurrent ?? 0} minutes de Shadowing et ${view?.conversationCurrent ?? 0} minutes de conversation au total.`}
+            aria-label={`Graphique d'aire : minutes de Shadowing et de conversation IA par jour sur ${tx(activePeriod.label)}. ${view?.shadowingCurrent ?? 0} minutes de Shadowing et ${view?.conversationCurrent ?? 0} minutes de conversation au total.`}
           >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
@@ -674,8 +665,8 @@ export function StatsDashboard() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <SectionCard
-            title="Progression par compétence"
-            subtitle="Score 0-100 dérivé du volume réel (sessions et cartes)"
+            title={tx("Progression par compétence")}
+            subtitle={tx("Score 0-100 dérivé du volume réel (sessions et cartes)")}
           >
             {skillBars === null ? (
               <Loading className="h-48" />
@@ -684,7 +675,7 @@ export function StatsDashboard() {
                 className="h-48"
                 role="img"
                 aria-label={`Barres horizontales : ${skillBars
-                  .map((bar) => `${bar.label} ${bar.value} sur 100`)
+                  .map((bar) => `${tx(bar.label)} ${bar.value} sur 100`)
                   .join(", ")}.`}
               >
                 <ResponsiveContainer width="100%" height="100%">
@@ -736,16 +727,14 @@ export function StatsDashboard() {
           </SectionCard>
 
           <SectionCard
-            title="Langues pratiquées"
-            subtitle="Part de tes cartes et favoris, par langue d'apprentissage"
+            title={tx("Langues pratiquées")}
+            subtitle={tx("Part de tes cartes et favoris, par langue d'apprentissage")}
           >
             {languages === undefined ? (
               <Loading className="h-48" />
             ) : languages.length === 0 ? (
               <p className="text-sm text-ink-3">
-                Aucune langue pratiquée : ajoute une expression à ton deck pour voir la
-                répartition.
-              </p>
+                {" "}{tx("Aucune langue pratiquée : ajoute une expression à ton deck pour voir la répartition.")}{" "}</p>
             ) : (
               <div className="flex flex-wrap items-center gap-6">
                 <div
@@ -826,15 +815,15 @@ export function StatsDashboard() {
 
         <div className="space-y-6">
           <SectionCard
-            title="Activité par heure"
+            title={tx("Activité par heure")}
             subtitle={
-              heatmap?.insight ?? "Répartition des séances et révisions sur 90 jours (heure UTC)"
+              heatmap?.insight ?? tx("Répartition des séances et révisions sur 90 jours (heure UTC)")
             }
           >
             {hourBuckets === null ? (
               <Loading className="h-48" />
             ) : hourBuckets.max === 0 ? (
-              <p className="text-sm text-ink-3">Pas encore d'activité à répartir.</p>
+              <p className="text-sm text-ink-3">{tx("Pas encore d'activité à répartir.")}</p>
             ) : (
               <div
                 className="h-48"
@@ -864,7 +853,7 @@ export function StatsDashboard() {
                     />
                     <RTooltip
                       cursor={{ fill: palette.gold, fillOpacity: 0.06 }}
-                      formatter={(value) => [`${value} activité(s)`, "Volume"]}
+                      formatter={(value) => [`${value} activité(s)`, tx("Volume")]}
                       labelFormatter={(hour) => `${hour}h - ${(Number(hour) + 1) % 24}h`}
                       contentStyle={{
                         background: palette.surface,
@@ -889,7 +878,7 @@ export function StatsDashboard() {
           </SectionCard>
 
           <SectionCard
-            title="Objectifs en cours"
+            title={tx("Objectifs en cours")}
             subtitle="Progression recalculée depuis tes cartes réelles"
             action={
               goals && goals.length > 0 ? (
@@ -903,8 +892,7 @@ export function StatsDashboard() {
               <Loading className="h-32" />
             ) : goals.length === 0 ? (
               <p className="text-sm text-ink-3">
-                Aucun objectif actif — les suggestions sont en cours de création.
-              </p>
+                {" "}{tx("Aucun objectif actif — les suggestions sont en cours de création.")}{" "}</p>
             ) : (
               <ul className="space-y-4">
                 {goals.slice(0, 4).map((goal) => {
@@ -948,8 +936,8 @@ export function StatsDashboard() {
                         {daysLeft !== null &&
                           (daysLeft >= 0
                             ? ` · échéance dans ${daysLeft} j`
-                            : " · échéance dépassée")}
-                        {goal.origin === "suggested" ? " · suggéré" : " · personnalisé"}
+                            : tx(" · échéance dépassée"))}
+                        {goal.origin === "suggested" ? tx(" · suggéré") : tx(" · personnalisé")}
                       </p>
                     </li>
                   );
@@ -959,35 +947,35 @@ export function StatsDashboard() {
           </SectionCard>
 
           <SectionCard
-            title="Régularité"
+            title={tx("Régularité")}
             subtitle={`${overview?.mediaCount ?? 0} média(s) analysé(s) · série record ${overview?.streakLongest ?? 0} j`}
           >
             <div className="flex items-center gap-5">
               <ProgressRing
                 value={goalRatio}
                 label={goals && goals.length > 0 ? `${Math.round(goalRatio * 100)} %` : "—"}
-                caption="objectifs"
+                caption={tx("objectifs")}
                 size={116}
               />
               <ul className="min-w-0 flex-1 space-y-2 text-sm text-ink-2">
                 <li className="flex items-center justify-between gap-3">
-                  <span>Niveau</span>
+                  <span>{tx("Niveau")}</span>
                   <span className="font-mono text-ink tabular-nums">
                     {overview?.level ?? 1} · {overview?.xp ?? 0} XP
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span>Mots maîtrisés</span>
+                  <span>{tx("Mots maîtrisés")}</span>
                   <span className="font-mono text-ink tabular-nums">
                     {overview?.wordsMastered ?? 0}
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span>Cartes à réviser aujourd'hui</span>
+                  <span>{tx("Cartes à réviser aujourd'hui")}</span>
                   <span className="font-mono text-ink tabular-nums">{overview?.dueToday ?? 0}</span>
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span>Force / à relancer</span>
+                  <span>{tx("Force / à relancer")}</span>
                   <span className="font-mono text-ink">
                     {insights?.strength ? insights.strength.language : "—"}
                     {" / "}
@@ -995,7 +983,7 @@ export function StatsDashboard() {
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span>Activité vs semaine précédente</span>
+                  <span>{tx("Activité vs semaine précédente")}</span>
                   <TrendIndicator delta={insights?.delta ?? null} />
                 </li>
               </ul>
@@ -1006,12 +994,11 @@ export function StatsDashboard() {
 
       {/* ── 4. Résumé d'activité ────────────────────────────────────── */}
       <SectionCard
-        title="Résumé d'activité"
-        subtitle="Tes dernières actions, toutes sources confondues"
+        title={tx("Résumé d'activité")}
+        subtitle={tx("Tes dernières actions, toutes sources confondues")}
         action={
           <Link to="/app/analytics" className="text-xs text-gold hover:underline">
-            Analyse détaillée
-          </Link>
+            {" "}{tx("Analyse détaillée")}{" "}</Link>
         }
       >
         {recent === undefined ? (
@@ -1021,7 +1008,7 @@ export function StatsDashboard() {
             <Loading className="h-12" />
           </div>
         ) : recent.length === 0 ? (
-          <p className="text-sm text-ink-3">Aucune action enregistrée sur les 60 derniers jours.</p>
+          <p className="text-sm text-ink-3">{tx("Aucune action enregistrée sur les 60 derniers jours.")}</p>
         ) : (
           <ol className="relative space-y-4 border-s border-white/10 ps-6">
             {recent.map((entry) => {
@@ -1031,7 +1018,7 @@ export function StatsDashboard() {
                   <span className="absolute -start-[2.05rem] top-0.5 flex size-7 items-center justify-center rounded-full border border-gold/30 bg-noir-2">
                     <Icon className="size-3.5 text-gold" />
                   </span>
-                  <p className="text-sm font-semibold text-ink">{entry.label}</p>
+                  <p className="text-sm font-semibold text-ink">{tx(entry.label)}</p>
                   <p className="mt-0.5 text-xs text-ink-3">
                     {entry.detail} · <time dateTime={new Date(entry.at).toISOString()}>{relativeTime(entry.at)}</time>
                   </p>
@@ -1044,10 +1031,7 @@ export function StatsDashboard() {
 
       <p className="flex items-start gap-2 rounded-xl border border-gold/15 bg-gold/5 p-4 text-xs leading-relaxed text-ink-2">
         <Info className="mt-0.5 size-4 shrink-0 text-gold" />
-        Tes statistiques sont calculées en temps réel à partir de ton activité : temps d'écoute,
-        expressions apprises, médias analysés et conversations pratiquées. Les flèches de tendance
-        comparent ta progression avec la période précédente.
-      </p>
+        {" "}{tx("Tes statistiques sont calculées en temps réel à partir de ton activité : temps d'écoute, expressions apprises, médias analysés et conversations pratiquées. Les flèches de tendance comparent ta progression avec la période précédente.")}{" "}</p>
     </div>
   );
 }
@@ -1068,16 +1052,15 @@ function DashboardHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-2xl font-bold text-ink">Tableau de bord</h1>
+        <h1 className="font-display text-2xl font-bold text-ink">{tx("Tableau de bord")}</h1>
         <p className="mt-1 font-mono text-xs text-ink-3">
-          Vue d'ensemble · activité, régularité et précision
-        </p>
+          {" "}{tx("Vue d'ensemble · activité, régularité et précision")}{" "}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
-          aria-label="Période affichée"
+          aria-label={tx("Période affichée")}
           className="flex flex-wrap gap-1 rounded-xl border border-white/8 bg-noir/60 p-1"
         >
           {PERIODS.map((option) => {
@@ -1095,7 +1078,7 @@ function DashboardHeader({
                     : "text-ink-2 hover:bg-white/5 hover:text-ink",
                 )}
               >
-                {option.label}
+                {tx(option.label)}
               </button>
             );
           })}
@@ -1108,7 +1091,7 @@ function DashboardHeader({
           className="flex items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-gold transition-colors hover:bg-gold/15 disabled:opacity-50"
         >
           <Download className="size-3.5" aria-hidden />
-          Exporter (CSV)
+          {tx("Exporter (CSV)")}
         </button>
       </div>
     </header>

@@ -7,6 +7,7 @@ import { cn, friendlyError } from "@/lib/utils";
 import { EmptyState } from "./MediaHubView";
 import { YouTubeInlineSearch } from "./YouTubeInlineSearch";
 import type { HubMedia } from "@/components/media/MediaRoomView";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Films / Séries — séries TVmaze (keyless), films libres Archive.org,
@@ -24,11 +25,11 @@ function SubTabs({
   onTab: (t: SubTab) => void;
 }) {
   const TABS: Array<{ key: SubTab; label: string }> = [
-    { key: "movies", label: "Films & séries" },
+    { key: "movies", label: tx("Films & séries") },
     { key: "youtube", label: "YouTube" },
-    { key: "series", label: "Séries .srt" },
+    { key: "series", label: tx("Séries .srt") },
     { key: "free", label: "Films libres" },
-    { key: "subs", label: "Mes sous-titres" },
+    { key: "subs", label: tx("Mes sous-titres") },
   ];
   return (
     <div className="flex gap-1.5 overflow-x-auto">
@@ -178,8 +179,8 @@ function SeriesPane({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Une série… (ex : Peaky Blinders, Mr Robot)"
-            aria-label="Rechercher une série"
+            placeholder={tx("Une série… (ex : Peaky Blinders, Mr Robot)")}
+            aria-label={tx("Rechercher une série")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -195,7 +196,7 @@ function SeriesPane({
       {!shows && !searching && (
         <EmptyState
           icon={<Tv className="size-6 text-gold" />}
-          title="Analyse un épisode via ses sous-titres"
+          title={tx("Analyse un épisode via ses sous-titres")}
           hint="Choisis une série, récupère le .srt de l'épisode, et on s'occupe du reste."
           suggestions={["Peaky Blinders", "Mr Robot", "The Office"]}
         />
@@ -239,8 +240,7 @@ function SeriesPane({
       {episodes && (
         <div className="space-y-2">
           <p className="font-mono text-xs text-gold">
-            {episodes.show} — {episodes.list.length} épisodes
-          </p>
+            {episodes.show} — {episodes.list.length} {" "}{tx("épisodes")}{" "}</p>
           {episodes.list.map((e) => (
             <div
               key={`${e.season}-${e.number}`}
@@ -266,7 +266,7 @@ function SeriesPane({
                 {uploading === pendingEpisode.current ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  "Analyser cet épisode"
+                  tx("Analyser cet épisode")
                 )}
               </button>
             </div>
@@ -336,8 +336,8 @@ function FreeFilmsPane({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Un film à regarder… (ex : Nosferatu, Sherlock)"
-            aria-label="Rechercher un film à regarder ici"
+            placeholder={tx("Un film à regarder… (ex : Nosferatu, Sherlock)")}
+            aria-label={tx("Rechercher un film à regarder ici")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -373,8 +373,7 @@ function FreeFilmsPane({
                 })}
                 className="rounded-full border border-white/10 px-4 py-1.5 text-xs text-ink-2 hover:border-gold/40 hover:text-gold"
               >
-                Ouvrir dans la MediaRoom
-              </button>
+                {" "}{tx("Ouvrir dans la MediaRoom")}{" "}</button>
             <button
               onClick={() => {
                 void (async () => {
@@ -414,7 +413,7 @@ function FreeFilmsPane({
       {!movies && !searching && !playing && (
         <EmptyState
           icon={<Clapperboard className="size-6 text-gold" />}
-          title="Des films à regarder directement ici"
+          title={tx("Des films à regarder directement ici")}
           hint="Des milliers de films libres, lisibles dans KILINGO sans quitter l'application."
           suggestions={["Nosferatu", "Sherlock Jr", "Metropolis"]}
         />
@@ -491,15 +490,14 @@ function SubsPane({
     <div className="space-y-4">
       <div className="rounded-2xl border border-dashed border-white/10 bg-noir-2 p-8 text-center">
         <FileUp className="mx-auto size-6 text-gold" />
-        <p className="mt-2 text-sm text-ink">Dépose un fichier .srt ou .vtt</p>
+        <p className="mt-2 text-sm text-ink">{tx("Dépose un fichier .srt ou .vtt")}</p>
         <p className="mt-1 text-xs text-ink-3">
-          Traduction + détection d'argot automatiques via le pipeline complet.
-        </p>
+          {" "}{tx("Traduction + détection d'argot automatiques via le pipeline complet.")}{" "}</p>
         <div className="mt-4 flex items-center justify-center gap-2">
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            aria-label="Langue des sous-titres"
+            aria-label={tx("Langue des sous-titres")}
             className="rounded-lg border border-white/10 bg-noir px-3 py-2 text-xs text-ink focus:border-gold/60 focus:outline-none"
           >
             <option value="en">Anglais</option>
@@ -513,7 +511,7 @@ function SubsPane({
             disabled={busy}
             className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-5 py-2 text-sm font-medium text-noir disabled:opacity-50"
           >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : "Choisir un fichier"}
+            {busy ? <Loader2 className="size-4 animate-spin" /> : tx("Choisir un fichier")}
           </button>
         </div>
       </div>
@@ -603,7 +601,7 @@ function TmdbMoviesPane({
         {(
           [
             { key: "movie", label: "🎬 Films" },
-            { key: "series", label: "📺 Séries" },
+            { key: "series", label: tx("📺 Séries") },
           ] as const
         ).map((k) => (
           <button
@@ -639,8 +637,8 @@ function TmdbMoviesPane({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={kind === "movie" ? "Un film… (ex : Inception, Dune)" : "Une série… (ex : Peaky Blinders)"}
-            aria-label={kind === "movie" ? "Rechercher un film" : "Rechercher une série"}
+            placeholder={kind === "movie" ? tx("Un film… (ex : Inception, Dune)") : tx("Une série… (ex : Peaky Blinders)")}
+            aria-label={kind === "movie" ? tx("Rechercher un film") : tx("Rechercher une série")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -655,8 +653,7 @@ function TmdbMoviesPane({
 
       {error && (
         <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">
-          Catalogue indisponible pour le moment — réessaie dans un instant.
-        </p>
+          {" "}{tx("Catalogue indisponible pour le moment — réessaie dans un instant.")}{" "}</p>
       )}
 
       {trailer && (
@@ -677,8 +674,7 @@ function TmdbMoviesPane({
               onClick={() => setTrailer(null)}
               className="text-xs text-ink-3 transition-colors hover:text-gold"
             >
-              Fermer
-            </button>
+              {" "}{tx("Fermer")}{" "}</button>
           </div>
         </div>
       )}
@@ -745,8 +741,7 @@ function TmdbMoviesPane({
                     }
                     className="w-full rounded-lg border border-gold/30 py-1.5 text-[0.625rem] text-gold/80 transition-colors hover:bg-gold/10"
                   >
-                    Ouvrir la fiche
-                  </button>
+                    {" "}{tx("Ouvrir la fiche")}{" "}</button>
                 </div>
               </div>
             ))}
@@ -757,7 +752,7 @@ function TmdbMoviesPane({
       {items !== null && items.length === 0 && !searching && !error && (
         <EmptyState
           icon={<Clapperboard className="size-6 text-ink-3" />}
-          title="Aucun résultat"
+          title={tx("Aucun résultat")}
           hint="Essaie un autre titre."
         />
       )}

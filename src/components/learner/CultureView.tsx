@@ -8,6 +8,7 @@ import {
   CONCEPT_STYLE,
   DEFAULT_CONCEPT_STYLE,
 } from "./cultureStyle";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    MODE CULTURE — PHASE 10-A (socle)
@@ -44,15 +45,13 @@ export function CultureView() {
       {/* Titre */}
       <header className="mb-6">
         <p className="flex items-center gap-2 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-          <Globe className="size-3.5" aria-hidden /> Mode culture
+          <Globe className="size-3.5" aria-hidden /> {tx("Mode culture")}
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-ink">
-          20 concepts universels, {totalLangs > 0 ? totalLangs : 30} langues
+          20 {tx("concepts universels")}, {totalLangs > 0 ? totalLangs : 30} {tx("langues")}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          La même idée se dit partout — mais jamais pareil. Explore comment
-          {" "}{totalLangs || 30} langues nomment l'argent, l'amour, la fête ou le destin.
-        </p>
+          {" "}{tx("La même idée se dit partout — mais jamais pareil. Explore comment")}{" "}{" "}{totalLangs || 30} {" "}{tx("langues nomment l'argent, l'amour, la fête ou le destin.")}{" "}</p>
       </header>
 
       {/* Contenu */}
@@ -64,8 +63,7 @@ export function CultureView() {
         </div>
       ) : concepts.length === 0 ? (
         <p className="ln-card p-5 text-center text-sm text-ink-3">
-          Aucun concept disponible pour le moment.
-        </p>
+          {" "}{tx("Aucun concept disponible pour le moment.")}{" "}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {concepts.map((c) => {
@@ -98,9 +96,9 @@ export function CultureView() {
                       <p className="truncate text-xs text-ink-3">{c.labelEn}</p>
                       <p className="mt-1.5 flex items-center gap-1 text-[0.6875rem] text-ink-3">
                         <Languages className="size-3" aria-hidden />
-                        {c.langCount} langue{c.langCount > 1 ? "s" : ""}
+                        {c.langCount} {" "}{tx("langue")}{c.langCount > 1 ? "s" : ""}
                         {" · "}
-                        {c.exprCount} expression{c.exprCount > 1 ? "s" : ""}
+                        {c.exprCount} {" "}{tx("expression")}{c.exprCount > 1 ? "s" : ""}
                       </p>
                     </div>
                   </div>

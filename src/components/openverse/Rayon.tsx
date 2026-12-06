@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MediaCard } from "./MediaCard";
 import { LANGS, type Content, type Kind } from "@/openverse/model";
 import { cn, friendlyError } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    RAYON — surface de découverte unifiée d'un type de contenu
@@ -140,13 +141,12 @@ function FeedBar({ onItems }: { onItems: (items: Content[]) => void }) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-white/5 bg-noir p-3 sm:flex-row sm:items-center">
       <span className="flex items-center gap-2 text-xs text-ink-2">
-        <Rss className="size-3.5 text-gold" /> Ajouter un flux
-      </span>
+        <Rss className="size-3.5 text-gold" /> {" "}{tx("Ajouter un flux")}{" "}</span>
       <input
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder="https://exemple.com/feed.xml"
-        aria-label="URL du flux RSS ou Atom"
+        aria-label={tx("URL du flux RSS ou Atom")}
         className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 text-xs text-ink outline-none placeholder:text-ink-3 focus:border-gold/50"
       />
       <button
@@ -156,8 +156,7 @@ function FeedBar({ onItems }: { onItems: (items: Content[]) => void }) {
         className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-gold/15 px-3 text-xs font-semibold text-gold disabled:opacity-50"
       >
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-        Lire le flux
-      </button>
+        {" "}{tx("Lire le flux")}{" "}</button>
     </div>
   );
 }
@@ -318,8 +317,8 @@ export function Rayon({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder ?? "Rechercher un titre, un artiste, un auteur…"}
-            aria-label="Rechercher"
+            placeholder={searchPlaceholder ?? tx("Rechercher un titre, un artiste, un auteur…")}
+            aria-label={tx("Rechercher")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -339,14 +338,13 @@ export function Rayon({
         </span>
         {SORTS.map((s) => (
           <Chip key={s.key} active={sort === s.key} onClick={() => setSort(s.key)}>
-            {s.label}
+            {tx(s.label)}
           </Chip>
         ))}
-        <Chip active={newOnly} onClick={() => setNewOnly((v) => !v)} title="Contenus publiés il y a moins de 12 mois">
-          ✨ Moins d'un an
-        </Chip>
+        <Chip active={newOnly} onClick={() => setNewOnly((v) => !v)} title={tx("Contenus publiés il y a moins de 12 mois")}>
+          {" "}{tx("✨ Moins d'un an")}{" "}</Chip>
         {kinds.includes("video") && (
-          <Chip active={shortsOnly} onClick={() => setShortsOnly((v) => !v)} title="Les moins de 4 minutes">
+          <Chip active={shortsOnly} onClick={() => setShortsOnly((v) => !v)} title={tx("Les moins de 4 minutes")}>
             ⚡ Clips courts
           </Chip>
         )}
@@ -354,13 +352,13 @@ export function Rayon({
         <select
           value={lang}
           onChange={(e) => setLang(e.target.value)}
-          aria-label="Langue du contenu"
+          aria-label={tx("Langue du contenu")}
           className="h-8 rounded-full border border-white/10 bg-noir px-3 text-xs text-ink-2"
         >
           <option value="">Toutes langues</option>
           {LANGS.map((l) => (
             <option key={l.code} value={l.code}>
-              {l.flag} {l.label}
+              {l.flag} {tx(l.label)}
             </option>
           ))}
         </select>
@@ -379,23 +377,20 @@ export function Rayon({
       {failures.length > 0 && (
         <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-3 text-[0.6875rem] text-amber-200">
           <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="size-3.5" /> Certaines sources n'ont pas répondu
-          </p>
+            <AlertTriangle className="size-3.5" /> {" "}{tx("Certaines sources n'ont pas répondu")}{" "}</p>
           <p className="mt-1 text-amber-200/80">
-            Le reste du rayon reste affiché. Reviens dans un instant pour compléter la sélection.
-          </p>
+            {" "}{tx("Le reste du rayon reste affiché. Reviens dans un instant pour compléter la sélection.")}{" "}</p>
         </div>
       )}
 
       {!live && shown.length > 0 && (
         <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-          {shown.length} contenu(s) enregistré(s)
-        </p>
+          {shown.length} {" "}{tx("contenu(s) enregistré(s)")}{" "}</p>
       )}
 
       {pool.length > 0 && (
         <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-          {pool.length} résultat(s){moreAvailable ? ` · ${pool.length - shown.length} à charger` : ""}
+          {pool.length} {" "}{tx("résultat(s)")}{moreAvailable ? ` · ${pool.length - shown.length} à charger` : ""}
         </p>
       )}
 
@@ -414,18 +409,16 @@ export function Rayon({
             onClick={() => setVisible((v) => v + PAGE_SIZE)}
             className="rounded-xl border border-gold/40 bg-gold/10 px-6 py-2.5 text-sm font-medium text-gold transition-colors hover:bg-gold/20"
           >
-            Charger plus ({pool.length - shown.length} restant(s))
+            {" "}{tx("Charger plus (")}{pool.length - shown.length} restant(s))
           </button>
         </div>
       )}
 
       {!loading && shown.length === 0 && (
         <div className="ln-card p-8 text-center">
-          <p className="font-display text-lg text-ink">Rien à afficher pour ce filtre</p>
+          <p className="font-display text-lg text-ink">{tx("Rien à afficher pour ce filtre")}</p>
           <p className="mx-auto mt-2 max-w-lg text-sm text-ink-2">
-            Essaie un autre pays, une autre langue, ou lance une recherche : la
-            sélection interroge toutes les sources disponibles.
-          </p>
+            {" "}{tx("Essaie un autre pays, une autre langue, ou lance une recherche : la sélection interroge toutes les sources disponibles.")}{" "}</p>
           {suggestions.length > 0 && (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {suggestions.map((s) => (

@@ -16,6 +16,7 @@ import { AdultContentBadge } from "./AdultContentBadge";
 import { UnverifiedBadge } from "./UnverifiedBadge";
 import { GoldBurst } from "@/components/fx/rewards";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 import { useAuth } from "@/hooks/use-auth";
 import {
   createReviewSessionSaver,
@@ -657,7 +658,7 @@ export function ReviewView() {
                   <span
                     className={`rounded-full border px-1.5 py-0.5 text-[0.5625rem] ${STATUS_BADGE[last.status]!.className}`}
                   >
-                    {STATUS_BADGE[last.status]!.label}
+                    {tx(STATUS_BADGE[last.status]!.label)}
                   </span>
                 </p>
               )}

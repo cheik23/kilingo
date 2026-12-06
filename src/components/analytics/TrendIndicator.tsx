@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useChartPalette } from "./chartTheme";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    TENDANCE — flèche haut/bas + pourcentage.
@@ -29,7 +30,7 @@ export function TrendIndicator({
     return (
       <span
         className={cn("inline-flex items-center gap-1 text-[0.6875rem] text-ink-3", className)}
-        title="Pas de période précédente comparable"
+        title={tx("Pas de période précédente comparable")}
       >
         <Minus className="size-3.5" aria-hidden />
         <span className="sr-only">Pas de comparaison disponible</span>
@@ -60,7 +61,7 @@ export function TrendIndicator({
       </span>
       <span className="sr-only">
         {flat
-          ? "stable par rapport à la période précédente"
+          ? tx("stable par rapport à la période précédente")
           : `${rounded > 0 ? "en hausse" : "en baisse"} par rapport à la période précédente`}
       </span>
     </span>

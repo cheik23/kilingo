@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n";
 import { isLanguageCapError } from "@/lib/premiumLimits";
 import { PremiumUpsell } from "./PremiumUpsell";
 import { LanguageCapModal } from "./LanguageCapModal";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    FOCUS DE LANGUES — MODULE A
@@ -126,9 +127,7 @@ export function FocusDialog({
             Changer de focus
           </DialogTitle>
           <DialogDescription className="text-ink-2">
-            Sélectionne 1 ou 2 langues pour le focus actif. Les autres
-            passeront en maintenance passive (révisions seulement).
-          </DialogDescription>
+            {" "}{tx("Sélectionne 1 ou 2 langues pour le focus actif. Les autres passeront en maintenance passive (révisions seulement).")}{" "}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2.5 py-2">
@@ -205,8 +204,7 @@ export function FocusDialog({
             onClick={() => onOpenChange(false)}
             className="border-white/15 bg-transparent hover:bg-white/5 hover:text-ink"
           >
-            Annuler
-          </Button>
+            {" "}{tx("Annuler")}{" "}</Button>
         </div>
       </DialogContent>
     </Dialog>

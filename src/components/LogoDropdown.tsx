@@ -12,6 +12,7 @@ import { LogoMark } from "@/components/brand/Logo";
 import { useAuth } from "@/hooks/use-auth";
 import { Home, LogOut } from "lucide-react";
 import { useNavigate } from "react-router";
+import { tx } from "@/lib/i18n.screen";
 
 export function LogoDropdown() {
   const { isAuthenticated, signOut } = useAuth();
@@ -37,7 +38,7 @@ export function LogoDropdown() {
           variant="ghost"
           size="icon"
           className="h-10 w-10"
-          aria-label="Menu du compte"
+          aria-label={tx("Menu du compte")}
         >
           <LogoMark className="size-8" />
         </Button>

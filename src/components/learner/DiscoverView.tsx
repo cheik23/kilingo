@@ -519,7 +519,7 @@ export function DiscoverView() {
               : "border-white/10 text-ink-3 hover:text-ink-2"
           }`}
         >
-          TOUTES
+          {t("common.all")}
         </button>
         {LANGUAGES.map((l) => (
           <button

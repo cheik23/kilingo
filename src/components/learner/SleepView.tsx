@@ -29,6 +29,7 @@ import {
   resumePiper,
   stopPiper,
 } from "@/lib/tts";
+import { tx } from "@/lib/i18n.screen";
 
 const mb = (bytes: number) =>
   Math.round(bytes / (1024 * 1024)).toLocaleString("fr-FR");
@@ -600,9 +601,7 @@ export function SleepView() {
           Apprends en dormant
         </h1>
         <p className="mt-2 max-w-xl text-sm text-ink-2">
-          L'audio répète doucement ton vocabulaire. Ton cerveau consolide
-          pendant les phases de sommeil profond — sans effort conscient.
-        </p>
+          {" "}{tx("L'audio répète doucement ton vocabulaire. Ton cerveau consolide pendant les phases de sommeil profond — sans effort conscient.")}{" "}</p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -627,15 +626,15 @@ export function SleepView() {
                   utterance wedgée ne tire jamais onend, speaking resterait
                   vrai pendant toute la pause et masquerait le bandeau. */}
               {(paused || sessionPaused) &&
-                "⏸️ En pause — reprends quand tu veux"}
+                tx("⏸️ En pause — reprends quand tu veux")}
               {!(paused || sessionPaused) &&
                 (speaking
                   ? currentPhrase
                     ? `🗣️ « ${currentPhrase} »`
-                    : "🗣️ Répétition en cours…"
+                    : tx("🗣️ Répétition en cours…")
                   : running
                     ? "Repos actif…"
-                    : "Prêt à dormir ?")}
+                    : tx("Prêt à dormir ?"))}
             </p>
             <p className="mt-1 font-mono text-xs text-ink-3">
               {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
@@ -671,37 +670,29 @@ export function SleepView() {
                 consultable ici même. */}
             {!isSpeechSupported() && piperVoice === null && (
               <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-                ⚠️ La synthèse vocale n'est pas supportée par ce navigateur —
-                la playlist reste consultable ci-dessous.
-              </p>
+                {" "}{tx("⚠️ La synthèse vocale n'est pas supportée par ce navigateur — la playlist reste consultable ci-dessous.")}{" "}</p>
             )}
             {isSpeechSupported() && !voiceOk && piperVoice !== null && (
               <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-                ⚠️ Aucune voix système pour cette langue — {piperFailed ?
-                  "la voix libre a échoué (réseau ?) ; réessaie plus tard." :
+                {" "}{tx("⚠️ Aucune voix système pour cette langue —")}{" "}{piperFailed ?
+                  tx("la voix libre a échoué (réseau ?) ; réessaie plus tard.") :
                   `la première lecture télécharge une voix libre gratuite
-                  (${piperReady ? "déjà en cache" : "~20–74 Mo, puis hors ligne"}) ;
+                  (${piperReady ? tx("déjà en cache") : "~20–74 Mo, puis hors ligne"}) ;
                   la playlist reste consultable ici.`}
               </p>
             )}
             {isSpeechSupported() && !voiceOk && piperVoice === null && (
               <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-                ⚠️ Aucune voix installée pour cette langue — la lecture risquerait
-                d'être silencieuse. Choisis une langue qui a une voix, ou
-                installe une voix système ; la playlist reste consultable ici.
-              </p>
+                {" "}{tx("⚠️ Aucune voix installée pour cette langue — la lecture risquerait d'être silencieuse. Choisis une langue qui a une voix, ou installe une voix système ; la playlist reste consultable ici.")}{" "}</p>
             )}
             {voiceStalled && (
               <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-                ⚠️ La voix système ne démarre pas (plusieurs essais). La playlist
-                est en attente honnête : choisis une autre langue, ou arrête puis
-                relance la session. Réessai possible plus tard.
-              </p>
+                {" "}{tx("⚠️ La voix système ne démarre pas (plusieurs essais). La playlist est en attente honnête : choisis une autre langue, ou arrête puis relance la session. Réessai possible plus tard.")}{" "}</p>
             )}
             {usingPiper && piperProgress && !voiceOk && (
               <p className="mt-3 w-full mx-2 font-mono text-xs text-ink-3">
                 {piperProgress.total === 0
-                  ? "Téléchargement de la voix libre…"
+                  ? tx("Téléchargement de la voix libre…")
                   : `Téléchargement de la voix libre — ${mb(piperProgress.loaded)} / ${mb(piperProgress.total)} Mo`}
                 {piperProgress.total > 0 &&
                   ` (${Math.round((piperProgress.loaded / piperProgress.total) * 100)} %)`}
@@ -712,8 +703,7 @@ export function SleepView() {
                 onClick={stop}
                 className="mt-4 w-full rounded-xl border border-white/15 py-3 text-sm font-medium text-ink-2 transition-colors hover:border-white/30 hover:text-ink"
               >
-                Arrêter et enregistrer
-              </button>
+                {" "}{tx("Arrêter et enregistrer")}{" "}</button>
             ) : (
               <button
                 onClick={start}
@@ -723,11 +713,11 @@ export function SleepView() {
                 }
                 title={
                   !voiceOk && piperVoice === null
-                    ? "Aucune voix compatible pour cette langue"
+                    ? tx("Aucune voix compatible pour cette langue")
                     : !voiceOk && piperFailed
-                      ? "La voix libre a échoué — réessaie plus tard"
+                      ? tx("La voix libre a échoué — réessaie plus tard")
                       : playlist.length === 0
-                        ? "Aucune expression dans la playlist pour cette langue"
+                        ? tx("Aucune expression dans la playlist pour cette langue")
                         : undefined
                 }
                 className={`ln-glow mt-7 w-full rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5 disabled:opacity-40 ${
@@ -738,16 +728,16 @@ export function SleepView() {
                 }`}
               >
                 {!voiceOk && piperVoice === null
-                  ? "Voix indisponible pour cette langue"
+                  ? tx("Voix indisponible pour cette langue")
                   : !voiceOk && piperFailed
-                    ? "Voix libre échouée — réessaie plus tard"
+                    ? tx("Voix libre échouée — réessaie plus tard")
                     : playlist.length === 0
-                      ? "Playlist vide pour cette langue"
+                      ? tx("Playlist vide pour cette langue")
                       : !voiceOk
                         ? piperReady
-                          ? "Lancer la session nocturne (voix libre)"
-                          : "Lancer — télécharge la voix libre"
-                        : "Lancer la session nocturne"}
+                          ? tx("Lancer la session nocturne (voix libre)")
+                          : tx("Lancer — télécharge la voix libre")
+                        : tx("Lancer la session nocturne")}
               </button>
             )}
             {running && (
@@ -767,7 +757,7 @@ export function SleepView() {
                 }
                 className="mt-2 w-full rounded-xl border border-gold/30 py-3 text-sm font-medium text-gold transition-colors hover:bg-gold/10 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {paused || sessionPaused ? "▶ Reprendre" : "⏸︎ Pause"}
+                {paused || sessionPaused ? "▶ Reprendre" : tx("⏸︎ Pause")}
               </button>
             )}
           </div>
@@ -777,15 +767,14 @@ export function SleepView() {
         <div className="space-y-4">
           <div className="ln-card p-6">
             <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-ink-2 uppercase">
-              <Timer className="size-3.5 text-gold" /> Durée
-            </p>
+              <Timer className="size-3.5 text-gold" /> {" "}{tx("Durée")}{" "}</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {DURATIONS.map((d) => (
                 <button
                   key={d}
                   onClick={() => setDuration(d)}
                   disabled={running}
-                  title={running ? "La durée choisie est fixée pour cette session" : undefined}
+                  title={running ? tx("La durée choisie est fixée pour cette session") : undefined}
                   className={`rounded-xl border py-3 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
                     duration === d
                       ? "border-gold/50 bg-gold/10 font-semibold text-gold"
@@ -800,8 +789,7 @@ export function SleepView() {
 
           <div className="ln-card p-6">
             <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-              Langue
-            </p>
+              {" "}{tx("Langue")}{" "}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {LANGUAGES.map((l) => (
                 <button
@@ -821,8 +809,7 @@ export function SleepView() {
 
           <div className="ln-card p-6">
             <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-ink-2 uppercase">
-              <Sparkles className="size-3.5 text-gold" /> Playlist du soir
-            </p>
+              <Sparkles className="size-3.5 text-gold" /> {" "}{tx("Playlist du soir")}{" "}</p>
             <div className="mt-3 space-y-2">
               {playlist.map((e, i) => (
                 <div
@@ -839,7 +826,7 @@ export function SleepView() {
                 </div>
               ))}
               {playlist.length === 0 && (
-                <p className="text-sm text-ink-3">Chargement…</p>
+                <p className="text-sm text-ink-3">{tx("Chargement…")}</p>
               )}
             </div>
           </div>

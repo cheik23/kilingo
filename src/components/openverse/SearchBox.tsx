@@ -3,6 +3,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Clock, Loader2, Search, Sparkles, X } from "lucide-react";
 import { KIND_META, type Kind } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 const KINDS: (Kind | "all")[] = [
   "all",
@@ -76,7 +77,7 @@ export function SearchBox({
           onChange={(e) => setValue(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 160)}
-          placeholder="Rechercher un film, une musique, un livre, un artiste, un acteur…"
+          placeholder={tx("Rechercher un film, une musique, un livre, un artiste, un acteur…")}
           aria-label="Recherche universelle"
           className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
         />
@@ -99,9 +100,9 @@ export function SearchBox({
               className={`rounded-lg px-2 py-1 text-[0.6875rem] transition-colors ${
                 (kind ?? "all") === k ? "bg-gold/15 text-gold" : "text-ink-3 hover:text-ink"
               }`}
-              title={k === "all" ? "Tous les types" : KIND_META[k as Kind].plural}
+              title={k === "all" ? tx("Tous les types") : KIND_META[k as Kind].plural}
             >
-              {k === "all" ? "Tous" : KIND_META[k as Kind].icon}
+              {k === "all" ? tx("Tous") : KIND_META[k as Kind].icon}
             </button>
           ))}
         </div>

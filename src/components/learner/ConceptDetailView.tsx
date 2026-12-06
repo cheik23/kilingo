@@ -12,6 +12,7 @@ import {
   CONCEPT_STYLE,
   DEFAULT_CONCEPT_STYLE,
 } from "./cultureStyle";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    MODE CULTURE — VUE DÉTAILLÉE D'UN CONCEPT (PHASE 10-B)
@@ -147,8 +148,7 @@ export function ConceptDetailView() {
           exprCount={0}
         />
         <p className="ln-card p-5 text-center text-sm text-ink-3">
-          Ce concept n'existe pas (ou plus) dans les ponts culturels.
-        </p>
+          {" "}{tx("Ce concept n'existe pas (ou plus) dans les ponts culturels.")}{" "}</p>
       </div>
     );
   }
@@ -233,20 +233,19 @@ function DetailHeader({
 
       {/* Sous-titre : X langues, Y expressions */}
       <p className="mt-3 text-sm leading-relaxed text-ink-2">
-        Découvrez comment ce concept s'exprime dans{" "}
+        {" "}{tx("Découvrez comment ce concept s'exprime dans")}{" "}
         <span className="font-medium text-gold">
-          {langCount} langue{langCount > 1 ? "s" : ""}
+          {langCount} {" "}{tx("langue")}{langCount > 1 ? "s" : ""}
         </span>{" "}
         {langCount > 0 || exprCount > 0 ? "· " : ""}
         <span className="inline-flex items-center gap-1">
           <Languages className="size-3.5" aria-hidden />
-          {exprCount} expression{exprCount > 1 ? "s" : ""}
+          {exprCount} {" "}{tx("expression")}{exprCount > 1 ? "s" : ""}
         </span>
       </p>
       {exprCount === 0 && langCount === 0 && (
         <p className="text-xs text-ink-3 mt-1">
-          Aucune expression enregistrée pour ce concept.
-        </p>
+          {" "}{tx("Aucune expression enregistrée pour ce concept.")}{" "}</p>
       )}
     </header>
   );

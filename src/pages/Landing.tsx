@@ -27,6 +27,7 @@ import { WORLDS, WORLD_CODES, worldHasContent, type WorldCode } from "@/componen
 import { SpeakButton } from "@/components/learner/SpeakButton";
 import { PremiumCta } from "@/components/learner/PremiumCta";
 import { SubscriptionCard } from "@/components/learner/SubscriptionCard";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    KILINGO — LANDING PUBLIQUE (refonte : atlas linguistique vivant)
@@ -286,20 +287,18 @@ function Hero({
           {available ? (
             <span className="font-mono text-[0.65rem] uppercase tracking-widest text-gold">Contenu disponible</span>
           ) : (
-            <span className="font-mono text-[0.65rem] uppercase tracking-widest text-ink-3">Bientôt</span>
+            <span className="font-mono text-[0.65rem] uppercase tracking-widest text-ink-3">{tx("Bientôt")}</span>
           )}
           <Link
             to={isAuthenticated ? "/app" : "/auth"}
             className="inline-flex min-h-11 items-center rounded-xl bg-gradient-to-r from-gold to-gold-strong px-4 py-2 text-xs font-semibold text-noir shadow-md shadow-gold/20 transition-transform hover:scale-[1.03] active:scale-95"
           >
-            {isAuthenticated ? "Ouvrir l'application" : "Commencer"}
+            {isAuthenticated ? tx("Ouvrir l'application") : "Commencer"}
           </Link>
         </div>
 
         <p className="mt-3 text-[0.68rem] leading-relaxed text-ink-3">
-          Prototypes animés : fr · zh · sw. Les autres langues de la liste plus bas reçoivent leur monde dans les
-          prochaines itérations.
-        </p>
+          {" "}{tx("Prototypes animés : fr · zh · sw. Les autres langues de la liste plus bas reçoivent leur monde dans les prochaines itérations.")}{" "}</p>
       </div>
 
       <p className="text-xs text-ink-3">{t("landing.reassurance")}</p>
@@ -522,7 +521,7 @@ function LanguagesSection({ s }: { s: LandingSections }) {
       codes: ["en", "es", "zh", "ar", "ru", "pt", "de", "it", "pl", "el", "fr"],
     },
     {
-      title: "Voix moins représentées",
+      title: tx("Voix moins représentées"),
       codes: ["wo", "sw", "ln", "ha", "yo", "zu", "ig", "am", "tr", "tl", "id", "th", "vi", "fa", "ur", "hi", "bn", "ko", "ja"],
     },
   ];
@@ -728,8 +727,7 @@ function SystemSection({ s }: { s: LandingSections }) {
         ))}
       </ul>
       <p className="mt-10 text-center font-display text-xl text-ink-2">
-        « Une langue, mille façons de la vivre. »
-      </p>
+        {" "}{tx("« Une langue, mille façons de la vivre. »")}{" "}</p>
     </section>
   );
 }
@@ -904,8 +902,7 @@ export default function Landing() {
           <motion.div variants={fadeUp} initial="hidden" whileInView="visible" viewport={viewportOnce}>
             <Eyebrow>{s.footer.tagline}</Eyebrow>
             <h2 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-5xl">
-              Commence ton immersion.
-            </h2>
+              {" "}{tx("Commence ton immersion.")}{" "}</h2>
             <div className="mt-10">
               <Link
                 to={authed ? "/app" : "/auth"}

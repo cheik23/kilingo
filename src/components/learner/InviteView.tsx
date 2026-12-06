@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { copyText, inviteFriend } from "@/lib/shareEngine";
+import { tx } from "@/lib/i18n.screen";
 
 export function InviteView() {
   const { t } = useI18n();

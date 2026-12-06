@@ -15,6 +15,7 @@ import {
   SettingsView,
 } from "@/components/openverse/views";
 import type { Content } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Éléments de route de la coquille KILINGO.
@@ -99,18 +100,16 @@ export function ContentRoute() {
 
   if (!key) return <p className="text-sm text-ink-2">Contenu introuvable.</p>;
   if (content === undefined) {
-    return <p className="animate-pulse text-sm text-ink-2">Chargement de la fiche…</p>;
+    return <p className="animate-pulse text-sm text-ink-2">{tx("Chargement de la fiche…")}</p>;
   }
   if (content === null) {
     return (
       <div className="ln-card p-6">
-        <p className="font-display text-lg text-ink">Ce contenu n'est pas (encore) indexé.</p>
+        <p className="font-display text-lg text-ink">{tx("Ce contenu n'est pas (encore) indexé.")}</p>
         <p className="mt-2 text-sm text-ink-2">
-          Relance une recherche ou ouvre le rayon correspondant : la fiche sera créée au premier affichage.
-        </p>
+          {" "}{tx("Relance une recherche ou ouvre le rayon correspondant : la fiche sera créée au premier affichage.")}{" "}</p>
         <Link to="/app" className="mt-4 inline-block text-sm text-gold hover:underline">
-          Retour à l'accueil
-        </Link>
+          {" "}{tx("Retour à l'accueil")}{" "}</Link>
       </div>
     );
   }
@@ -137,18 +136,16 @@ export function OvAdminRoute() {
   const access = useQuery(api.ovAdmin.amIAdmin);
 
   if (access === undefined) {
-    return <p className="animate-pulse text-sm text-ink-2">Chargement…</p>;
+    return <p className="animate-pulse text-sm text-ink-2">{tx("Chargement…")}</p>;
   }
   if (!access.admin) {
     return (
       <div className="ln-card p-6">
-        <p className="font-display text-lg text-ink">Espace réservé</p>
+        <p className="font-display text-lg text-ink">{tx("Espace réservé")}</p>
         <p className="mt-2 text-sm text-ink-2">
-          Cette section n'est pas accessible depuis ton compte.
-        </p>
+          {" "}{tx("Cette section n'est pas accessible depuis ton compte.")}{" "}</p>
         <Link to="/app" className="mt-4 inline-block text-sm text-gold hover:underline">
-          Retour à l'accueil
-        </Link>
+          {" "}{tx("Retour à l'accueil")}{" "}</Link>
       </div>
     );
   }

@@ -113,13 +113,14 @@ describe("dictionnaires réellement chargés", () => {
     expect(translateFor("ja", "nav.memory")).toBe("マイメモリー");
   });
 
-  test("une clé absente d'une langue partielle retombe sur le français", () => {
-    // `review.fsrsNote` n'est pas dans le noyau ja : le repli doit être
-    // explicite et lisible, jamais la clé brute ni une chaîne vide.
-    const fallback = translateFor("ja", "review.fsrsNote");
-    expect(fallback).toBe(translateFor("fr", "review.fsrsNote"));
-    expect(fallback.length).toBeGreaterThan(10);
-    expect(fallback).not.toBe("review.fsrsNote");
+  test("une clé absente du noyau partiel est couverte par la complétion", () => {
+    // `review.fsrsNote` n'est pas dans le noyau ja : la complétion doit
+    // fournir une traduction japonaise, jamais le français ni la clé brute.
+    const translated = translateFor("ja", "review.fsrsNote");
+    expect(translated).not.toBe(translateFor("fr", "review.fsrsNote"));
+    expect(translated).toContain("FSRS");
+    expect(translated).toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
+    expect(translated.length).toBeGreaterThan(10);
   });
 
   test("les six langues complètes gardent leurs libellés historiques", () => {
@@ -251,21 +252,20 @@ describe("libellés Shadow dans toutes les langues d'interface", () => {
     expect(translateFor("en", "shadow.placeTitle")).toBe("Shadow a media");
     expect(translateFor("es", "shadow.translateTo")).toBe("Traducir a");
     expect(translateFor("de", "shadow.translateTo")).toBe("Übersetzen nach");
-    expect(translateFor("pt", "shadow.analyseText")).toBe("Analisar o texto");
+    expect(translateFor("pt", "shadow.analyseText")).toBe("Analise o texto");
     expect(translateFor("ar", "shadow.statusDone")).toBe("مكتمل");
     expect(translateFor("zh", "shadow.previousLine")).toBe("上一句");
     expect(translateFor("ja", "shadow.nextLine")).toBe("次の文");
     expect(translateFor("ru", "shadow.translationPending")).toContain("Перевод");
   });
 
-  test("les langues africaines sans overlay retombent sur le français", () => {
+  test("les langues africaines reçoivent aussi une traduction Shadow", () => {
     for (const lang of ["sw", "ln", "ha", "yo", "zu", "wo"] as const) {
-      expect(translateFor(lang, "shadow.placeTitle")).toBe(
-        translateFor("fr", "shadow.placeTitle"),
-      );
-      expect(translateFor(lang, "shadow.subtitles")).toBe(
-        translateFor("fr", "shadow.subtitles"),
-      );
+      for (const key of ["shadow.placeTitle", "shadow.subtitles"] as const) {
+        const value = translateFor(lang, key);
+        expect(value).not.toBe(translateFor("fr", key));
+        expect(value.trim().length).toBeGreaterThan(1);
+      }
     }
   });
 });

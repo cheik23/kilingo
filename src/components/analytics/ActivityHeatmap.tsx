@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { cn } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    HEATMAP D'ACTIVITÉ — grille type « contributions » (semaines × jours).
@@ -105,8 +106,7 @@ export function ActivityHeatmap({
   if (!model) {
     return (
       <p className={cn("text-sm text-ink-3", className)}>
-        Aucune activité enregistrée pour l'instant.
-      </p>
+        {" "}{tx("Aucune activité enregistrée pour l'instant.")}{" "}</p>
     );
   }
 
@@ -164,19 +164,15 @@ export function ActivityHeatmap({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-2">
-          <span className="font-semibold text-ink">{model.activeDays}</span> jour
-          {model.activeDays > 1 ? "s" : ""} actif{model.activeDays > 1 ? "s" : ""} ·{" "}
-          <span className="font-semibold text-ink">{model.total}</span> séance
-          {model.total > 1 ? "s" : ""} · meilleur jour {model.best.date} (
+          <span className="font-semibold text-ink">{model.activeDays}</span> {" "}{tx("jour")}{" "}{model.activeDays > 1 ? "s" : ""} actif{model.activeDays > 1 ? "s" : ""} ·{" "}
+          <span className="font-semibold text-ink">{model.total}</span> {" "}{tx("séance")}{" "}{model.total > 1 ? "s" : ""} {" "}{tx("· meilleur jour")}{" "}{model.best.date} (
           {model.best.sessions})
         </p>
         <span className="flex items-center gap-1.5 font-mono text-[0.5625rem] text-ink-3 uppercase">
-          Moins
-          {LEVEL_CLASS.map((tone, index) => (
+          {" "}{tx("Moins")}{" "}{LEVEL_CLASS.map((tone, index) => (
             <span key={tone} className={cn("size-3 rounded-sm", tone)} aria-hidden data-level={index} />
           ))}
-          Plus
-        </span>
+          {" "}{tx("Plus")}{" "}</span>
       </div>
     </div>
   );

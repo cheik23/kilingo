@@ -8,6 +8,7 @@ import {
   isWide,
   type Content,
 } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    Carte média — une carte n'apparaît que si son contenu se lit dans
@@ -86,8 +87,7 @@ export function MediaCard({
               eux, se lisent ici. */}
           {content.rssUrl && content.kind === "podcast" ? (
             <span className="rounded-full border border-gold/30 bg-black/60 px-2 py-0.5 font-mono text-[0.5625rem] text-gold backdrop-blur">
-              ▶ épisodes ici
-            </span>
+              {" "}{tx("▶ épisodes ici")}{" "}</span>
           ) : null}
         </div>
 
@@ -99,7 +99,7 @@ export function MediaCard({
                 e.stopPropagation();
                 onToggleFavorite(content);
               }}
-              aria-label={favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+              aria-label={favorite ? tx("Retirer des favoris") : tx("Ajouter aux favoris")}
               className={`flex size-6 items-center justify-center rounded-full border border-white/15 bg-black/60 backdrop-blur transition-colors ${
                 favorite ? "text-red-400" : "text-ink-2 hover:text-gold"
               }`}

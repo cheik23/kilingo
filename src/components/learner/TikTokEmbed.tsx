@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, TriangleAlert, Upload } from "lucide-react";
 import type { TTControls } from "@/hooks/use-tiktok-player";
+import { tx } from "@/lib/i18n.screen";
 
 /**
  * Lecteur OFFICIEL TikTok (developer.tiktok.com/doc/embed-player) monté dans
@@ -137,9 +138,7 @@ export function TikTokEmbed({
           fonctionnent — sans jamais afficher d'erreur technique. */}
       <div className="border-t border-gold/20 bg-noir-2/95 px-4 py-3">
         <p className="text-[0.6875rem] leading-relaxed text-ink-2">
-          TikTok ne partage pas ses sous-titres. Télécharge ta vidéo ou colle
-          le texte.
-        </p>
+          {" "}{tx("TikTok ne partage pas ses sous-titres. Télécharge ta vidéo ou colle le texte.")}{" "}</p>
         {(onRequestUpload || onRequestPaste) && (
           <div className="mt-2.5 flex flex-wrap gap-2">
             {onRequestUpload && (
@@ -149,8 +148,7 @@ export function TikTokEmbed({
                 className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold to-gold-soft px-3 py-1.5 text-[0.6875rem] font-semibold text-noir transition-transform hover:-translate-y-0.5"
               >
                 <Upload className="size-3" />
-                Uploader ta vidéo
-              </button>
+                {" "}{tx("Uploader ta vidéo")}{" "}</button>
             )}
             {onRequestPaste && (
               <button
@@ -159,8 +157,7 @@ export function TikTokEmbed({
                 className="flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-[0.6875rem] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
               >
                 <ClipboardPaste className="size-3" />
-                Coller le texte
-              </button>
+                {" "}{tx("Coller le texte")}{" "}</button>
             )}
           </div>
         )}

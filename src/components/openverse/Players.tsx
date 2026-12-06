@@ -22,6 +22,7 @@ import {
   type Content,
   type Segment,
 } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    LECTEURS — l'accès leur est donné par le Rights Engine uniquement.
@@ -74,7 +75,7 @@ function ControlBar({
   const pct = duration > 0 ? (time / duration) * 100 : 0;
   return (
     <div className="relative flex items-center gap-3 border-t border-white/5 bg-black/60 px-3 py-2 backdrop-blur">
-      <button type="button" onClick={onToggle} aria-label={playing ? "Pause" : "Lecture"} className="text-ink hover:text-gold">
+      <button type="button" onClick={onToggle} aria-label={playing ? tx("Pause") : tx("Lecture")} className="text-ink hover:text-gold">
         {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
       </button>
       <span className="font-mono text-[0.6875rem] text-ink-2">{fmtClock(time)}</span>
@@ -129,11 +130,11 @@ function ControlBar({
         step={0.05}
         value={muted ? 0 : volume}
         onChange={(e) => onVolume(Number(e.target.value))}
-        aria-label="Volume"
+        aria-label={tx("Volume")}
         className="hidden w-20 accent-gold sm:block"
       />
       {onFullscreen && (
-        <button type="button" onClick={onFullscreen} aria-label="Plein écran" className="text-ink-2 hover:text-gold">
+        <button type="button" onClick={onFullscreen} aria-label={tx("Plein écran")} className="text-ink-2 hover:text-gold">
           <Maximize className="size-4" />
         </button>
       )}
@@ -367,7 +368,7 @@ export function AudioPlayer({
         />
         <div className="mt-3 flex items-center justify-center gap-3">
           {onPrev && (
-            <button type="button" onClick={onPrev} aria-label="Précédent" className="text-ink-2 hover:text-gold">
+            <button type="button" onClick={onPrev} aria-label={tx("Précédent")} className="text-ink-2 hover:text-gold">
               <SkipBack className="size-5" />
             </button>
           )}
@@ -382,13 +383,13 @@ export function AudioPlayer({
                 toast.info("Preview indisponible pour ce titre");
               });
             }}
-            aria-label={playing ? "Pause" : "Lecture"}
+            aria-label={playing ? tx("Pause") : tx("Lecture")}
             className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-soft text-noir"
           >
             {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
           </button>
           {onNext && (
-            <button type="button" onClick={onNext} aria-label="Suivant" className="text-ink-2 hover:text-gold">
+            <button type="button" onClick={onNext} aria-label={tx("Suivant")} className="text-ink-2 hover:text-gold">
               <SkipForward className="size-5" />
             </button>
           )}
@@ -398,8 +399,7 @@ export function AudioPlayer({
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
         <div className="flex items-center justify-between px-4 py-2.5">
           <p className="flex items-center gap-2 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
-            <Languages className="size-3.5 text-gold" /> Paroles / transcription
-          </p>
+            <Languages className="size-3.5 text-gold" /> {" "}{tx("Paroles / transcription")}{" "}</p>
           <button
             type="button"
             onClick={() => setShowLyrics((s) => !s)}
@@ -429,8 +429,7 @@ export function AudioPlayer({
               </ul>
             ) : (
               <p className="py-6 text-center text-xs text-ink-3">
-                Transcription indisponible pour ce contenu.
-              </p>
+                {" "}{tx("Transcription indisponible pour ce contenu.")}{" "}</p>
             )
           ) : null}
         </div>
@@ -579,7 +578,7 @@ export function BookReader({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher dans le texte…"
+          placeholder={tx("Rechercher dans le texte…")}
           className="h-8 min-w-40 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 text-xs text-ink outline-none placeholder:text-ink-3"
         />
         {results.length > 0 && (
@@ -592,7 +591,7 @@ export function BookReader({
             type="button"
             onClick={() => setFontSize((f) => Math.max(13, f - 1))}
             className="rounded-md border border-white/10 px-2 py-0.5 text-xs text-ink-2 hover:text-gold"
-            aria-label="Réduire la taille du texte"
+            aria-label={tx("Réduire la taille du texte")}
           >
             A−
           </button>
@@ -600,7 +599,7 @@ export function BookReader({
             type="button"
             onClick={() => setFontSize((f) => Math.min(24, f + 1))}
             className="rounded-md border border-white/10 px-2 py-0.5 text-xs text-ink-2 hover:text-gold"
-            aria-label="Augmenter la taille du texte"
+            aria-label={tx("Augmenter la taille du texte")}
           >
             A+
           </button>
@@ -628,8 +627,7 @@ export function BookReader({
           }}
           className="rounded-md border border-white/10 px-2 py-1 hover:text-gold"
         >
-          Traduire la sélection
-        </button>
+          {" "}{tx("Traduire la sélection")}{" "}</button>
         {selection && (
           <div className="mt-2 rounded-lg border border-white/10 bg-black/40 p-2">
             <p className="line-clamp-2 text-ink-2">« {selection} »</p>
@@ -648,7 +646,7 @@ export function BookReader({
                 }}
                 className="mt-1 rounded-md bg-gold/15 px-2 py-0.5 text-[0.6875rem] text-gold disabled:opacity-50"
               >
-                {busy ? "Traduction…" : "Traduire"}
+                {busy ? "Traduction…" : tx("Traduire")}
               </button>
             )}
           </div>
@@ -673,8 +671,7 @@ export function BookReader({
           onClick={() => setPage((p) => Math.max(0, p - 1))}
           className="flex items-center gap-1 text-xs text-ink-2 disabled:opacity-30 hover:text-gold"
         >
-          <ChevronLeft className="size-4" /> Précédent
-        </button>
+          <ChevronLeft className="size-4" /> {" "}{tx("Précédent")}{" "}</button>
         <span className="font-mono text-[0.6875rem] text-ink-3">
           page {page + 1} / {pages.length || 1}
         </span>
@@ -684,7 +681,7 @@ export function BookReader({
           onClick={() => setPage((p) => Math.min(pages.length - 1, p + 1))}
           className="flex items-center gap-1 text-xs text-ink-2 disabled:opacity-30 hover:text-gold"
         >
-          Suivant <ChevronRight className="size-4" />
+          {" "}{tx("Suivant")}{" "}<ChevronRight className="size-4" />
         </button>
       </div>
     </div>
@@ -720,8 +717,7 @@ export function PlayerHost({
     return (
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
         <div className="flex items-center gap-2 border-b border-white/5 px-4 py-2 text-[0.6875rem] text-ink-2">
-          <span aria-hidden>▶</span> Lecture intégrée — tu restes dans KILINGO.
-        </div>
+          <span aria-hidden>▶</span> {" "}{tx("Lecture intégrée — tu restes dans KILINGO.")}{" "}</div>
         <iframe
           src={content.embedUrl}
           title={content.title}

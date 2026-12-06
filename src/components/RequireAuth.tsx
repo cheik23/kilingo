@@ -14,6 +14,7 @@ import { BootScreen } from "@/components/BootScreen";
 import { Lock } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
+import { tx } from "@/lib/i18n.screen";
 
 /** Délai accordé au premier WebSocket avant de déclarer le backend absent. */
 const BACKEND_GRACE_MS = 4000;
@@ -71,7 +72,7 @@ export function RequireAuth({
     }
     return (
       <BootScreen
-        label="Connexion au serveur…"
+        label={tx("Connexion au serveur…")}
         detail="Restauration de ta session et de ton profil."
         timeoutMs={12_000}
       />

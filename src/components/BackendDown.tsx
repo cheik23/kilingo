@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/card";
 import { PlugZap } from "lucide-react";
 import type { ReactNode } from "react";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    ÉCHEC DU BACKEND — un seul écran pour les deux cas qui laissaient une
@@ -59,14 +60,13 @@ export function BackendDown({
             {"npx convex dev"}
           </pre>
           <p>
-            Le terminal affiche ensuite l'URL du backend : elle va dans{" "}
-            <code>.env.local</code>, sous le nom <code>VITE_CONVEX_URL</code>.
+            {" "}{tx("Le terminal affiche ensuite l'URL du backend : elle va dans")}{" "}
+            <code>.env.local</code>{tx(", sous le nom")}{" "}<code>VITE_CONVEX_URL</code>.
           </p>
         </CardContent>
         <CardFooter className="flex flex-col gap-2">
           <Button className="w-full" onClick={() => window.location.reload()}>
-            Réessayer
-          </Button>
+            {" "}{tx("Réessayer")}{" "}</Button>
           <Button
             variant="ghost"
             className="w-full"
@@ -74,8 +74,7 @@ export function BackendDown({
               window.location.href = "/";
             }}
           >
-            Retour à l'accueil
-          </Button>
+            {" "}{tx("Retour à l'accueil")}{" "}</Button>
         </CardFooter>
       </Card>
     </main>

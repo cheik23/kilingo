@@ -4,6 +4,7 @@ import { Loader2, Lock, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useCheckout, usePaymentsReady } from "@/lib/payments";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    BOUTON « ESSAYER PREMIUM » — MODULE B
@@ -105,7 +106,7 @@ export function PremiumCta({
         {busy ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            {phase === "redirecting" ? "Redirection…" : "Préparation…"}
+            {phase === "redirecting" ? "Redirection…" : tx("Préparation…")}
           </>
         ) : (
           <>
@@ -148,8 +149,7 @@ export function PremiumCta({
           href={fallbackHref}
           className="mt-3 inline-block text-xs text-ink-3 underline underline-offset-4 transition-colors hover:text-gold"
         >
-          Créer un compte gratuit d'abord
-        </a>
+          {" "}{tx("Créer un compte gratuit d'abord")}{" "}</a>
       ) : null}
     </div>
   );

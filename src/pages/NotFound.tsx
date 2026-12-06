@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router";
+import { tx } from "@/lib/i18n.screen";
 
 export default function NotFound() {
   return (
@@ -16,10 +17,9 @@ export default function NotFound() {
         <p className="font-display text-7xl font-semibold text-gradient-gold italic">
           404
         </p>
-        <p className="mt-4 font-display text-2xl">Cette rue n'existe pas.</p>
+        <p className="mt-4 font-display text-2xl">{tx("Cette rue n'existe pas.")}</p>
         <p className="mt-2 max-w-sm text-sm text-ink-2">
-          La page que tu cherches a disparu dans la nuit urbaine.
-        </p>
+          {" "}{tx("La page que tu cherches a disparu dans la nuit urbaine.")}{" "}</p>
         <Link
           to="/"
           className="ln-glow mt-8 rounded-full bg-gradient-to-r from-gold to-gold-soft px-7 py-3 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"

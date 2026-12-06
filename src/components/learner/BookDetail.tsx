@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { UiLang } from "@/lib/i18n";
 import { useLocalizedText } from "@/lib/translate";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    BOOK DETAIL (lot UX v2, D) — fiche Google Books traduite.
@@ -175,14 +176,14 @@ export function BookDetail({
             <p className="mt-1 text-sm text-ink-2">{book.author}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/10 px-2.5 py-0.5 text-[0.6875rem] text-gold">
-                <Globe className="size-3" /> Traduire vers : {language.toUpperCase()}
+                <Globe className="size-3" /> {" "}{tx("Traduire vers :")}{" "}{language.toUpperCase()}
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={tx("Fermer")}
             className="rounded-lg p-1 text-ink-3 transition-colors hover:text-ink"
           >
             <X className="size-5" />
@@ -193,9 +194,9 @@ export function BookDetail({
         <div className="flex gap-1 border-b border-white/5 px-4 sm:px-5">
           {(
             [
-              ["about", "Résumé"],
-              ...(book.previewLink ? ([["preview", "Aperçu"]] as const) : []),
-              ["excerpt", "Étudier un extrait"],
+              ["about", tx("Résumé")],
+              ...(book.previewLink ? ([["preview", tx("Aperçu")]] as const) : []),
+              ["excerpt", tx("Étudier un extrait")],
             ] as [typeof tab, string][]
           ).map(([key, label]) => (
             <button
@@ -230,19 +231,16 @@ export function BookDetail({
                 </p>
               ) : (
                 <p className="text-sm text-ink-3">
-                  Aucun résumé disponible pour ce titre.
-                </p>
+                  {" "}{tx("Aucun résumé disponible pour ce titre.")}{" "}</p>
               )}
               {/* D2 — échec : texte original déjà affiché + note grise. */}
               {!desc.loading && translated && (
                 <p className="text-[0.6875rem] text-ink-3 italic">
-                  Traduit automatiquement — l'original est conservé dans la fiche source.
-                </p>
+                  {" "}{tx("Traduit automatiquement — l'original est conservé dans la fiche source.")}{" "}</p>
               )}
               {!desc.loading && !translated && book.description && sourceLang !== language && (
                 <p className="text-[0.6875rem] text-ink-3 italic">
-                  traduction indisponible
-                </p>
+                  {" "}{tx("traduction indisponible")}{" "}</p>
               )}
 
               <div className="flex flex-wrap gap-2 pt-2">
@@ -253,8 +251,7 @@ export function BookDetail({
                     rel="noreferrer"
                     className="flex items-center gap-1.5 rounded-xl bg-gold/15 px-3.5 py-2 text-xs font-medium text-gold transition-colors hover:bg-gold/25"
                   >
-                    <ExternalLink className="size-3.5" /> Voir sur Google Books
-                  </a>
+                    <ExternalLink className="size-3.5" /> {" "}{tx("Voir sur Google Books")}{" "}</a>
                 )}
                 {archiveUrl && (
                   <a
@@ -263,8 +260,7 @@ export function BookDetail({
                     rel="noreferrer"
                     className="flex items-center gap-1.5 rounded-xl border border-white/10 px-3.5 py-2 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                   >
-                    <ExternalLink className="size-3.5" /> Chercher sur archive.org
-                  </a>
+                    <ExternalLink className="size-3.5" /> {" "}{tx("Chercher sur archive.org")}{" "}</a>
                 )}
                 {book.previewLink && (
                   <button
@@ -272,16 +268,14 @@ export function BookDetail({
                     onClick={() => setTab("preview")}
                     className="rounded-xl border border-gold/30 px-3.5 py-2 text-xs text-gold/90 transition-colors hover:bg-gold/10"
                   >
-                    Ouvrir l'aperçu intégré
-                  </button>
+                    {" "}{tx("Ouvrir l'aperçu intégré")}{" "}</button>
                 )}
                 <button
                   type="button"
                   onClick={() => setTab("excerpt")}
                   className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-gold-strong to-gold px-3.5 py-2 text-xs font-semibold text-noir transition-opacity hover:opacity-90"
                 >
-                  <Sparkles className="size-3.5" /> Étudier un extrait
-                </button>
+                  <Sparkles className="size-3.5" /> {" "}{tx("Étudier un extrait")}{" "}</button>
               </div>
             </div>
           )}
@@ -299,15 +293,12 @@ export function BookDetail({
           {tab === "excerpt" && (
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-ink-2">
-                Colle un passage du livre (ou de son aperçu) : la traduction et
-                la détection d'argot suivent automatiquement via le pipeline
-                existant.
-              </p>
+                {" "}{tx("Colle un passage du livre (ou de son aperçu) : la traduction et la détection d'argot suivent automatiquement via le pipeline existant.")}{" "}</p>
               <textarea
                 value={excerpt}
                 onChange={(e) => setExcerpt(e.target.value)}
                 rows={8}
-                placeholder="Colle ici un extrait du livre…"
+                placeholder={tx("Colle ici un extrait du livre…")}
                 className="w-full rounded-xl border border-white/10 bg-noir-2 p-3 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
               />
               <button

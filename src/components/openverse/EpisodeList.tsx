@@ -3,6 +3,7 @@ import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Loader2 } from "lucide-react";
 import type { Content } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    ÉPISODES — séries (TVmaze) et flux (podcast / RSS)
@@ -72,7 +73,7 @@ export function EpisodeList({
   return (
     <div className="ln-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">{isSeries ? "Épisodes" : "Épisodes du flux"}</h3>
+        <h3 className="text-sm font-semibold text-ink">{isSeries ? tx("Épisodes") : tx("Épisodes du flux")}</h3>
         {items?.length ? (
           <span className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
             {items.filter(playable).length} / {items.length} lisibles ici
@@ -82,18 +83,16 @@ export function EpisodeList({
 
       {loading && (
         <p className="mt-2 flex items-center gap-2 text-xs text-ink-3">
-          <Loader2 className="size-3.5 animate-spin" /> Chargement des épisodes…
-        </p>
+          <Loader2 className="size-3.5 animate-spin" /> {" "}{tx("Chargement des épisodes…")}{" "}</p>
       )}
       {error && (
         <p className="mt-2 text-xs leading-relaxed text-amber-200">
-          Épisodes indisponibles : {error}
+          {" "}{tx("Épisodes indisponibles :")}{" "}{error}
         </p>
       )}
       {!loading && !error && (items?.length ?? 0) === 0 && (
         <p className="mt-2 text-xs text-ink-3">
-          Aucun épisode exploitable dans ce flux — le flux est peut-être privé ou vide.
-        </p>
+          {" "}{tx("Aucun épisode exploitable dans ce flux — le flux est peut-être privé ou vide.")}{" "}</p>
       )}
 
       {(items?.length ?? 0) > 0 && (
@@ -112,10 +111,10 @@ export function EpisodeList({
                     {episode.publishedAt ? (
                       <span>{new Date(episode.publishedAt).toLocaleDateString("fr-FR")}</span>
                     ) : null}
-                    <span>{playable(episode) ? "● lisible ici" : "○ indisponible pour le moment"}</span>
+                    <span>{playable(episode) ? "● lisible ici" : tx("○ indisponible pour le moment")}</span>
                   </span>
                 </span>
-                <span className="shrink-0 text-[0.625rem] text-gold">Ouvrir</span>
+                <span className="shrink-0 text-[0.625rem] text-gold">{tx("Ouvrir")}</span>
               </button>
             </li>
           ))}
@@ -123,9 +122,7 @@ export function EpisodeList({
       )}
 
       <p className="mt-3 text-[0.625rem] leading-relaxed text-ink-3">
-        Les épisodes lisibles s'ouvrent directement ici. La transcription
-        n'est proposée que lorsqu'elle est disponible pour cet épisode.
-      </p>
+        {" "}{tx("Les épisodes lisibles s'ouvrent directement ici. La transcription n'est proposée que lorsqu'elle est disponible pour cet épisode.")}{" "}</p>
     </div>
   );
 }

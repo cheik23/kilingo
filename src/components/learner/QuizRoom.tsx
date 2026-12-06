@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
+import { tx } from "@/lib/i18n.screen";
 
 /* MODULE 4 — la scène de montée de niveau vit dans un chunk séparé :
    three.js n'est chargé qu'au premier passage de niveau. */
@@ -188,13 +189,13 @@ function QuizHome({
     <div className="space-y-6">
       {achievements?.items.find((item) => item.achievementId === "perfection-10") && (
         <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs text-ink-2">
-          <span>🧠 Plus que <strong className="text-gold">{Math.max(0, 10 - (achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0))} quiz 5/5</strong> pour Perfectionniste Bronze</span>
+          <span>{tx("🧠 Plus que")}{" "}<strong className="text-gold">{Math.max(0, 10 - (achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0))} quiz 5/5</strong> {" "}{tx("pour Perfectionniste Bronze")}</span>
           <span className="font-mono text-[0.625rem] text-ink-3">{achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0}/10</span>
         </div>
       )}
       {achievements?.items.find((item) => item.achievementId === "perfection-10") && (
         <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs text-ink-2">
-          <span>🧠 Plus que <strong className="text-gold">{Math.max(0, 10 - (achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0))} quiz 5/5</strong> pour Perfectionniste Bronze</span>
+          <span>{tx("🧠 Plus que")}{" "}<strong className="text-gold">{Math.max(0, 10 - (achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0))} quiz 5/5</strong> {" "}{tx("pour Perfectionniste Bronze")}</span>
           <span className="font-mono text-[0.625rem] text-ink-3">{achievements.items.find((item) => item.achievementId === "perfection-10")?.progress ?? 0}/10</span>
         </div>
       )}
@@ -214,7 +215,7 @@ function QuizHome({
         <div className="flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1.5">
           <Flame className="h-4 w-4 text-gold" />
           <span className="text-sm text-ink">
-            {stats.currentStreak} {t("quiz.streak")}
+            {stats.currentStreak} {t(tx("quiz.streak"))}
           </span>
         </div>
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
@@ -224,7 +225,7 @@ function QuizHome({
             return (
               <span
                 key={b.id}
-                title={`${b.label} — ${b.description}`}
+                title={`${tx(b.label)} — ${tx(b.description)}`}
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-full border",
                   owned
@@ -261,7 +262,7 @@ function QuizHome({
                 )}
               >
                 <span className="text-2xl">{l.flag}</span>
-                <span className="text-sm font-medium text-ink">{l.name}</span>
+                <span className="text-sm font-medium text-ink">{t(`languages.${l.code}`)}</span>
                 <span className="text-xs text-ink-2">
                   {n} {t("quiz.expressions")}
                 </span>
@@ -310,7 +311,7 @@ function QuizHome({
                     </span>
                   </div>
                   <p className="truncate text-xs text-ink-2">
-                    {def.description}
+                    {tx(def.description)}
                   </p>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
                     <div
@@ -675,7 +676,7 @@ function QuizResults({
         </p>
         {result.streakUpdated && (
           <p className="mt-2 text-xs text-ink-2">
-            🔥 {result.currentStreak} {t("quiz.streak")}
+            🔥 {result.currentStreak} {t(tx("quiz.streak"))}
           </p>
         )}
       </div>
@@ -698,10 +699,10 @@ function QuizResults({
                   </span>
                   <div>
                     <p className="text-sm font-medium text-ink">
-                      {badgeLabel(id)}
+                      {tx(badgeLabel(id))}
                     </p>
                     {def && (
-                      <p className="text-xs text-ink-2">{def.description}</p>
+                      <p className="text-xs text-ink-2">{tx(def.description)}</p>
                     )}
                   </div>
                 </div>

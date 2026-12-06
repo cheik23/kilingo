@@ -92,6 +92,7 @@ import {
   transcribeLocal,
   translateLocal,
 } from "@/lib/localEngines";
+import { tx } from "@/lib/i18n.screen";
 
 /* Étapes affichées pendant l'analyse — mots simples, aucun terme interne.
    Les libellés vivent dans l'overlay `i18n.shadow.ts` : aucune étape ne
@@ -739,7 +740,7 @@ export function ShadowView() {
         await kickPipeline({ mediaId });
         toast.info("Traitement local…", {
           description:
-            "Ton appareil n'a pas pu traiter ce fichier — le moteur local explicitement configuré prend le relais.",
+            tx("Ton appareil n'a pas pu traiter ce fichier — le moteur local explicitement configuré prend le relais."),
         });
       } catch (fallbackErr) {
         console.error("[ui] repli serveur impossible:", fallbackErr);
@@ -1147,8 +1148,7 @@ export function ShadowView() {
               ) : (
                 <FlaskConical className="size-3.5" />
               )}
-              Tester le moteur de transcription
-            </button>
+              {" "}{tx("Tester le moteur de transcription")}{" "}</button>
             {asrCheck && (
               <p
                 className={`mt-2 max-w-md font-mono text-xs ${
@@ -1316,8 +1316,7 @@ export function ShadowView() {
                     className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold to-gold-soft px-4 py-2 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"
                   >
                     <Upload className="size-4" />
-                    Uploader le fichier
-                  </button>
+                    {" "}{tx("Uploader le fichier")}{" "}</button>
                   <button
                     onClick={() => setUnresolved(null)}
                     className="rounded-lg border border-white/15 px-4 py-2 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
@@ -1540,8 +1539,7 @@ export function ShadowView() {
                 }}
                 className="rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold/20"
               >
-                Passer à l'upload
-              </button>
+                {" "}{tx("Passer à l'upload")}{" "}</button>
             )}
             <button
               onClick={() => void handleKick()}
@@ -1718,8 +1716,7 @@ export function ShadowView() {
             <div className="mt-5 flex items-center gap-2.5 border-t border-white/5 pt-4">
               <Loader2 className="size-4 shrink-0 animate-spin text-gold" />
               <p className="font-mono text-xs text-ink-3">
-                {stageHint} — {elapsedSeconds} s écoulée
-                {elapsedSeconds > 1 ? "s" : ""}.
+                {stageHint} — {elapsedSeconds} {" "}{tx("s écoulée")}{" "}{elapsedSeconds > 1 ? "s" : ""}.
               </p>
             </div>
           </div>
@@ -1727,9 +1724,7 @@ export function ShadowView() {
           {pipelineStalled && (
             <div className="mx-auto max-w-xl rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5">
               <p className="text-sm text-amber-300">
-                Aucune progression depuis {elapsedSeconds} s — le pipeline
-                semble bloqué. Tu peux le relancer sans perdre ce média.
-              </p>
+                {" "}{tx("Aucune progression depuis")}{" "}{elapsedSeconds} {" "}{tx("s — le pipeline semble bloqué. Tu peux le relancer sans perdre ce média.")}{" "}</p>
               <button
                 onClick={() => void handleKick()}
                 className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm text-amber-200 transition-colors hover:bg-amber-400/20"
@@ -1887,9 +1882,7 @@ export function ShadowView() {
 
             {status.transcriptSource?.endsWith("_embed_only") && (
               <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-xs text-ink-2">
-                Transcription indisponible pour ce contenu — la vidéo reste
-                lisible, les sous-titres sont masqués.
-              </p>
+                {" "}{tx("Transcription indisponible pour ce contenu — la vidéo reste lisible, les sous-titres sont masqués.")}{" "}</p>
             )}
             {ytVideoId && status.transcriptSource?.endsWith("_embed_only") && (
               <ShadowNoTranscriptActions
@@ -1914,12 +1907,7 @@ export function ShadowView() {
               <div className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm text-amber-100/90">
                 <p className="font-medium">Sous-titres non synchronisables ici</p>
                 <p className="mt-1 text-xs leading-relaxed text-amber-100/70">
-                  Le lecteur officiel Dailymotion ne transmet pas son temps de
-                  lecture. La transcription et les expressions restent
-                  consultables, mais Kɪ́LINGO ne peut pas suivre le son ligne
-                  par ligne dans ce lecteur. Importe le fichier ou ouvre la
-                  source pour un shadowing synchronisé.
-                </p>
+                  {" "}{tx("Le lecteur officiel Dailymotion ne transmet pas son temps de lecture. La transcription et les expressions restent consultables, mais Kɪ́LINGO ne peut pas suivre le son ligne par ligne dans ce lecteur. Importe le fichier ou ouvre la source pour un shadowing synchronisé.")}{" "}</p>
                 {status.sourceUrl && (
                   <a
                     href={status.sourceUrl}
@@ -1927,8 +1915,7 @@ export function ShadowView() {
                     rel="noreferrer"
                     className="mt-2 inline-flex items-center gap-1 text-xs text-gold underline underline-offset-4"
                   >
-                    Ouvrir la source
-                  </a>
+                    {" "}{tx("Ouvrir la source")}{" "}</a>
                 )}
               </div>
             ) : (
@@ -2010,10 +1997,7 @@ export function ShadowView() {
 
             {status.translationFailed && (
               <p className="rounded-xl border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-[0.6875rem] leading-relaxed text-amber-200/80">
-                Traduction indisponible pour ce média — les sous-titres
-                affichent le texte original. Tu peux réessayer plus tard depuis
-                l'historique.
-              </p>
+                {" "}{tx("Traduction indisponible pour ce média — les sous-titres affichent le texte original. Tu peux réessayer plus tard depuis l'historique.")}{" "}</p>
             )}
           </div>
 
@@ -2058,10 +2042,7 @@ export function ShadowView() {
             </div>
 
             <p className="px-1 text-[0.625rem] leading-relaxed text-ink-3">
-              Lecture et sous-titres restent synchronisés pendant que tu
-              ouvres une fiche, un Flow Check ou Ma mémoire — la position
-              n'est jamais réinitialisée par une interaction.
-            </p>
+              {" "}{tx("Lecture et sous-titres restent synchronisés pendant que tu ouvres une fiche, un Flow Check ou Ma mémoire — la position n'est jamais réinitialisée par une interaction.")}{" "}</p>
           </div>
         </div>
       )}
@@ -2110,16 +2091,14 @@ function ShadowNoTranscriptActions({
         ) : (
           <Captions className="size-4" />
         )}
-        Coller le texte de la vidéo
-      </button>
+        {" "}{tx("Coller le texte de la vidéo")}{" "}</button>
       <button
         type="button"
         onClick={onUpload}
         className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-ink-2 transition-colors hover:border-white/30 hover:text-ink"
       >
         <Upload className="size-4" />
-        Uploader un fichier audio
-      </button>
+        {" "}{tx("Uploader un fichier audio")}{" "}</button>
     </div>
   );
 }

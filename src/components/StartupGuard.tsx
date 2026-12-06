@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useConvexConnectionState } from "convex/react";
 import { useAuth } from "@/hooks/use-auth";
 import { BootScreen } from "@/components/BootScreen";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    GARDE DE DÉMARRAGE — l'auth ne peut plus tourner à vide indéfiniment
@@ -46,7 +47,7 @@ export function StartupGuard({ children }: { children: ReactNode }) {
         : "connexion au serveur non établie";
     return (
       <BootScreen
-        label="Restauration de ta session…"
+        label={tx("Restauration de ta session…")}
         detail={`Le serveur répond (${connectionLabel}), mais le profil n'a pas encore été chargé.`}
         timeoutMs={0}
         compact

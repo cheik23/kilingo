@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
 import { PlaceHeader } from "@/components/fx/PlaceHeader";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    CRÉDITS ET LICENCES — LANGUE DES SIGNES (LSF)
@@ -57,7 +58,7 @@ export function SignCreditsView() {
               <p className="mt-1 font-display text-2xl font-bold text-gold">
                 {mb(credits.bytes)}
               </p>
-              <p className="text-xs text-ink-3">poids des fichiers d'origine</p>
+              <p className="text-xs text-ink-3">{tx("poids des fichiers d'origine")}</p>
             </div>
             <div className="ln-card p-4">
               <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
@@ -66,7 +67,7 @@ export function SignCreditsView() {
               <p className="mt-1 font-display text-2xl font-bold text-gold">
                 {credits.openReports}
               </p>
-              <p className="text-xs text-ink-3">sur {credits.reportedSigns} signe(s)</p>
+              <p className="text-xs text-ink-3">{tx("sur")}{" "}{credits.reportedSigns} signe(s)</p>
             </div>
           </section>
 
@@ -92,11 +93,7 @@ export function SignCreditsView() {
               ))}
             </ul>
             <p className="mt-4 text-xs leading-relaxed text-ink-3">
-              Ni CC BY-SA, ni CC BY-NC : ces licences ont été lues dans les
-              métadonnées de chaque fichier au moment de l'import, et les
-              fichiers qui les portaient ont été rejetés. Le catalogue ne
-              contient que du CC0 et du CC BY.
-            </p>
+              {" "}{tx("Ni CC BY-SA, ni CC BY-NC : ces licences ont été lues dans les métadonnées de chaque fichier au moment de l'import, et les fichiers qui les portaient ont été rejetés. Le catalogue ne contient que du CC0 et du CC BY.")}{" "}</p>
           </section>
 
           <section className="ln-card p-5">
@@ -118,10 +115,7 @@ export function SignCreditsView() {
                 ))}
             </ul>
             <p className="mt-4 text-xs leading-relaxed text-ink-3">
-              La LSF a des variantes régionales. Ces clips montrent la LSF de
-              quelques signeurs, pas « la » LSF : c'est pourquoi chaque fiche
-              porte un bouton « Signaler une erreur ».
-            </p>
+              {" "}{tx("La LSF a des variantes régionales. Ces clips montrent la LSF de quelques signeurs, pas « la » LSF : c'est pourquoi chaque fiche porte un bouton « Signaler une erreur ».")}{" "}</p>
           </section>
 
           <section className="ln-card p-5">

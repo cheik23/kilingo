@@ -7,6 +7,7 @@ import {
   PLATFORM_LABELS,
   type MediaPlatform,
 } from "../../convex/mediaResolver";
+import { tx } from "@/lib/i18n.screen";
 
 export type ParsedVideo = {
   platform: MediaPlatform;
@@ -95,7 +96,7 @@ export function UrlInput({
                 setValue(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Colle un lien YouTube, TikTok, Vimeo, SoundCloud..."
+              placeholder={tx("Colle un lien YouTube, TikTok, Vimeo, SoundCloud...")}
               className="w-full rounded-xl border border-white/10 bg-noir-2 py-3.5 pl-11 pr-4 text-sm text-ink transition-all placeholder:text-ink-3 focus:border-gold focus:shadow-[0_0_0_3px_rgba(212,165,116,0.12)] focus:outline-none focus:ring-0"
             />
           </div>
@@ -119,7 +120,7 @@ export function UrlInput({
             <p className="text-xs text-red-300">{error}</p>
           ) : parsed ? (
             <p className="text-xs text-gold/80">
-              {PLATFORM_LABELS[parsed.platform]} détecté — {PLATFORM_HINTS[parsed.platform]}
+              {PLATFORM_LABELS[parsed.platform]} {" "}{tx("détecté —")}{" "}{PLATFORM_HINTS[parsed.platform]}
             </p>
           ) : null}
         </div>

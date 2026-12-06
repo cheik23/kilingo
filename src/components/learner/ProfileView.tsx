@@ -47,6 +47,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import { tx } from "@/lib/i18n.screen";
 
 const BADGES = [
   { icon: Flame, name: "Semaine de feu", desc: "7 jours de streak", test: (s: number) => s >= 7 },
@@ -166,16 +167,15 @@ export function ProfileView() {
             <p className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[0.6875rem] text-ink-3 sm:justify-start">
               <span className="flex items-center gap-1.5">
                 <Trophy className="size-3.5 text-gold" aria-hidden />
-                Niveau {levelFromXp(stats.totalXp)} · {stats.totalXp} XP
+                {" "}{tx("Niveau")}{" "}{levelFromXp(stats.totalXp)} · {stats.totalXp} XP
               </span>
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" aria-hidden />
-                Inscrit le {signupDate}
+                {" "}{tx("Inscrit le")}{" "}{signupDate}
               </span>
               <span className="flex items-center gap-1.5">
                 <Flame className="size-3.5" aria-hidden />
-                {maxStreak} j de série
-              </span>
+                {maxStreak} {" "}{tx("j de série")}{" "}</span>
             </p>
 
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -199,8 +199,7 @@ export function ProfileView() {
               {(achievementsShare?.summary.completed ?? 0) > 0 && (
                 <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 font-mono text-[0.625rem] text-ink-2 uppercase">
                   <Award className="size-3.5 text-gold" aria-hidden />
-                  {achievementsShare?.summary.completed} succès
-                </span>
+                  {achievementsShare?.summary.completed} {" "}{tx("succès")}{" "}</span>
               )}
             </div>
 
@@ -219,8 +218,7 @@ export function ProfileView() {
                 className="flex items-center gap-2 rounded-xl border border-white/12 px-5 py-2.5 text-sm font-semibold text-ink-2 transition-colors hover:border-gold/35 hover:text-gold"
               >
                 <Pencil className="size-4" aria-hidden />
-                Modifier le nom
-              </button>
+                {" "}{tx("Modifier le nom")}{" "}</button>
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
@@ -250,8 +248,7 @@ export function ProfileView() {
                   htmlFor="profile-display-name"
                   className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3"
                 >
-                  Pseudo public (3 à 20 caractères)
-                </label>
+                  {" "}{tx("Pseudo public (3 à 20 caractères)")}{" "}</label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <input
                     id="profile-display-name"
@@ -272,7 +269,7 @@ export function ProfileView() {
                     disabled={nameSaving}
                     className="rounded-xl bg-gradient-to-r from-gold-strong to-gold px-4 py-2 text-sm font-semibold text-noir disabled:opacity-50"
                   >
-                    {nameSaving ? "Enregistrement…" : "Enregistrer"}
+                    {nameSaving ? "Enregistrement…" : tx("Enregistrer")}
                   </button>
                   <button
                     type="button"
@@ -280,8 +277,7 @@ export function ProfileView() {
                     disabled={nameSaving}
                     className="rounded-xl border border-white/12 px-4 py-2 text-sm text-ink-2 disabled:opacity-50"
                   >
-                    Annuler
-                  </button>
+                    {" "}{tx("Annuler")}{" "}</button>
                 </div>
                 {nameError && (
                   <p
@@ -314,11 +310,9 @@ export function ProfileView() {
       })} />
       <div>
         <p className="font-mono text-xs tracking-widest text-gold uppercase">
-          Ton empire linguistique
-        </p>
+          {" "}{tx("Ton empire linguistique")}{" "}</p>
         <h1 className="mt-1 font-display text-3xl font-semibold">
-          Ton profil linguistique
-        </h1>
+          {" "}{tx("Ton profil linguistique")}{" "}</h1>
       </div>
 
       {/* MOD 4 — badge de ligue permanent, figé pour la semaine. */}
@@ -341,14 +335,14 @@ export function ProfileView() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           { icon: TrendingUp, label: "XP total", value: stats.totalXp, suffix: "" },
-          { icon: Clock, label: "Temps d'étude total", value: stats.totalMinutes, suffix: " min" },
-          { icon: BookOpenCheck, label: "Leçons terminées", value: lessons, suffix: "" },
+          { icon: Clock, label: tx("Temps d'étude total"), value: stats.totalMinutes, suffix: " min" },
+          { icon: BookOpenCheck, label: tx("Leçons terminées"), value: lessons, suffix: "" },
           { icon: Languages, label: "Langues apprises", value: stats.perLanguage.length, suffix: "" },
           { icon: Heart, label: "Expressions favorites", value: favorites?.length ?? 0, suffix: "" },
           { icon: Layers, label: "Expressions au deck", value: stats.totalCards, suffix: "" },
-          { icon: Award, label: "Médias analysés", value: overview?.mediaCount ?? 0, suffix: "" },
-          { icon: Users, label: "Filleuls parrainés", value: referrals?.totalFriends ?? 0, suffix: "" },
-          { icon: Flame, label: "Meilleure série", value: maxStreak, suffix: " j" },
+          { icon: Award, label: tx("Médias analysés"), value: overview?.mediaCount ?? 0, suffix: "" },
+          { icon: Users, label: tx("Filleuls parrainés"), value: referrals?.totalFriends ?? 0, suffix: "" },
+          { icon: Flame, label: tx("Meilleure série"), value: maxStreak, suffix: " j" },
         ].map((s) => (
           <div key={s.label} className="ln-card p-5">
             <s.icon className="size-5 text-gold" aria-hidden />
@@ -366,8 +360,7 @@ export function ProfileView() {
         {/* radar */}
         <div className="ln-card p-6">
           <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-            Les 5 langues en un regard
-          </p>
+            {" "}{tx("Les 5 langues en un regard")}{" "}</p>
           <div className="mt-2 h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData} outerRadius="75%">
@@ -398,8 +391,7 @@ export function ProfileView() {
         {/* per language table */}
         <div className="ln-card p-6">
           <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-            Détail par langue
-          </p>
+            {" "}{tx("Détail par langue")}{" "}</p>
           <div className="mt-4 space-y-3">
             {stats.perLanguage.map((l) => {
               const meta = LANGUAGES.find((x) => x.code === l.language)!;
@@ -428,9 +420,8 @@ export function ProfileView() {
                     />
                   </div>
                   <p className="mt-2 font-mono text-[0.625rem] text-ink-3">
-                    {l.cards} cartes · {l.due} à revoir · {l.minutes} min ·{" "}
-                    {l.streak}j streak
-                  </p>
+                    {l.cards} cartes · {l.due} {" "}{tx("à revoir ·")}{" "}{l.minutes} min ·{" "}
+                    {l.streak}{tx("j streak")}{" "}</p>
                 </div>
               );
             })}
@@ -441,11 +432,9 @@ export function ProfileView() {
       {/* Activité type « contributions » — 6 derniers mois. */}
       <section className="ln-card p-6">
         <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-          Activité des 6 derniers mois
-        </p>
+          {" "}{tx("Activité des 6 derniers mois")}{" "}</p>
         <p className="mt-1 text-xs text-ink-3">
-          Une case = un jour, colorée par le nombre de séances enregistrées.
-        </p>
+          {" "}{tx("Une case = un jour, colorée par le nombre de séances enregistrées.")}{" "}</p>
         <div className="mt-4">
           {heatmap === undefined ? (
             <div className="h-32 animate-pulse rounded-xl bg-white/5" />
@@ -478,8 +467,7 @@ export function ProfileView() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-white/5 bg-noir/40 p-4">
               <p className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">
-                Fin de période
-              </p>
+                {" "}{tx("Fin de période")}{" "}</p>
               <p className="mt-1 text-sm font-semibold text-ink">
                 {premium?.currentPeriodEnd
                   ? new Date(premium.currentPeriodEnd).toLocaleDateString("fr-FR")
@@ -575,13 +563,12 @@ export function ProfileView() {
       <div>
         <div className="flex items-center justify-between">
           <p className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-            Mon deck ({deck.length})
+            {" "}{tx("Mon deck (")}{deck.length})
           </p>
         </div>
         {deck.length === 0 ? (
           <p className="mt-3 text-sm text-ink-2">
-            Ton deck est vide — ajoute des expressions depuis le mode découverte.
-          </p>
+            {" "}{tx("Ton deck est vide — ajoute des expressions depuis le mode découverte.")}{" "}</p>
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {deck.map(({ card, slang }) => (
@@ -602,7 +589,7 @@ export function ProfileView() {
                       toast.success("Retiré du deck");
                     }}
                     className="rounded-lg border border-white/10 p-1.5 text-ink-3 transition-colors hover:border-red-400/40 hover:text-red-300"
-                    title="Retirer du deck"
+                    title={tx("Retirer du deck")}
                   >
                     <Trash2 className="size-3.5" />
                   </button>
@@ -614,9 +601,9 @@ export function ProfileView() {
                       : slang.register}
                   </span>
                   <span>
-                    répét. {card.repetitions} ·{" "}
+                    {" "}{tx("répét.")}{" "}{card.repetitions} ·{" "}
                     {card.nextReview <= Date.now()
-                      ? "à revoir"
+                      ? tx("à revoir")
                       : `J+${Math.ceil((card.nextReview - Date.now()) / 86_400_000)}`}
                   </span>
                 </div>

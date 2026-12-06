@@ -30,6 +30,7 @@ import {
 } from "./views";
 import { useAuth } from "@/hooks/use-auth";
 import { KIND_META, type Content, type Kind } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 type ViewKey =
   | "home"
@@ -182,7 +183,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
             <button
               type="button"
               onClick={() => void signOut()}
-              aria-label="Se déconnecter"
+              aria-label={tx("Se déconnecter")}
               className="text-ink-2 transition-colors hover:text-gold"
             >
               <LogOut className="size-4" />
@@ -203,7 +204,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
               }`}
             >
               <n.icon className="size-3.5" />
-              {n.label}
+              {tx(n.label)}
             </button>
           ))}
         </nav>
@@ -224,7 +225,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
                 }`}
               >
                 <n.icon className="size-4" />
-                {n.label}
+                {tx(n.label)}
               </button>
             ))}
           </nav>
@@ -234,10 +235,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
               <Compass className="size-3" /> L'esprit KILINGO
             </p>
             <p className="mt-2 text-[0.6875rem] leading-relaxed text-ink-2">
-              Discover → Feel → Understand → Speak → Master. Tout ce qui se lit
-              ici s'ouvre dans l'application : regarde, écoute, transcris et
-              traduis sans jamais la quitter.
-            </p>
+              {" "}{tx("Discover → Feel → Understand → Speak → Master. Tout ce qui se lit ici s'ouvre dans l'application : regarde, écoute, transcris et traduis sans jamais la quitter.")}{" "}</p>
           </div>
         </aside>
 
@@ -269,9 +267,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
 
           {view === "search" && items.length > 0 && (
             <p className="mt-8 text-center text-[0.6875rem] text-ink-3">
-              {items.length} résultat(s) — {Object.keys(KIND_META).length} types de contenus couverts, sources
-              légales uniquement.
-            </p>
+              {items.length} {" "}{tx("résultat(s) —")}{" "}{Object.keys(KIND_META).length} {" "}{tx("types de contenus couverts, sources légales uniquement.")}{" "}</p>
           )}
         </section>
       </div>

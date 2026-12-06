@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Home, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { MascotSprite } from "@/components/three/MascotSprite";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    ÉCRAN DE DÉMARRAGE — jamais un fond turquoise avec une mascotte seule
@@ -123,17 +124,11 @@ export function BootScreen({
         ) : (
           <div role="alert" aria-live="assertive">
             <p className="mt-2 font-display text-lg font-semibold text-gold">
-              Le démarrage prend plus de temps que prévu
-            </p>
+              {" "}{tx("Le démarrage prend plus de temps que prévu")}{" "}</p>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              Kɪ́LINGO n'a pas pu terminer son initialisation. Tes données
-              (profil, session, progression) sont conservées : rien n'a été
-              supprimé.
-            </p>
+              {" "}{tx("Kɪ́LINGO n'a pas pu terminer son initialisation. Tes données (profil, session, progression) sont conservées : rien n'a été supprimé.")}{" "}</p>
             <p className="mt-2 text-xs leading-relaxed text-ink-3">
-              Causes fréquentes : connexion instable, service worker qui sert
-              une ancienne version, ou serveur momentanément indisponible.
-            </p>
+              {" "}{tx("Causes fréquentes : connexion instable, service worker qui sert une ancienne version, ou serveur momentanément indisponible.")}{" "}</p>
 
             <div className="mt-5 flex flex-col gap-2">
               <button
@@ -143,8 +138,7 @@ export function BootScreen({
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft py-3 text-sm font-semibold text-noir transition-transform active:scale-[0.99] disabled:opacity-60"
               >
                 <RefreshCw className={busy ? "size-4 animate-spin" : "size-4"} />
-                Réessayer
-              </button>
+                {" "}{tx("Réessayer")}{" "}</button>
               <button
                 type="button"
                 onClick={hardRetry}
@@ -152,21 +146,17 @@ export function BootScreen({
                 className="flex items-center justify-center gap-2 rounded-xl border border-white/15 py-3 text-sm text-ink-2 transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-60"
               >
                 <Trash2 className="size-4" />
-                Vider le cache et réessayer
-              </button>
+                {" "}{tx("Vider le cache et réessayer")}{" "}</button>
               <a
                 href="/"
                 className="flex items-center justify-center gap-2 rounded-xl border border-transparent py-2.5 text-sm text-ink-3 transition-colors hover:text-ink"
               >
                 <Home className="size-4" />
-                Retour à l'accueil
-              </a>
+                {" "}{tx("Retour à l'accueil")}{" "}</a>
             </div>
 
             <p className="mt-4 font-mono text-[0.5625rem] leading-relaxed text-ink-3">
-              Détail technique disponible dans la console du navigateur
-              (aucun secret n'y est écrit).
-            </p>
+              {" "}{tx("Détail technique disponible dans la console du navigateur (aucun secret n'y est écrit).")}{" "}</p>
           </div>
         )}
       </div>

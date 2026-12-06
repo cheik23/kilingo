@@ -28,6 +28,7 @@ import {
   type Content,
   type Kind,
 } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    VUES DE L'APPLICATION
@@ -121,23 +122,20 @@ export function HomeView({
       <header className="mb-6">
         <p className="font-mono text-[0.625rem] uppercase tracking-[0.3em] text-gold">Moteur universel</p>
         <h1 className="mt-2 font-display text-3xl font-semibold text-ink sm:text-4xl">
-          Qu'est-ce que tu cherches aujourd'hui ?
-        </h1>
+          {" "}{tx("Qu'est-ce que tu cherches aujourd'hui ?")}{" "}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
-          Films, musiques, livres, podcasts : une seule recherche, et tu vois tout de suite ce que tu peux
-          regarder, écouter ou lire ici.
-        </p>
+          {" "}{tx("Films, musiques, livres, podcasts : une seule recherche, et tu vois tout de suite ce que tu peux regarder, écouter ou lire ici.")}{" "}</p>
       </header>
 
       <div className="flex flex-wrap gap-2">
         {CHIPS.map((chip) => (
           <button
-            key={chip.label}
+            key={tx(chip.label)}
             type="button"
             onClick={() => onChip(chip.query, chip.kind)}
             className="rounded-full border border-white/10 bg-noir px-3.5 py-2 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
           >
-            {chip.label}
+            {tx(chip.label)}
           </button>
         ))}
       </div>
@@ -152,7 +150,7 @@ export function HomeView({
       ) : null}
 
       {recos?.length ? (
-        <Row title="Recommandé pour toi" subtitle="D'après tes lectures, écoutes et favoris" items={recos as never} onOpen={onOpen} />
+        <Row title={tx("Recommandé pour toi")} subtitle="D'après tes lectures, écoutes et favoris" items={recos as never} onOpen={onOpen} />
       ) : null}
 
       <Row title="Films" subtitle="À regarder dans KILINGO" items={(movies ?? []) as never} onOpen={onOpen} />
@@ -162,14 +160,14 @@ export function HomeView({
 
       {!anything && (
         <EmptyState
-          title="Rien d'indexé pour l'instant"
+          title={tx("Rien d'indexé pour l'instant")}
           body="Lance une recherche ou choisis une suggestion ci-dessus : les résultats indexés apparaîtront ensuite ici, organisés par type."
         />
       )}
 
       {(movies?.length ?? 0) > 0 && (
         <section className="mt-10">
-          <h2 className="mb-3 font-display text-xl font-semibold text-ink">Sélection du moment</h2>
+          <h2 className="mb-3 font-display text-xl font-semibold text-ink">{tx("Sélection du moment")}</h2>
           <Grid items={(movies ?? []) as never} onOpen={onOpen} favorites={favorites} onFavorite={onFavorite} />
         </section>
       )}
@@ -253,7 +251,7 @@ export function SearchResultsView({
   return (
     <div>
       <header className="mb-4">
-        <p className="font-mono text-[0.625rem] uppercase tracking-[0.3em] text-gold">Résultats</p>
+        <p className="font-mono text-[0.625rem] uppercase tracking-[0.3em] text-gold">{tx("Résultats")}</p>
         <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
           {loading ? `Recherche de « ${query} »…` : `${items.length} résultat(s) pour « ${query} »`}
         </h1>
@@ -262,12 +260,9 @@ export function SearchResultsView({
       {failures.length > 0 && (
         <div className="mb-5 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-3 text-[0.6875rem] text-amber-200">
           <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="size-3.5" /> Certaines sources n'ont pas répondu
-          </p>
+            <AlertTriangle className="size-3.5" /> {" "}{tx("Certaines sources n'ont pas répondu")}{" "}</p>
           <p className="mt-1 text-amber-200/80">
-            Les résultats des autres sources restent affichés. Relance la recherche
-            dans un instant pour les récupérer.
-          </p>
+            {" "}{tx("Les résultats des autres sources restent affichés. Relance la recherche dans un instant pour les récupérer.")}{" "}</p>
         </div>
       )}
 
@@ -281,7 +276,7 @@ export function SearchResultsView({
         <Grid items={items} onOpen={onOpen} favorites={favorites} onFavorite={onFavorite} />
       ) : (
         <EmptyState
-          title="Aucun résultat"
+          title={tx("Aucun résultat")}
           body="Essaie une orthographe proche, un titre original, ou un autre type de contenu. La recherche tolère les fautes courantes et les langues différentes."
         />
       )}
@@ -301,8 +296,7 @@ function WordFavorites() {
   if (favorites === undefined) {
     return (
       <div className="flex items-center gap-2 text-sm text-ink-3">
-        <Loader2 className="size-4 animate-spin" /> Chargement de tes expressions…
-      </div>
+        <Loader2 className="size-4 animate-spin" /> {" "}{tx("Chargement de tes expressions…")}{" "}</div>
     );
   }
 
@@ -310,12 +304,9 @@ function WordFavorites() {
     return (
       <div className="ln-card p-5">
         <p className="text-sm text-ink-2">
-          Aucune expression enregistrée pour l'instant.
-        </p>
+          {" "}{tx("Aucune expression enregistrée pour l'instant.")}{" "}</p>
         <p className="mt-1 text-xs text-ink-3">
-          Touche le cœur sur une expression (Découverte, Recherche, Shadow) pour
-          la retrouver ici.
-        </p>
+          {" "}{tx("Touche le cœur sur une expression (Découverte, Recherche, Shadow) pour la retrouver ici.")}{" "}</p>
       </div>
     );
   }
@@ -370,8 +361,7 @@ export function LibraryView({
   if (!library) {
     return (
       <div className="flex items-center gap-2 text-sm text-ink-2">
-        <Loader2 className="size-4 animate-spin" /> Chargement de ta bibliothèque…
-      </div>
+        <Loader2 className="size-4 animate-spin" /> {" "}{tx("Chargement de ta bibliothèque…")}{" "}</div>
     );
   }
 
@@ -383,7 +373,7 @@ export function LibraryView({
           title="Historique"
           icon={History}
           motif="kente"
-          description="Ce que tu lances apparaît ici, avec ta position de reprise."
+          description={tx("Ce que tu lances apparaît ici, avec ta position de reprise.")}
           actions={
             library.history.length > 0 ? (
               <button
@@ -391,8 +381,7 @@ export function LibraryView({
                 onClick={() => void clearHistory()}
                 className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-terracotta/40 hover:text-terracotta-ink"
               >
-                Tout effacer
-              </button>
+                {" "}{tx("Tout effacer")}{" "}</button>
             ) : undefined
           }
         />
@@ -456,7 +445,7 @@ export function LibraryView({
           Contenus favoris
         </h2>
         {library.favorites.length === 0 ? (
-          <EmptyState title="Aucun favori" body="Touche le cœur sur une carte pour garder un contenu sous la main." />
+          <EmptyState title={tx("Aucun favori")} body="Touche le cœur sur une carte pour garder un contenu sous la main." />
         ) : (
           <>
             {/* Mini-lecteur inline : les favoris audio s'écoutent ici,
@@ -480,7 +469,7 @@ export function LibraryView({
   return (
     <div>
       <header className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-semibold text-ink">Ma bibliothèque</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink">{tx("Ma bibliothèque")}</h1>
         <button
           type="button"
           onClick={() => {
@@ -494,9 +483,9 @@ export function LibraryView({
       </header>
 
       <div className="mb-6">
-        <h2 className="mb-2 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">Favoris récents</h2>
+        <h2 className="mb-2 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">{tx("Favoris récents")}</h2>
         {library.favorites.length === 0 ? (
-          <p className="text-sm text-ink-3">Rien pour l'instant.</p>
+          <p className="text-sm text-ink-3">{tx("Rien pour l'instant.")}</p>
         ) : (
           <div className="ln-snap-x -mx-1 pb-2">
             {library.favorites.slice(0, 8).map((item, i) => (
@@ -510,7 +499,7 @@ export function LibraryView({
 
       <h2 className="mb-2 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">Playlists & collections</h2>
       {library.playlists.length === 0 ? (
-        <p className="text-sm text-ink-3">Aucune playlist. Crée-en une pour organiser tes contenus.</p>
+        <p className="text-sm text-ink-3">{tx("Aucune playlist. Crée-en une pour organiser tes contenus.")}</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {library.playlists.map((playlist, i) => (
@@ -519,16 +508,14 @@ export function LibraryView({
                 <div>
                   <p className="text-sm font-semibold text-ink">{playlist.name}</p>
                   <p className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
-                    {playlist.kind} · {playlist.items.length} élément(s)
-                  </p>
+                    {playlist.kind} · {playlist.items.length} {" "}{tx("élément(s)")}{" "}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void deletePlaylist({ id: playlist._id })}
                   className="text-[0.6875rem] text-ink-3 hover:text-red-300"
                 >
-                  Supprimer
-                </button>
+                  {" "}{tx("Supprimer")}{" "}</button>
               </div>
               <ul className="mt-3 space-y-1">
                 {playlist.items.slice(0, 4).map((item) => (
@@ -543,8 +530,7 @@ export function LibraryView({
                   onClick={() => onOpen(fromLibraryRow(playlist.items[0]))}
                   className="mt-3 text-[0.6875rem] text-gold"
                 >
-                  Ouvrir le premier élément
-                </button>
+                  {" "}{tx("Ouvrir le premier élément")}{" "}</button>
               )}
             </div>
           ))}
@@ -594,7 +580,7 @@ export function SettingsView() {
   const clearSearchHistory = useMutation(api.ovLibrary.clearSearchHistory);
   const [saved, setSaved] = useState(false);
 
-  if (!prefs) return <p className="text-sm text-ink-2">Chargement…</p>;
+  if (!prefs) return <p className="text-sm text-ink-2">{tx("Chargement…")}</p>;
 
   const update = async (patch: Record<string, unknown>) => {
     await setPreferences(patch as never);
@@ -608,7 +594,7 @@ export function SettingsView() {
         <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink">
           <Settings2 className="size-5 text-gold" /> {t("nav.settings")}
         </h1>
-        {saved && <p className="mt-1 text-xs text-emerald-300">Préférences enregistrées ✓</p>}
+        {saved && <p className="mt-1 text-xs text-emerald-300">{tx("Préférences enregistrées ✓")}</p>}
       </header>
 
       <section className="ln-card p-5">
@@ -616,8 +602,8 @@ export function SettingsView() {
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {(
             [
-              ["translationLang", "Langue de traduction"],
-              ["subtitleLang", "Sous-titres par défaut"],
+              ["translationLang", tx("Langue de traduction")],
+              ["subtitleLang", tx("Sous-titres par défaut")],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="block">
@@ -650,7 +636,7 @@ export function SettingsView() {
           <div><h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><Volume2 className="size-4 text-gold" />{t("sound.title")}</h2><p className="mt-1 text-xs text-ink-3">{t("sound.subtitle")}</p></div>
           <button type="button" onClick={() => { const next = soundEngine.toggleMuted(); setMuted(next); if (!next) soundEngine.play("click"); }} className="rounded-xl border border-gold/25 px-3 py-2 text-xs text-gold">{muted ? t("sound.unmute") : t("sound.mute")}</button>
         </div>
-        <input aria-label={t("sound.volume")} type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(event) => { const value = Number(event.target.value) / 100; setVolume(value); soundEngine.setVolume(value); soundEngine.play("click"); }} className="mt-5 w-full accent-gold" />
+        <input aria-label={t(tx("sound.volume"))} type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(event) => { const value = Number(event.target.value) / 100; setVolume(value); soundEngine.setVolume(value); soundEngine.play("click"); }} className="mt-5 w-full accent-gold" />
         <p className="mt-1 text-right font-mono text-[0.625rem] text-ink-3">{Math.round(volume * 100)}%</p>
       </section>
 
@@ -718,13 +704,13 @@ export function SettingsView() {
       </section>
 
       <section className="ln-card p-5">
-        <h2 className="text-sm font-semibold text-ink">Lecture & données</h2>
+        <h2 className="text-sm font-semibold text-ink">{tx("Lecture & données")}</h2>
         <div className="mt-3 space-y-3">
           {(
             [
-              ["autoplay", "Lecture automatique", "Lance le média dès l'ouverture de la fiche."],
-              ["dataSaver", "Économiseur de données", "Ne charge pas les aperçus avant lecture."],
-              ["safeSearch", "Filtrage famille", "Masque les contenus signalés comme sensibles."],
+              ["autoplay", tx("Lecture automatique"), tx("Lance le média dès l'ouverture de la fiche.")],
+              ["dataSaver", tx("Économiseur de données"), tx("Ne charge pas les aperçus avant lecture.")],
+              ["safeSearch", "Filtrage famille", tx("Masque les contenus signalés comme sensibles.")],
             ] as const
           ).map(([key, label, help]) => (
             <label key={key} className="flex items-start justify-between gap-4">
@@ -746,8 +732,7 @@ export function SettingsView() {
           onClick={() => void clearSearchHistory()}
           className="mt-4 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-ink-2 hover:text-red-300"
         >
-          Effacer mon historique de recherche
-        </button>
+          {" "}{tx("Effacer mon historique de recherche")}{" "}</button>
       </section>
 
     </div>

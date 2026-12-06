@@ -8,6 +8,7 @@ import { Rayon } from "@/components/openverse/Rayon";
 import type { Kind } from "@/openverse/model";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Media Hub — racine : 4 rayons (Musique, Films/Séries, Livres, Talk).
@@ -109,7 +110,7 @@ export function MediaHubRoot({
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            aria-label="Langue du média"
+            aria-label={tx("Langue du média")}
             className="bg-transparent text-xs text-ink focus:outline-none"
           >
             <option value="en">{t("languages.en")}</option>
@@ -173,8 +174,8 @@ export function MediaHubRoot({
         {tools ? (
           <Rayon
             kinds={config.kinds}
-            title={config.title}
-            subtitle={config.subtitle}
+            title={tx(config.title)}
+            subtitle={tx(config.subtitle)}
             suggestions={config.suggestions}
             searchPlaceholder={config.searchPlaceholder}
             allowFeed={config.allowFeed}

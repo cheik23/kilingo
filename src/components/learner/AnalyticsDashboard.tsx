@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { ShareModal } from "./ShareModal";
 import { shareStats } from "@/lib/shareEngine";
 import { useAuth } from "@/hooks/use-auth";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    ANALYTICS — « Ta progression » (Phase 1/4)
@@ -90,7 +91,7 @@ function ChartTip({
     <div className="rounded-lg border border-gold/30 bg-noir-2 px-3 py-2 text-xs shadow-xl">
       <p className="font-mono text-[0.625rem] text-ink-3">{label}</p>
       <p className="font-semibold text-gold">
-        {v} expression{Number(v) > 1 ? "s" : ""}
+        {v} {" "}{tx("expression")}{Number(v) > 1 ? "s" : ""}
       </p>
     </div>
   );
@@ -195,7 +196,7 @@ function GoalCard({ goal, onArchive }: { goal: Goal; onArchive: (id: Id<"goals">
                 : "border-white/15 text-ink-3"
             }`}
           >
-            {goal.origin === "custom" ? "Perso" : "Suggéré"}
+            {goal.origin === "custom" ? "Perso" : tx("Suggéré")}
           </span>
           <button
             type="button"
@@ -270,14 +271,12 @@ function NewGoalDialog({
             Nouvel objectif
           </DialogTitle>
           <DialogDescription className="text-ink-2">
-            La barre suit ton nombre réel d'expressions — mise à jour en direct.
-          </DialogDescription>
+            {" "}{tx("La barre suit ton nombre réel d'expressions — mise à jour en direct.")}{" "}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <label className="block">
             <span className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
-              Langue
-            </span>
+              {" "}{tx("Langue")}{" "}</span>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
@@ -308,8 +307,7 @@ function NewGoalDialog({
           </label>
           <label className="block">
             <span className="font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">
-              Échéance (optionnelle)
-            </span>
+              {" "}{tx("Échéance (optionnelle)")}{" "}</span>
             <input
               type="date"
               value={deadline}
@@ -321,16 +319,14 @@ function NewGoalDialog({
         </div>
         <DialogFooter className="gap-2">
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Annuler
-          </Button>
+            {" "}{tx("Annuler")}{" "}</Button>
           <Button
             size="sm"
             disabled={busy}
             onClick={() => void submit()}
             className="bg-gradient-to-r from-gold to-gold-soft text-noir hover:opacity-90"
           >
-            Créer l'objectif
-          </Button>
+            {" "}{tx("Créer l'objectif")}{" "}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -429,20 +425,15 @@ export function AnalyticsDashboard() {
       <div className="ln-card mx-auto max-w-xl p-10 text-center">
         <Headphones className="mx-auto size-10 text-gold" />
         <h2 className="mt-4 font-display text-xl text-ink">
-          Lance ta première session Shadow
-        </h2>
+          {" "}{tx("Lance ta première session Shadow")}{" "}</h2>
         <p className="mt-2 text-sm text-ink-2">
-          Tes stats de progression apparaîtront ici dès ta première immersion :
-          expressions apprises, langues pratiquées, moments où tu apprends le
-          mieux.
-        </p>
+          {" "}{tx("Tes stats de progression apparaîtront ici dès ta première immersion : expressions apprises, langues pratiquées, moments où tu apprends le mieux.")}{" "}</p>
         <Link
           to="/app/shadow"
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft px-5 py-2.5 text-sm font-semibold text-noir transition-transform hover:-translate-y-0.5"
         >
           <Headphones className="size-4" />
-          Ouvrir Shadow
-        </Link>
+          {" "}{tx("Ouvrir Shadow")}{" "}</Link>
       </div>
     );
   }
@@ -453,12 +444,11 @@ export function AnalyticsDashboard() {
       <header className="ln-card flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink">
-            Ta progression
-          </h1>
+            {" "}{tx("Ta progression")}{" "}</h1>
           <p className="mt-1 font-mono text-xs text-ink-3">
             {insights!.streak > 0
               ? `🔥 ${insights!.streak} jour${insights!.streak > 1 ? "s" : ""} consécutif${insights!.streak > 1 ? "s" : ""}`
-              : "Série à démarrer — une session aujourd'hui 🔥"}
+              : tx("Série à démarrer — une session aujourd'hui 🔥")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -469,7 +459,7 @@ export function AnalyticsDashboard() {
               / {insights!.corpusTotal.toLocaleString("fr-FR")}
             </span>
           </p>
-          <p className="font-mono text-[0.6875rem] text-ink-3">expressions maîtrisées</p>
+          <p className="font-mono text-[0.6875rem] text-ink-3">{tx("expressions maîtrisées")}</p>
           </div>
           <button type="button" onClick={() => setShareOpen(true)} className="flex items-center gap-2 rounded-xl border border-gold/35 px-3 py-2 text-xs font-semibold text-gold"><Share2 className="size-4" />{t("share.button")}</button>
         </div>
@@ -493,8 +483,7 @@ export function AnalyticsDashboard() {
                     🧊 {t("freeze.badge", { n: stats.freezes })}
                   </span>
                   <span className="block font-mono text-[0.6875rem] text-ink-3">
-                    💎 {stats.gems} gems
-                  </span>
+                    💎 {stats.gems} {" "}{tx("gems")}{" "}</span>
                 </span>
               </span>
               <span className="shrink-0 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-medium text-gold">
@@ -533,7 +522,7 @@ export function AnalyticsDashboard() {
           sub={
             insights!.strength
               ? `${insights!.strength.count} expressions en deck`
-              : "Aucune langue encore"
+              : tx("Aucune langue encore")
           }
         />
         <InsightCard
@@ -542,24 +531,24 @@ export function AnalyticsDashboard() {
           value={
             insights!.weakness
               ? `${langLabel(insights!.weakness.language).flag} ${langLabel(insights!.weakness.language).name}`
-              : "Aucune"
+              : tx("Aucune")
           }
           sub={
             insights!.weakness
               ? `Inactif depuis ${insights!.weakness.daysIdle} jours`
-              : "Tout est actif 🔥"
+              : tx("Tout est actif 🔥")
           }
         />
         <InsightCard
           icon="📈"
-          title="Cette semaine"
+          title={tx("Cette semaine")}
           value={`${insights!.delta >= 0 ? "+" : ""}${insights!.delta}%`}
           sub="vs semaine précédente"
           accent={insights!.delta >= 0}
         />
         <InsightCard
           icon="🎯"
-          title="Rétention"
+          title={tx("Rétention")}
           value={`${insights!.retention}%`}
           sub="cartes revues / créées"
           accent={insights!.retention >= 70}
@@ -571,9 +560,8 @@ export function AnalyticsDashboard() {
         <section className="ln-card p-5">
           <SectionTitle>7 derniers jours</SectionTitle>
           <p className="mt-1 font-mono text-xs text-ink-3">
-            {totalWeek} expression{totalWeek > 1 ? "s" : ""} apprise
-            {totalWeek > 1 ? "s" : ""} cette semaine
-          </p>
+            {totalWeek} {" "}{tx("expression")}{totalWeek > 1 ? "s" : ""} apprise
+            {totalWeek > 1 ? "s" : ""} {" "}{tx("cette semaine")}{" "}</p>
           <div className="mt-4 h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weeklyData} margin={{ top: 4, right: 4, left: -22, bottom: 0 }}>
@@ -599,12 +587,10 @@ export function AnalyticsDashboard() {
 
         {/* ── Répartition par langue ────────────────────────────── */}
         <section className="ln-card p-5">
-          <SectionTitle>Répartition par langue</SectionTitle>
+          <SectionTitle>{tx("Répartition par langue")}</SectionTitle>
           {(breakdown ?? []).length === 0 ? (
             <p className="mt-4 text-sm text-ink-2">
-              Ajoute des expressions à ton deck ou en favoris pour voir la
-              répartition.
-            </p>
+              {" "}{tx("Ajoute des expressions à ton deck ou en favoris pour voir la répartition.")}{" "}</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {(breakdown ?? []).map((row) => {
@@ -636,8 +622,7 @@ export function AnalyticsDashboard() {
         <section className="ln-card p-5">
           <SectionTitle>Rythme d'apprentissage</SectionTitle>
           <p className="mt-1 font-mono text-xs text-ink-3">
-            90 derniers jours · heure × jour de semaine
-          </p>
+            {" "}{tx("90 derniers jours · heure × jour de semaine")}{" "}</p>
           <div className="mt-4">
             <HeatmapGrid data={heatmap!} />
           </div>
@@ -658,9 +643,7 @@ export function AnalyticsDashboard() {
           </div>
           {(goals ?? []).length === 0 ? (
             <p className="mt-4 text-sm text-ink-2">
-              Aucun objectif actif — crée-en un pour donner un cap à ta
-              progression.
-            </p>
+              {" "}{tx("Aucun objectif actif — crée-en un pour donner un cap à ta progression.")}{" "}</p>
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               {(goals ?? []).map((g) => (

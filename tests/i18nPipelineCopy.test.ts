@@ -82,7 +82,7 @@ describe("Atlas — raisons de correction traduites", () => {
 });
 
 describe("Connexion — copie de la page", () => {
-  test("les neuf langues couvrent tous les libellés, sans valeur vide", () => {
+  test("les quinze langues couvrent tous les libellés, sans valeur vide", () => {
     expect(AUTH_LANGS).toEqual([
       "fr",
       "en",
@@ -93,6 +93,12 @@ describe("Connexion — copie de la page", () => {
       "zh",
       "ar",
       "ru",
+      "sw",
+      "ln",
+      "ha",
+      "yo",
+      "zu",
+      "wo",
     ]);
     for (const lang of AUTH_LANGS) {
       const copy = getAuthCopy(lang);
@@ -108,8 +114,9 @@ describe("Connexion — copie de la page", () => {
     expect(en.title).toBe("Step into the movement");
     expect(en.sendCode).toBe("Send my code");
     expect(en.title).not.toBe(fr.title);
-    // Langue sans bloc (swahili) : repli français explicite, pas de vide.
-    expect(getAuthCopy("sw")).toEqual(fr);
+    // Le swahili a désormais son propre bloc, plus de repli français.
+    expect(getAuthCopy("sw")).not.toEqual(fr);
+    expect(getAuthCopy("sw").title).toBe("Ingia kwenye harakati");
   });
 });
 

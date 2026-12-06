@@ -33,6 +33,8 @@ import { getValidationCopy } from "./i18n.validation";
 import { getAdultCopy } from "./i18n.adult";
 import { getShadowCopy } from "./i18n.shadow";
 import { getAtlasUiCopy } from "./i18n.atlas";
+import { COMPLETION } from "./i18n.completion";
+import { setScreenCopyLang } from "./i18n.screen";
 import { de as deCore, pt as ptCore, ja as jaCore } from "./i18n.interface";
 import {
   INTERFACE_LANGUAGE_META,
@@ -445,6 +447,8 @@ const fr = {
     loading: "Chargement…",
     close: "Fermer",
     all: "TOUTES",
+    error: "Erreur",
+    errorGeneric: "Une erreur est survenue. Réessaie dans un instant.",
   },
   media: {
     panelEmpty: "Utilise « Analyser ce média » ou importe un SRT/VTT pour remplir ce panneau.",
@@ -884,6 +888,17 @@ function mergeInto(target: Record<string, unknown>, overlay: unknown): void {
  *  dictionnaires au chargement, pour qu'aucun libellé orphelin ne subsiste. */
 const PRUNED_NAV_KEYS = ["sleepshadow"] as const;
 
+let overlaysApplied = false;
+
+/** Applique les overlays une seule fois, de façon SYNCHRONE. Les tests et
+    scripts qui appellent `translateFor` avant la microtâche doivent voir les
+    mêmes libellés que l'écran. */
+export function ensureDictionaryOverlays(): void {
+  if (overlaysApplied) return;
+  overlaysApplied = true;
+  applyDictionaryOverlays();
+}
+
 function applyDictionaryOverlays(): void {
   // TOUTES les langues sélectionnables, pas seulement les douze noyaux :
   // de/pt/ja sont des noyaux partiels mais reçoivent eux aussi les overlays
@@ -947,7 +962,7 @@ function applyDictionaryOverlays(): void {
 
 // The historical dictionary is large and intentionally remains intact. The
 // small overlays are merged once after module initialization, before render.
-queueMicrotask(applyDictionaryOverlays);
+queueMicrotask(ensureDictionaryOverlays);
 
 type Dict = Omit<typeof fr, "leaderboard" | "league" | "nav" | "achievements" | "achievementCategories" | "achievementReminders" | "customization" | "space"> &
   Partial<Pick<typeof fr, "leaderboard" | "league" | "achievements" | "achievementCategories" | "achievementReminders" | "customization" | "space">> & {
@@ -1198,6 +1213,8 @@ const en: Dict = {
     loading: "Loading…",
     close: "Close",
     all: "ALL",
+    error: "Error",
+    errorGeneric: "Something went wrong. Try again in a moment.",
   },
   media: {
     panelEmpty: "Use « Analyze this media » or import an SRT/VTT to fill this panel.",
@@ -1835,6 +1852,8 @@ const es: Dict = {
     loading: "Cargando…",
     close: "Cerrar",
     all: "TODOS",
+    error: "Error",
+    errorGeneric: "Algo salió mal. Inténtalo de nuevo en un momento.",
   },
   media: {
     panelEmpty: "Usa « Analizar este medio » o importa un SRT/VTT para llenar este panel.",
@@ -2427,6 +2446,8 @@ const zh: Dict = {
     loading: "加载中…",
     close: "关闭",
     all: "全部",
+    error: "错误",
+    errorGeneric: "出了点问题。请稍后重试。",
   },
   media: {
     panelEmpty: "使用「分析此媒体」或导入 SRT/VTT 来填充此面板。",
@@ -2988,6 +3009,8 @@ const ar: Dict = {
     loading: "جارٍ التحميل…",
     close: "إغلاق",
     all: "الكل",
+    error: "خطأ",
+    errorGeneric: "حدث خطأ ما. حاول مرة أخرى بعد قليل.",
   },
   media: {
     panelEmpty: "استخدم «حلّل هذا الوسيط» أو استورد ملف SRT/VTT لتعبئة هذه اللوحة.",
@@ -3551,6 +3574,8 @@ const ru: Dict = {
     loading: "Загрузка…",
     close: "Закрыть",
     all: "ВСЕ",
+    error: "Ошибка",
+    errorGeneric: "Что-то пошло не так. Попробуйте ещё раз через мгновение.",
   },
   media: {
     panelEmpty: "Используйте «Анализировать медиа» или импортируйте SRT/VTT, чтобы заполнить панель.",
@@ -3990,6 +4015,85 @@ const DICTS: Record<UiLang, Dict> = {
   ja: fill(jaCore, fr),
 };
 
+/* Dictionnaires BRUTS, avant le repli `fill()` : c'est la seule source qui
+   permet de mesurer une couverture réelle. `DICTS` contient déjà le français
+   recopié dans chaque trou ; compter dessus donnerait 100 % partout. */
+const RAW_DICTS: Record<UiLang, unknown> = {
+  fr, en, es, zh, ar, ru,
+  sw: swDict,
+  ln: lnDict,
+  ha: haDict,
+  yo: yoDict,
+  zu: zuDict,
+  wo: woDict,
+  de: deCore,
+  pt: ptCore,
+  ja: jaCore,
+};
+
+function flattenStringLeaves(
+  node: unknown,
+  prefix = "",
+  out: Record<string, string> = {},
+): Record<string, string> {
+  if (typeof node === "string") {
+    if (node.trim().length > 0) out[prefix] = node;
+    return out;
+  }
+  if (!node || typeof node !== "object") return out;
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    flattenStringLeaves(value, prefix ? `${prefix}.${key}` : key, out);
+  }
+  return out;
+}
+
+/** Toutes les chaînes françaises, aplaties par chemin de clé. */
+export function frenchDictionaryEntries(): Record<string, string> {
+  return flattenStringLeaves(fr as unknown);
+}
+
+/** Chaînes réellement présentes dans la langue, avant tout repli. */
+export function languageDictionaryEntries(
+  lang: UiLang,
+): Record<string, string> {
+  return flattenStringLeaves(RAW_DICTS[lang]);
+}
+
+/**
+ * Couverture RÉELLE des dictionnaires, sans repli : nombre de chaînes
+ * françaises encore absentes de chaque langue. Utilisée par la matrice et
+ * les tests de clôture ; ne dit rien des libellés encore codés en dur dans
+ * les composants (mesurés séparément par `report-i18n-coverage.mjs`).
+ */
+export function dictionaryCoverage(): Record<
+  UiLang,
+  { total: number; missing: number; percent: number }
+> {
+  const french = flattenStringLeaves(fr as unknown);
+  const total = Object.keys(french).length;
+  return Object.fromEntries(
+    (Object.keys(RAW_DICTS) as UiLang[]).map((lang) => {
+      const translated = flattenStringLeaves(RAW_DICTS[lang]);
+      const overrides = COMPLETION[lang] ?? {};
+      const missing = Object.keys(french).filter(
+        (key) =>
+          !(translated[key] ?? "").trim() && !(overrides[key] ?? "").trim(),
+      ).length;
+      return [
+        lang,
+        {
+          total,
+          missing,
+          percent:
+            total === 0
+              ? 100
+              : Math.round(((total - missing) / total) * 1000) / 10,
+        },
+      ];
+    }),
+  ) as Record<UiLang, { total: number; missing: number; percent: number }>;
+}
+
 /* ── Resolution ────────────────────────────────────────────────────── */
 
 type Params = Record<string, string | number>;
@@ -4026,7 +4130,9 @@ export function translateFor(
   key: string,
   params?: Params,
 ): string {
-  const hit = resolve(DICTS[lang], key) ?? resolve(fr, key) ?? key;
+  ensureDictionaryOverlays();
+  const override = COMPLETION[lang]?.[key]?.trim();
+  const hit = override || resolve(DICTS[lang], key) || resolve(fr, key) || key;
   return interpolate(hit, params);
 }
 
@@ -4043,6 +4149,8 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<UiLang>(loadUiLang);
+  // La copie d'écran (libellés historiques) lit la langue au moment du rendu.
+  setScreenCopyLang(lang);
 
   const setLang = useCallback((l: UiLang) => {
     setLangState(l);

@@ -21,6 +21,7 @@ import {
 } from "@/pages/AppRoutes";
 import { InstrumentationProvider } from "./instrumentation";
 import { LanguageProvider } from "@/lib/i18n";
+import { tx } from "@/lib/i18n.screen";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { BootScreen } from "@/components/BootScreen";
 import { StartupGuard } from "@/components/StartupGuard";
@@ -90,8 +91,8 @@ const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 function RouteLoading() {
   return (
     <BootScreen
-      label="Chargement de l'écran…"
-      detail={`Préparation de « ${window.location.pathname} » et de tes données.`}
+      label={tx("Chargement de l'écran…")}
+      detail={tx("Préparation de « {path} » et de tes données.", { path: window.location.pathname })}
       timeoutMs={12_000}
     />
   );

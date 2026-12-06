@@ -1,6 +1,7 @@
 import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { speakText, speakableText, isSpeechSupported } from "@/lib/speech";
+import { tx } from "@/lib/i18n.screen";
 
 /**
  * Play the pronunciation of a slang expression with the native Web Speech
@@ -48,7 +49,7 @@ export function SpeakButton({
     <button
       type="button"
       onClick={handleSpeak}
-      title="Écouter la prononciation"
+      title={tx("Écouter la prononciation")}
       className={`flex ${dim} shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold transition-all hover:scale-105 hover:bg-gold/20 disabled:opacity-60 ${className}`}
     >
       {/* L'icône est enveloppée : l'anneau (`.ln-speak-ring`) anime

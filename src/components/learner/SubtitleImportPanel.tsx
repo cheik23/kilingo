@@ -21,6 +21,7 @@ import {
 import { UI_LANGS, uiLangMeta, loadStoredTargetLang, storeTargetLang } from "@/lib/i18n";
 import type { UiLang } from "@/lib/i18n";
 import { displayContext } from "@/lib/pedagogicalContext";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    PANNEAU D'IMPORT SRT/VTT — porte de secours universelle (LOT B → LOT D)
@@ -196,8 +197,7 @@ export function SubtitleImportPanel({
       <label htmlFor="subs-source-lang" className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
           <Languages className="size-3.5 text-gold" aria-hidden />
-          Langue de ce texte
-        </span>
+          {" "}{tx("Langue de ce texte")}{" "}</span>
         <select
           id="subs-source-lang"
           value={sourceLang}
@@ -218,8 +218,7 @@ export function SubtitleImportPanel({
         <label htmlFor="subs-target-lang" className="flex flex-col gap-1.5">
           <span className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
             <Languages className="size-3.5 text-gold" aria-hidden />
-            Traduire vers
-          </span>
+            {" "}{tx("Traduire vers")}{" "}</span>
           <select
             id="subs-target-lang"
             value={targetLang}
@@ -244,21 +243,18 @@ export function SubtitleImportPanel({
     <div className="ln-card p-5">
       <div className="flex items-center justify-between gap-2">
         <p className="font-mono text-xs tracking-widest text-gold uppercase">
-          Importer des sous-titres
-        </p>
+          {" "}{tx("Importer des sous-titres")}{" "}</p>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fermer"
+          aria-label={tx("Fermer")}
           className="rounded-lg p-1 text-ink-3 transition-colors hover:text-ink"
         >
           <X className="size-4" />
         </button>
       </div>
       <p className="mt-1 text-xs text-ink-2">
-        Un fichier .srt / .vtt / .txt (2 Mo max), du texte collé ligne par
-        ligne, ou un texte entier à traduire d'un bloc.
-      </p>
+        {" "}{tx("Un fichier .srt / .vtt / .txt (2 Mo max), du texte collé ligne par ligne, ou un texte entier à traduire d'un bloc.")}{" "}</p>
 
       {langSelects}
 
@@ -266,9 +262,9 @@ export function SubtitleImportPanel({
       <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-white/8 bg-noir/70 p-1">
         {(
           [
-            ["file", "Fichier", Upload],
-            ["text", "Coller un texte", FileText],
-            ["block", "Traduire un texte", BookOpenCheck],
+            ["file", tx("Fichier"), Upload],
+            ["text", tx("Coller un texte"), FileText],
+            ["block", tx("Traduire un texte"), BookOpenCheck],
           ] as const
         ).map(([key, label, Icon]) => (
           <button
@@ -303,7 +299,7 @@ export function SubtitleImportPanel({
             <p className="mt-2 text-sm text-ink-2">
               {fileName
                 ? `« ${fileName} » — clique pour en choisir un autre`
-                : "Choisir un fichier .srt / .vtt / .txt"}
+                : tx("Choisir un fichier .srt / .vtt / .txt")}
             </p>
           </button>
           <input
@@ -339,8 +335,7 @@ export function SubtitleImportPanel({
           />
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="font-mono text-[0.625rem] text-ink-3">
-              {draft.trim().length.toLocaleString("fr-FR")} caractères
-            </p>
+              {draft.trim().length.toLocaleString("fr-FR")} {" "}{tx("caractères")}{" "}</p>
             <button
               type="button"
               disabled={
@@ -349,7 +344,7 @@ export function SubtitleImportPanel({
               onClick={() =>
                 mode === "block"
                   ? void handleBlockTranslate()
-                  : ingest(draft, "texte collé")
+                  : ingest(draft, tx("texte collé"))
               }
               className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft px-4 py-2 text-xs font-semibold text-noir transition-transform hover:-translate-y-0.5 disabled:opacity-50"
             >
@@ -364,7 +359,7 @@ export function SubtitleImportPanel({
               ) : (
                 <Upload className="size-3.5" />
               )}
-              {mode === "block" ? "Traduire tout" : "Analyser ce texte"}
+              {mode === "block" ? tx("Traduire tout") : tx("Analyser ce texte")}
             </button>
           </div>
         </>
@@ -374,8 +369,7 @@ export function SubtitleImportPanel({
       {mode === "block" && blockBusy && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-gold/20 bg-gold/5 p-3 text-xs text-ink-2">
           <Loader2 className="size-4 animate-spin text-gold" />
-          Traduction en cours — le texte complet, paragraphe par paragraphe…
-        </div>
+          {" "}{tx("Traduction en cours — le texte complet, paragraphe par paragraphe…")}{" "}</div>
       )}
       {mode === "block" && block && !blockBusy && (
         <div className="mt-4 space-y-3">
@@ -385,7 +379,7 @@ export function SubtitleImportPanel({
             </p>
             <p className="font-mono text-[0.625rem] text-ink-3">
               {block.blocks} bloc{block.blocks > 1 ? "s" : ""}
-              {block.cached ? " · déjà traduit" : ""}
+              {block.cached ? tx(" · déjà traduit") : ""}
             </p>
           </div>
           <div className="max-h-72 overflow-y-auto rounded-xl border border-white/10 bg-noir/60 p-4 text-sm leading-relaxed whitespace-pre-wrap text-ink">
@@ -397,7 +391,7 @@ export function SubtitleImportPanel({
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
                   <Sparkles className="size-3.5" aria-hidden />
-                  Argot repéré ({block.detected.length})
+                  {" "}{tx("Argot repéré (")}{block.detected.length})
                 </p>
                 {block.detected.length > 1 && (
                   <button
@@ -405,8 +399,7 @@ export function SubtitleImportPanel({
                     onClick={() => void handleAddAll()}
                     className="rounded-full border border-gold/40 px-3 py-1 text-[0.625rem] font-semibold text-gold transition-colors hover:bg-gold/10"
                   >
-                    Tout ajouter à Ma mémoire
-                  </button>
+                    {" "}{tx("Tout ajouter à Ma mémoire")}{" "}</button>
                 )}
               </div>
               <div className="mt-2 space-y-2">
@@ -428,16 +421,14 @@ export function SubtitleImportPanel({
                     </div>
                     {added.has(hit.slangId) ? (
                       <span className="flex shrink-0 items-center gap-1 font-mono text-[0.625rem] text-gold/80">
-                        <Check className="size-3" /> en mémoire
-                      </span>
+                        <Check className="size-3" /> {" "}{tx("en mémoire")}{" "}</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void handleAddToMemory(hit)}
                         className="shrink-0 rounded-full border border-gold/40 px-3 py-1 text-[0.625rem] font-semibold text-gold transition-colors hover:bg-gold/10"
                       >
-                        + Ma mémoire
-                      </button>
+                        {" "}{tx("+ Ma mémoire")}{" "}</button>
                     )}
                   </div>
                 ))}
@@ -445,9 +436,7 @@ export function SubtitleImportPanel({
             </div>
           ) : (
             <p className="rounded-xl border border-white/10 p-3 text-xs text-ink-3">
-              Aucune expression d'argot connue dans ce texte — la traduction
-              reste disponible ci-dessus.
-            </p>
+              {" "}{tx("Aucune expression d'argot connue dans ce texte — la traduction reste disponible ci-dessus.")}{" "}</p>
           )}
         </div>
       )}

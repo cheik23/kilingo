@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { SubtitlePanel } from "./SubtitlePanel";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    SECTION « SOUS-TITRES » DE SHADOW
@@ -207,7 +208,7 @@ export function ShadowTranscript({
                   data-active={isActive ? "true" : "false"}
                   onClick={() => onSeek?.(seg.start)}
                   disabled={!onSeek}
-                  title={onSeek ? "Aller à ce moment" : undefined}
+                  title={onSeek ? tx("Aller à ce moment") : undefined}
                   className={cn(
                     "block w-full rounded-xl border px-3 py-2 text-start transition-colors",
                     isActive

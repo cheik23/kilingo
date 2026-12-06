@@ -7,6 +7,8 @@ import { useOptionalQuery } from "@/lib/optionalQuery";
 import { cn } from "@/lib/utils";
 import { displayContext } from "@/lib/pedagogicalContext";
 import { SpeakButton } from "./SpeakButton";
+import { tx } from "@/lib/i18n.screen";
+import { useI18n } from "@/lib/i18n";
 
 /* ═══════════════════════════════════════════════════════════════════
    SLANG DU JOUR — la carte d'habitude quotidienne
@@ -50,6 +52,7 @@ type Outcome = {
 };
 
 export function DailySlangCard({ className }: { className?: string }) {
+  const { t } = useI18n();
   const daily = useOptionalQuery(api.dailySlang.getDailySlang, {});
   const complete = useMutation(api.dailySlang.completeDailySlang);
   const [quizzing, setQuizzing] = useState(false);
@@ -60,23 +63,23 @@ export function DailySlangCard({ className }: { className?: string }) {
   // Fonction absente du serveur : carte courte et honnête, jamais un vide.
   if (daily.unavailable) {
     return (
-      <section className={cn("ln-card p-4", className)} aria-label={COPY.title}>
+      <section className={cn("ln-card p-4", className)} aria-label={tx(COPY.title)}>
         <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-[0.25em] text-gold uppercase">
-          <CalendarDays className="size-3" /> {COPY.title}
+          <CalendarDays className="size-3" /> {tx(COPY.title)}
         </p>
-        <p className="mt-2 text-sm text-ink-3">{COPY.unavailable}</p>
+        <p className="mt-2 text-sm text-ink-3">{tx(COPY.unavailable)}</p>
       </section>
     );
   }
 
   if (!daily.data) {
     return (
-      <section className={cn("ln-card p-4", className)} aria-label={COPY.title}>
+      <section className={cn("ln-card p-4", className)} aria-label={tx(COPY.title)}>
         <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-[0.25em] text-gold uppercase">
-          <CalendarDays className="size-3" /> {COPY.title}
+          <CalendarDays className="size-3" /> {tx(COPY.title)}
         </p>
         <p className="mt-2 flex items-center gap-2 text-sm text-ink-3">
-          <Loader2 className="size-3.5 animate-spin" /> {COPY.loading}
+          <Loader2 className="size-3.5 animate-spin" /> {tx(COPY.loading)}
         </p>
       </section>
     );
@@ -100,7 +103,7 @@ export function DailySlangCard({ className }: { className?: string }) {
       });
       if (result.correct && result.xpGained > 0) {
         toast.success(COPY.xp(result.xpGained), {
-          description: COPY.streak(result.currentStreak),
+          description: `${result.currentStreak} ${t("quiz.streak")}`,
         });
       }
     } catch (error) {
@@ -108,7 +111,7 @@ export function DailySlangCard({ className }: { className?: string }) {
       // Aucune réponse n'est créditée quand le serveur ne répond pas :
       // on le dit, on ne fait pas semblant.
       setPicked(null);
-      toast.error(COPY.submitError);
+      toast.error(tx(COPY.submitError));
     } finally {
       setBusy(false);
     }
@@ -119,9 +122,9 @@ export function DailySlangCard({ className }: { className?: string }) {
   const hideMeaning = quizzing && !answered;
 
   return (
-    <section className={cn("ln-card p-4", className)} aria-label={COPY.title}>
+    <section className={cn("ln-card p-4", className)} aria-label={tx(COPY.title)}>
       <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-[0.25em] text-gold uppercase">
-        <CalendarDays className="size-3" /> {COPY.title}
+        <CalendarDays className="size-3" /> {tx(COPY.title)}
       </p>
 
       {/* Expression + écoute */}
@@ -137,7 +140,7 @@ export function DailySlangCard({ className }: { className?: string }) {
 
       {/* Sens — visible par défaut, masqué pendant le QCM */}
       {hideMeaning ? (
-        <p className="mt-2 text-sm text-ink-3 italic">{COPY.masked}</p>
+        <p className="mt-2 text-sm text-ink-3 italic">{tx(COPY.masked)}</p>
       ) : (
         <p className="mt-2 text-sm">
           <span className="font-medium text-gold">{card.meaning}</span>
@@ -154,7 +157,7 @@ export function DailySlangCard({ className }: { className?: string }) {
       {/* QCM à un choix */}
       {quizzing && (
         <div className="mt-3 border-t border-white/5 pt-3">
-          <p className="text-sm text-ink-2">{COPY.question(card.expression)}</p>
+          <p className="text-sm text-ink-2">{tx("Que signifie « {expression} » ?", { expression: card.expression })}</p>
           <div className="mt-2 space-y-1.5">
             {card.options.map((option, index) => {
               const chosen = picked === index;
@@ -191,24 +194,24 @@ export function DailySlangCard({ className }: { className?: string }) {
           {outcome.correct ? (
             <>
               <Sparkles className="size-3.5 text-gold" aria-hidden />
-              <span className="text-green-300">{COPY.correct}</span>
+              <span className="text-green-300">{tx(COPY.correct)}</span>
               {outcome.xpGained > 0 && (
                 <span className="font-semibold text-gold">
                   {COPY.xp(outcome.xpGained)}
                 </span>
               )}
-              {outcome.already && <span className="text-xs text-ink-3">{COPY.again}</span>}
+              {outcome.already && <span className="text-xs text-ink-3">{tx(COPY.again)}</span>}
             </>
           ) : (
             <>
-              <span className="text-ink-2">{COPY.incorrect}</span>
+              <span className="text-ink-2">{tx(COPY.incorrect)}</span>
               <span className="font-medium text-gold">{card.meaning}</span>
             </>
           )}
           {outcome.currentStreak > 0 && (
             <span className="ml-auto inline-flex items-center gap-1 text-xs text-ink-3">
               <Flame className="size-3" aria-hidden />
-              {COPY.streak(outcome.currentStreak)}
+              {outcome.currentStreak} {t(tx("quiz.streak"))}
             </span>
           )}
         </p>
@@ -221,8 +224,7 @@ export function DailySlangCard({ className }: { className?: string }) {
             <span className="flex size-5 items-center justify-center rounded-full border border-green-400/60 bg-green-400/20">
               ✓
             </span>
-            Expression du jour apprise ! Reviens demain pour la suivante.
-          </div>
+            {" "}{tx("Expression du jour apprise ! Reviens demain pour la suivante.")}{" "}</div>
         </div>
       ) : (
         !quizzing && !answered && (
@@ -231,7 +233,7 @@ export function DailySlangCard({ className }: { className?: string }) {
             onClick={() => setQuizzing(true)}
             className="mt-3 w-full rounded-xl bg-gradient-to-r from-gold-strong to-gold py-2.5 text-sm font-semibold text-noir transition-opacity hover:opacity-90"
           >
-            {COPY.quiz}
+            {tx(COPY.quiz)}
           </button>
         )
       )}

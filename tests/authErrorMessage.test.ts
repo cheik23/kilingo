@@ -58,8 +58,11 @@ describe("otpErrorMessage", () => {
     expect(otpErrorMessage(new Error("boom"), "de")).toContain(
       "vorübergehend",
     );
-    // Langue sans bloc : repli français, jamais une chaîne vide.
+    // Le swahili est désormais réellement traduit, jamais un repli français.
     expect(otpErrorMessage(new Error("boom"), "sw")).toContain(
+      "haupatikani",
+    );
+    expect(otpErrorMessage(new Error("boom"), "sw")).not.toContain(
       "indisponible",
     );
   });

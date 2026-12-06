@@ -46,6 +46,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLocalizedText } from "@/lib/translate";
 import { displayContext } from "@/lib/pedagogicalContext";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    ATLAS — Recherche + Ponts culturels dans une seule page.
@@ -173,8 +174,7 @@ function ReferenceExample({
         <span className="block text-sm font-medium text-gold">« {translation} »</span>
       ) : sourceLang !== target ? (
         <span className="block text-[0.6875rem] text-ink-3">
-          traduction indisponible pour cette langue
-        </span>
+          {" "}{tx("traduction indisponible pour cette langue")}{" "}</span>
       ) : null}
     </span>
   );
@@ -211,7 +211,7 @@ function ExpressionCard({
           <button
             type="button"
             onClick={onFavorite}
-            aria-label={favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+            aria-label={favorite ? tx("Retirer des favoris") : tx("Ajouter aux favoris")}
             aria-pressed={favorite}
             className={cn(
               "flex size-7 items-center justify-center rounded-full border transition-colors",
@@ -225,7 +225,7 @@ function ExpressionCard({
           <button
             type="button"
             onClick={onLearn}
-            aria-label="Ajouter à ma mémoire"
+            aria-label={tx("Ajouter à ma mémoire")}
             className="flex size-7 items-center justify-center rounded-full border border-white/10 text-ink-3 transition-colors hover:border-gold/30 hover:text-gold"
           >
             <Brain className="size-3.5" />
@@ -864,12 +864,12 @@ export function Atlas() {
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="bonjour, finna, jazz, Sherlock Holmes…"
+                placeholder={tx("bonjour, finna, jazz, Sherlock Holmes…")}
                 aria-label={t("atlas.search")}
                 className="h-12 w-full rounded-xl border border-white/10 bg-noir-2 ps-11 pe-4 text-base text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
               />
             </div>
-            <DefLangSelect value={defLang} onPick={setDefLang} ariaLabel="Traduire vers" />
+            <DefLangSelect value={defLang} onPick={setDefLang} ariaLabel={tx("Traduire vers")} />
             <button
               type="submit"
               className="shrink-0 rounded-xl bg-gradient-to-r from-gold-strong to-gold px-5 text-sm font-semibold text-noir"
@@ -1039,10 +1039,7 @@ export function Atlas() {
                 )}
                 {dyn.status === "done" && dyn.content && dynRejected && (
                   <p className="mt-5 rounded-xl border border-white/10 bg-noir px-4 py-3 text-sm text-ink-3">
-                    Une définition communautaire a été écartée : elle ne
-                    correspond pas à « {analysis.corrected || query} ». Aucun
-                    contenu hors sujet n'est affiché.
-                  </p>
+                    {" "}{tx("Une définition communautaire a été écartée : elle ne correspond pas à «")}{" "}{analysis.corrected || query} {" "}{tx("». Aucun contenu hors sujet n'est affiché.")}{" "}</p>
                 )}
                 {dyn.status === "done" && dyn.content && !isReference && !dynRejected && (
                   <div className="mt-5 rounded-xl border border-white/10 bg-noir p-4">
@@ -1099,8 +1096,7 @@ export function Atlas() {
                 )}
                 {dyn.status === "error" && (
                   <p className="mt-5 text-sm text-ink-3">
-                    Recherche élargie indisponible pour « {query} » — réessaie plus tard.
-                  </p>
+                    {" "}{tx("Recherche élargie indisponible pour «")}{" "}{query} {" "}{tx("» — réessaie plus tard.")}{" "}</p>
                 )}
 
                 {loading ? (
@@ -1123,25 +1119,19 @@ export function Atlas() {
                           })}{" "}
                         </>
                       )}
-                      Essaie une orthographe proche, ou cherche le mot dans une
-                      autre langue.
-                    </p>
+                      {" "}{tx("Essaie une orthographe proche, ou cherche le mot dans une autre langue.")}{" "}</p>
                     {dyn.status === "done" && dyn.content && !dynRejected && (
                       <p className="text-xs text-ink-3">
-                        La définition ci-dessus vient d'une source communautaire :
-                        elle n'a pas été vérifiée.
-                      </p>
+                        {" "}{tx("La définition ci-dessus vient d'une source communautaire : elle n'a pas été vérifiée.")}{" "}</p>
                     )}
                     {analysis.rejected.length > 0 && (
                       <p className="text-xs text-ink-3">
                         {analysis.rejected.length} source
-                        {analysis.rejected.length > 1 ? "s" : ""} écartée
-                        {analysis.rejected.length > 1 ? "s" : ""} :{" "}
+                        {analysis.rejected.length > 1 ? "s" : ""} {" "}{tx("écartée")}{" "}{analysis.rejected.length > 1 ? "s" : ""} :{" "}
                         {analysis.rejected
                           .map((r) => r.reason)
                           .join(" · ")}
-                        . Aucune définition hors sujet n'est affichée.
-                      </p>
+                        {" "}{tx(". Aucune définition hors sujet n'est affichée.")}{" "}</p>
                     )}
                   </div>
                 ) : (
@@ -1168,8 +1158,7 @@ export function Atlas() {
                         {headMeaning.loading ? (
                           <span className="flex items-center gap-2 text-sm text-ink-3">
                             <Loader2 className="size-3.5 animate-spin" />
-                            Traduction en cours…
-                          </span>
+                            {" "}{tx("Traduction en cours…")}{" "}</span>
                         ) : (
                           <span className="text-base text-ink">
                             {headMeaning.value ?? head.meaning}
@@ -1439,7 +1428,7 @@ export function Atlas() {
                 <section key={group.key}>
                   <h3 className="flex items-center gap-2 font-mono text-xs tracking-widest text-ink-2 uppercase">
                     <group.icon className="size-3.5 text-gold" />
-                    {group.label}
+                    {tx(group.label)}
                     <span className="text-ink-3">({group.items.length})</span>
                   </h3>
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -1468,10 +1457,7 @@ export function Atlas() {
                     motif="halftone"
                     action={
                       <p className="max-w-lg text-sm leading-relaxed text-ink-3">
-                        Rien trouvé pour « {query} ». Essaie une orthographe proche,
-                        un titre original, ou un autre type de contenu — la
-                        recherche tolère les fautes et les langues différentes.
-                      </p>
+                        {" "}{tx("Rien trouvé pour «")}{" "}{query} {" "}{tx("». Essaie une orthographe proche, un titre original, ou un autre type de contenu — la recherche tolère les fautes et les langues différentes.")}{" "}</p>
                     }
                   />
                 )}

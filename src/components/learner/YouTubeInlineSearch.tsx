@@ -7,6 +7,7 @@ import { YouTubeEmbed } from "./YouTubeEmbed";
 import { EmptyState } from "./MediaHubView";
 import type { HubMedia } from "@/components/media/MediaRoomView";
 import { cn, friendlyError } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    VIDÉOS — recherche YouTube (API officielle) et lecture 100 % in-app.
@@ -122,8 +123,8 @@ export function YouTubeInlineSearch({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Une chaîne, un sujet, un artiste…"
-            aria-label="Rechercher une vidéo"
+            placeholder={tx("Une chaîne, un sujet, un artiste…")}
+            aria-label={tx("Rechercher une vidéo")}
             className="h-11 w-full rounded-xl border border-white/10 bg-noir-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-3 focus:border-gold/60 focus:outline-none"
           />
         </div>
@@ -158,7 +159,7 @@ export function YouTubeInlineSearch({
                 disabled={starting}
                 className="rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs text-gold hover:bg-gold/20 disabled:opacity-50"
               >
-                {starting ? <Loader2 className="size-3.5 animate-spin" /> : "Transcription + traduction"}
+                {starting ? <Loader2 className="size-3.5 animate-spin" /> : tx("Transcription + traduction")}
               </button>
             </div>
           </div>
@@ -168,7 +169,7 @@ export function YouTubeInlineSearch({
       {!results && !searching && !playing && (
         <EmptyState
           icon={<Play className="size-6 text-gold" />}
-          title="Des vidéos récentes à regarder ici"
+          title={tx("Des vidéos récentes à regarder ici")}
           hint="Clic = lecture directe dans l'app, transcription et traduction à côté."
           suggestions={suggestions}
           onSuggestion={(s) => {
@@ -221,7 +222,7 @@ export function YouTubeInlineSearch({
             <div className="col-span-full">
               <EmptyState
                 icon={<Play className="size-6 text-ink-3" />}
-                title="Aucune vidéo lisible ici pour cette recherche"
+                title={tx("Aucune vidéo lisible ici pour cette recherche")}
                 hint="Essaie un autre sujet ou une autre chaîne."
                 suggestions={suggestions}
                 onSuggestion={(s) => {

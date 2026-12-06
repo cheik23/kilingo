@@ -4,6 +4,7 @@ import {
   type YTControls,
 } from "@/hooks/use-youtube-player";
 import { TriangleAlert } from "lucide-react";
+import { tx } from "@/lib/i18n.screen";
 
 /**
  * Responsive YouTube embed that reports the playback clock (sampled every
@@ -60,7 +61,7 @@ export function YouTubeEmbed({
       <div
         className={`flex aspect-video items-center justify-center rounded-2xl border border-white/10 bg-noir-2 ${className}`}
       >
-        <p className="text-sm text-ink-3">Aucune vidéo liée</p>
+        <p className="text-sm text-ink-3">{tx("Aucune vidéo liée")}</p>
       </div>
     );
   }
@@ -86,8 +87,7 @@ export function YouTubeEmbed({
               }}
               className="rounded-lg border border-white/15 px-4 py-2 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
             >
-              Réessayer
-            </button>
+              {" "}{tx("Réessayer")}{" "}</button>
           </div>
         )}
       </div>

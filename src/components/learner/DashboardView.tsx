@@ -24,6 +24,7 @@ import { DailySlangCard } from "./DailySlangCard";
 import { WorldMapLanguages } from "./WorldMapLanguages";
 import { LANGUAGE_COUNTRIES } from "@/data/languages-geo";
 import { cn } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    Dashboard "Performance" — ce que tu AS fait et ce que tu PEUX faire.
@@ -89,15 +90,14 @@ function HeroHeader({
         {/* Niveau + XP */}
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-            Niveau
-          </p>
+            {" "}{tx("Niveau")}{" "}</p>
           <div className="mt-1 flex items-baseline gap-3">
             <span className="font-display text-4xl font-bold text-gold">
               {ROMAN[overview.level - 1] ?? overview.level}
             </span>
             <span className="text-sm text-ink-2">
               <RollingCounter value={overview.xp} className="text-gold" /> XP ·{" "}
-              {restant} XP avant niveau{" "}
+              {restant} {" "}{tx("XP avant niveau")}{" "}
               {ROMAN[overview.level] ?? overview.level + 1}
             </span>
           </div>
@@ -107,7 +107,7 @@ function HeroHeader({
             aria-valuenow={Math.round(overview.levelProgress * 100)}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Progression vers le niveau suivant"
+            aria-label={tx("Progression vers le niveau suivant")}
           >
             <div
               className="h-full rounded-full bg-gradient-to-r from-gold-strong via-gold to-gold-soft transition-[width] duration-600 ease-out"
@@ -144,11 +144,11 @@ function KpiRow({
 }) {
   const kpis = [
     { label: "XP totale", value: overview.xp, suffix: "" },
-    { label: "Minutes aujourd'hui", value: overview.minutesToday, suffix: "" },
-    { label: "Mots maîtrisés", value: overview.wordsMastered, suffix: "" },
-    { label: "Rétention 7 j", value: Math.round(overview.retention7d * 100), suffix: "%" },
-    { label: "Médias analysés", value: overview.mediaCount, suffix: "" },
-    { label: "Expressions argot", value: overview.slangMastered, suffix: "" },
+    { label: tx("Minutes aujourd'hui"), value: overview.minutesToday, suffix: "" },
+    { label: tx("Mots maîtrisés"), value: overview.wordsMastered, suffix: "" },
+    { label: tx("Rétention 7 j"), value: Math.round(overview.retention7d * 100), suffix: "%" },
+    { label: tx("Médias analysés"), value: overview.mediaCount, suffix: "" },
+    { label: tx("Expressions argot"), value: overview.slangMastered, suffix: "" },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -202,8 +202,7 @@ function GoalRing({
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        <Target className="size-3 text-gold" /> Objectif du jour
-      </p>
+        <Target className="size-3 text-gold" /> {" "}{tx("Objectif du jour")}{" "}</p>
       <div className="mt-4 flex items-center gap-5">
         <GoldBurst trigger={burst} className="shrink-0">
           <svg
@@ -301,20 +300,17 @@ function Heatmap({
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <div className="flex items-center justify-between">
         <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-          12 dernières semaines
-        </p>
+          {" "}{tx("12 dernières semaines")}{" "}</p>
         <p className="flex items-center gap-1.5 font-mono text-[0.625rem] text-ink-3">
-          moins
-          {OPAC.map((c) => (
+          {" "}{tx("moins")}{" "}{OPAC.map((c) => (
             <span key={c} className={cn("size-2.5 rounded-sm", c)} />
           ))}
-          plus
-        </p>
+          {" "}{tx("plus")}{" "}</p>
       </div>
       <div
         className="mt-4 overflow-x-auto pb-1"
         role="img"
-        aria-label="Carte de chaleur de l'activité des 12 dernières semaines"
+        aria-label={tx("Carte de chaleur de l'activité des 12 dernières semaines")}
       >
         <div className="flex gap-[3px]">
           {cols.map((week, wi) => (
@@ -348,9 +344,8 @@ function ActivityChart({
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        Activité — 14 jours
-      </p>
-      <div className="mt-3 h-44" role="img" aria-label="Minutes d'activité par jour sur 14 jours">
+        {" "}{tx("Activité — 14 jours")}{" "}</p>
+      <div className="mt-3 h-44" role="img" aria-label={tx("Minutes d'activité par jour sur 14 jours")}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chart} margin={{ top: 4, right: 4, bottom: 0, left: -22 }}>
             <CartesianAxis stroke="#2A2A2A" tick={{ fill: "#606060", fontSize: 10 }} />
@@ -370,8 +365,7 @@ function ActivityChart({
         </ResponsiveContainer>
       </div>
       <p className="mt-2 flex items-center gap-2 font-mono text-[0.625rem] text-ink-3">
-        <span className="inline-block h-2 w-4 rounded bg-gold" /> minutes / jour
-      </p>
+        <span className="inline-block h-2 w-4 rounded bg-gold" /> {" "}{tx("minutes / jour")}{" "}</p>
     </TiltCard>
   );
 }
@@ -398,8 +392,7 @@ function SrsPanel({
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        Répétition espacée
-      </p>
+        {" "}{tx("Répétition espacée")}{" "}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {/* À revoir */}
         <div className="flex flex-col justify-center rounded-xl border border-white/5 bg-white/[0.02] p-4 text-center">
@@ -411,16 +404,16 @@ function SrsPanel({
           >
             <RollingCounter value={srs?.dueToday ?? 0} />
           </p>
-          <p className="mt-1 text-xs text-ink-3">à revoir aujourd'hui</p>
+          <p className="mt-1 text-xs text-ink-3">{tx("à revoir aujourd'hui")}</p>
         </div>
 
         {/* Forecast 7 j */}
         <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-          <p className="mb-2 font-mono text-[0.625rem] text-ink-3">Prévision 7 j</p>
+          <p className="mb-2 font-mono text-[0.625rem] text-ink-3">{tx("Prévision 7 j")}</p>
           <div
             className="flex h-16 items-end gap-1"
             role="img"
-            aria-label="Cartes à revoir par jour sur les 7 prochains jours"
+            aria-label={tx("Cartes à revoir par jour sur les 7 prochains jours")}
           >
             {(srs?.forecast7 ?? []).map((f) => (
               <span
@@ -487,10 +480,10 @@ function SrsPanel({
           <span className="size-2 rounded-full bg-silver" /> nouveau {srs?.maturity.new ?? 0}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-ink-3" /> en cours {srs?.maturity.learning ?? 0}
+          <span className="size-2 rounded-full bg-ink-3" /> {" "}{tx("en cours")}{" "}{srs?.maturity.learning ?? 0}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-gold" /> maîtrisé {srs?.maturity.mature ?? 0}
+          <span className="size-2 rounded-full bg-gold" /> {" "}{tx("maîtrisé")}{" "}{srs?.maturity.mature ?? 0}
         </span>
       </div>
     </TiltCard>
@@ -505,16 +498,15 @@ function SkillsPanel({
   skills: { listening: number; reading: number; vocab: number; slang: number } | undefined;
 }) {
   const rows = [
-    { key: "listening", label: "Écoute", icon: Headphones, value: skills?.listening ?? 0 },
-    { key: "reading", label: "Lecture", icon: BookOpen, value: skills?.reading ?? 0 },
-    { key: "vocab", label: "Vocabulaire", icon: Sparkles, value: skills?.vocab ?? 0 },
-    { key: "slang", label: "Argot", icon: Flame, value: skills?.slang ?? 0 },
+    { key: "listening", label: tx("Écoute"), icon: Headphones, value: skills?.listening ?? 0 },
+    { key: "reading", label: tx("Lecture"), icon: BookOpen, value: skills?.reading ?? 0 },
+    { key: "vocab", label: tx("Vocabulaire"), icon: Sparkles, value: skills?.vocab ?? 0 },
+    { key: "slang", label: tx("Argot"), icon: Flame, value: skills?.slang ?? 0 },
   ];
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        Compétences
-      </p>
+        {" "}{tx("Compétences")}{" "}</p>
       <div className="mt-4 space-y-4">
         {rows.map((r, i) => (
           <div key={r.key}>
@@ -566,13 +558,12 @@ function AchievementsPanel({
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        Succès
-      </p>
+        {" "}{tx("Succès")}{" "}</p>
       <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         {(badges ?? []).map((b) => (
           <div
             key={b.id}
-            title={b.unlocked ? `${b.title} — ${b.desc}` : `${b.title} : ${b.desc}`}
+            title={b.unlocked ? `${tx(b.title)} — ${tx(b.desc)}` : `${tx(b.title)} : ${tx(b.desc)}`}
             className={cn(
               "group flex flex-col items-center rounded-xl border border-white/5 bg-white/[0.02] p-3 text-center transition-colors",
               b.unlocked ? "border-gold/30" : "opacity-40 grayscale",
@@ -587,7 +578,7 @@ function AchievementsPanel({
               {b.icon}
             </span>
             <p className="mt-1.5 text-[0.6875rem] leading-tight font-medium text-ink">
-              {b.title}
+              {tx(b.title)}
             </p>
             <p className="mt-0.5 text-[0.5625rem] leading-tight text-ink-3">
               {b.unlocked && b.unlockedAt
@@ -595,7 +586,7 @@ function AchievementsPanel({
                     day: "numeric",
                     month: "short",
                   })
-                : b.desc}
+                : tx(b.desc)}
             </p>
           </div>
         ))}
@@ -605,6 +596,20 @@ function AchievementsPanel({
 }
 
 /* ── Section I : prochaine étape ────────────────────────────────────── */
+
+/** Libellés d'action produits par le serveur (stats.nextActions) : les
+    motifs dynamiques sont traduits côté client, sans redéploiement Convex. */
+function actionLabel(label: string): string {
+  let match = /^Il te manque (\d+) min cette semaine$/.exec(label);
+  if (match) return tx("Il te manque {n} min cette semaine", { n: match[1] });
+  match = /^(\d+) mot(?:s)? t'attendent en revue$/.exec(label);
+  if (match) return tx("{n} mot(s) t'attendent en revue", { n: match[1] });
+  match = /^(\d+) min pour garder ta flamme 🔥$/.exec(label);
+  if (match) return tx("{n} min pour garder ta flamme 🔥", { n: match[1] });
+  match = /^Explore l'argot de (.+)$/.exec(label);
+  if (match) return tx("Explore l'argot de {region}", { region: match[1] });
+  return tx(label);
+}
 
 const ACTION_ICON: Record<string, typeof Play> = {
   review: Play,
@@ -633,8 +638,7 @@ function NextStepsPanel({
   return (
     <TiltCard className="rounded-2xl border border-gold/40 bg-noir-2 p-5 shadow-[0_0_24px_rgba(212,165,116,0.12)]">
       <p className="flex items-center gap-1.5 font-mono text-[0.625rem] tracking-widest text-gold uppercase">
-        <Target className="size-3" /> Ta prochaine étape
-      </p>
+        <Target className="size-3" /> {" "}{tx("Ta prochaine étape")}{" "}</p>
       <div className="mt-4 space-y-3">
         {(actions ?? []).map((a, i) => {
           const view = targets[a.id] ?? idToView[a.id] ?? "home";
@@ -650,18 +654,18 @@ function NextStepsPanel({
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gold/10">
                 <Icon className="size-4 text-gold" />
               </span>
-              <p className="min-w-0 flex-1 truncate text-sm text-ink">{a.label}</p>
+              <p className="min-w-0 flex-1 truncate text-sm text-ink">{actionLabel(a.label)}</p>
               <button
                 onClick={() => onNavigate(view)}
                 className="shrink-0 rounded-full bg-gradient-to-r from-gold-strong to-gold px-4 py-1.5 text-xs font-semibold text-noir transition-transform active:scale-97"
               >
-                {a.cta}
+                {tx(a.cta)}
               </button>
             </motion.div>
           );
         })}
         {(!actions || actions.length === 0) && (
-          <p className="text-sm text-ink-3">Tout est à jour. À demain ✨</p>
+          <p className="text-sm text-ink-3">{tx("Tout est à jour. À demain ✨")}</p>
         )}
       </div>
     </TiltCard>
@@ -674,12 +678,12 @@ function WeeklyReport({ delta }: { delta: number }) {
   const up = delta >= 0;
   const abs = Math.round(Math.abs(delta) * 100);
   const phrase = up
-    ? `Semaine plus intense que la précédente. ${abs >= 50 ? "Le momentum est excellent, garde ce rythme." : "Belle progression, continue."}`
-    : `Semaine moins intense que la précédente. ${abs >= 50 ? "Une session courte suffira à relancer la machine." : "Presse-toi un peu pour rattraper le rythme."}`;
+    ? `${tx("Semaine plus intense que la précédente.")} ${abs >= 50 ? tx("Le momentum est excellent, garde ce rythme.") : tx("Belle progression, continue.")}`
+    : `${tx("Semaine moins intense que la précédente.")} ${abs >= 50 ? tx("Une session courte suffira à relancer la machine.") : tx("Presse-toi un peu pour rattraper le rythme.")}`;
   return (
     <TiltCard className="rounded-2xl border border-white/5 bg-noir-2 p-5">
       <p className="font-mono text-[0.625rem] tracking-widest text-ink-3 uppercase">
-        Rapport hebdo
+        {tx("Rapport hebdo")}
       </p>
       <div className="mt-3 flex items-center gap-4">
         <span
@@ -717,7 +721,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: string) => vo
       <DailySlangCard />
       {/* CARTE MONDIALE — visible dès l'arrivée, même sans stats. */}
       <section className="ln-card rounded-xl p-6 mb-6">
-        <h2 className="text-lg font-semibold mb-4 text-gold-400">Couverture géographique</h2>
+        <h2 className="text-lg font-semibold mb-4 text-gold-400">{tx("Couverture géographique")}</h2>
         <WorldMapLanguages
           selectedLanguage={selectedLang}
           languagesCountries={LANGUAGE_COUNTRIES}

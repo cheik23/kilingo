@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════════
    MOD 4 — MODALE PSEUDO BLOQUANTE
@@ -47,7 +48,7 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
   const handleSubmit = async () => {
     if (saving) return;
     if (tooShort || trimmed.length > CHARS_MAX) {
-      setLocalError(COPY.charCount);
+      setLocalError(tx(COPY.charCount));
       return;
     }
     setLocalError(null);
@@ -60,7 +61,7 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       setLocalError(
-        message.includes("display_name_invalid") ? COPY.charCount : COPY.generic,
+        message.includes("display_name_invalid") ? tx(COPY.charCount) : tx(COPY.generic),
       );
       setSaving(false);
     }
@@ -99,17 +100,17 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
                 <p className="flex items-center justify-center gap-2 rounded-full border border-gold/20 bg-gold/8 py-2 text-gold">
                   <Sparkles className="size-3.5" aria-hidden />
                   <span className="font-mono text-[0.625rem] tracking-[0.2em] uppercase">
-                    {COPY.eyebrow}
+                    {tx(COPY.eyebrow)}
                   </span>
                 </p>
                 <h2
                   id="nickname-title"
                   className="mt-4 font-display text-2xl font-semibold text-ink"
                 >
-                  {COPY.title}
+                  {tx(COPY.title)}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                  {COPY.subtitle}
+                  {tx(COPY.subtitle)}
                 </p>
               </div>
 
@@ -127,7 +128,7 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
                       void handleSubmit();
                     }
                   }}
-                  placeholder={COPY.placeholder}
+                  placeholder={tx(COPY.placeholder)}
                   maxLength={CHARS_MAX + 4}
                   className={cn(
                     "w-full rounded-xl border bg-transparent px-3 py-2 text-center text-sm text-ink outline-none transition-colors",
@@ -161,7 +162,7 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
                     disabled ? "cursor-not-allowed opacity-40" : "",
                   )}
                 >
-                  {COPY.cta}
+                  {tx(COPY.cta)}
                   <ArrowRight className="size-4" aria-hidden />
                 </button>
 
@@ -174,12 +175,12 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
                     }}
                     className="text-xs text-ink-3 underline-offset-2 transition-colors hover:text-ink hover:underline"
                   >
-                    {COPY.clear}
+                    {tx(COPY.clear)}
                   </button>
                 )}
 
                 <p className="text-[0.6875rem] leading-relaxed text-ink-3">
-                  {COPY.finePrint}
+                  {tx(COPY.finePrint)}
                 </p>
               </div>
 
@@ -190,7 +191,7 @@ export function FirstTimeNicknameModal({ open }: { open: boolean }) {
                   className="inline-flex items-center gap-1.5 text-[0.6875rem] text-ink-3 transition-colors hover:text-ink"
                 >
                   <LogOut className="size-3" aria-hidden />
-                  {COPY.signOut}
+                  {tx(COPY.signOut)}
                 </button>
               </div>
             </div>

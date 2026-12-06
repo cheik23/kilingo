@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { AlertTriangle, Bell, Database, ShieldCheck, Users } from "lucide-react";
 import { RIGHTS_META, TONE_CLASS } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 const STATUS_OPTIONS = [
   "PUBLIC_DOMAIN",
@@ -35,7 +36,7 @@ export function AdminView() {
   const [note, setNote] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
-  if (!access) return <p className="text-sm text-ink-2">Vérification des droits d'accès…</p>;
+  if (!access) return <p className="text-sm text-ink-2">{tx("Vérification des droits d'accès…")}</p>;
 
   if (!access.admin) {
     return (
@@ -44,24 +45,20 @@ export function AdminView() {
           <ShieldCheck className="size-5 text-gold" /> Administration
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Cette section liste les contenus, les sources, les licences, les erreurs et les alertes de droits.
-          Elle est réservée aux comptes administrateurs.
-        </p>
+          {" "}{tx("Cette section liste les contenus, les sources, les licences, les erreurs et les alertes de droits. Elle est réservée aux comptes administrateurs.")}{" "}</p>
         {/* P0.2 — plus aucun bouton d'auto-élévation : le premier
             administrateur se crée par l'exploitation, avec la clé admin du
             déploiement. L'interface explique la commande au lieu de laisser
             croire que le premier inscrit peut s'attribuer le rôle. */}
         <p className="mt-4 rounded-xl border border-white/10 bg-noir/60 px-4 py-3 font-mono text-[0.6875rem] leading-relaxed text-ink-3">
-          Amorçage réservé à l'exploitation :{" "}
+          {" "}{tx("Amorçage réservé à l'exploitation :")}{" "}
           <code className="text-gold">npx convex run internal.ovAdmin.bootstrapAdmin</code>{" "}
-          avec la clé admin du déploiement. Aucun compte ne peut s'élever lui-même
-          depuis l'application.
-        </p>
+          {" "}{tx("avec la clé admin du déploiement. Aucun compte ne peut s'élever lui-même depuis l'application.")}{" "}</p>
       </div>
     );
   }
 
-  if (!dashboard) return <p className="text-sm text-ink-2">Chargement du tableau de bord…</p>;
+  if (!dashboard) return <p className="text-sm text-ink-2">{tx("Chargement du tableau de bord…")}</p>;
 
   return (
     <div className="space-y-6">
@@ -75,12 +72,12 @@ export function AdminView() {
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Contenus indexés" value={dashboard.totals.contents} />
-        <Stat label="Lisibles dans l'app" value={dashboard.totals.playable} hint="stream ou hébergement autorisé" />
-        <Stat label="Bloqués / inconnus" value={dashboard.totals.blocked} hint="UNKNOWN ou RESTRICTED" />
+        <Stat label={tx("Contenus indexés")} value={dashboard.totals.contents} />
+        <Stat label={tx("Lisibles dans l'app")} value={dashboard.totals.playable} hint="stream ou hébergement autorisé" />
+        <Stat label={tx("Bloqués / inconnus")} value={dashboard.totals.blocked} hint="UNKNOWN ou RESTRICTED" />
         <Stat label="Connecteurs actifs" value={`${dashboard.totals.activeSources}/${dashboard.totals.sources}`} />
         <Stat label="Transcriptions" value={dashboard.totals.transcriptions} />
-        <Stat label="Traductions terminées" value={dashboard.totals.translations} />
+        <Stat label={tx("Traductions terminées")} value={dashboard.totals.translations} />
         <Stat label="Favoris" value={dashboard.totals.favorites} />
         <Stat label="Utilisateurs" value={dashboard.totals.users} />
       </div>
@@ -90,7 +87,7 @@ export function AdminView() {
           <Bell className="size-4 text-gold" /> Alertes de droits ({dashboard.alerts.length})
         </h2>
         {dashboard.alerts.length === 0 ? (
-          <p className="mt-2 text-xs text-ink-3">Aucune alerte : tout contenu bloqué est déjà revu.</p>
+          <p className="mt-2 text-xs text-ink-3">{tx("Aucune alerte : tout contenu bloqué est déjà revu.")}</p>
         ) : (
           <ul className="mt-3 space-y-1.5">
             {dashboard.alerts.slice(0, 12).map((alert) => (
@@ -111,8 +108,7 @@ export function AdminView() {
           <Database className="size-4 text-gold" /> Sources &amp; moteurs
         </h2>
         <p className="mt-1 text-[0.6875rem] text-ink-3">
-          Un connecteur en mode « registre » est décrit mais pas encore branché : il ne renvoie aucun résultat.
-        </p>
+          {" "}{tx("Un connecteur en mode « registre » est décrit mais pas encore branché : il ne renvoie aucun résultat.")}{" "}</p>
         <ul className="mt-3 divide-y divide-white/5">
           {(sources?.connectors ?? []).map((c) => (
             <li key={c.key} className="flex items-start justify-between gap-3 py-2.5">
@@ -124,7 +120,7 @@ export function AdminView() {
                 <p className="text-[0.6875rem] leading-relaxed text-ink-3">{c.notes}</p>
                 {c.requiresEnv.length > 0 && (
                   <p className="mt-0.5 font-mono text-[0.625rem] text-ink-3">
-                    clés : {c.requiresEnv.join(", ")}
+                    {" "}{tx("clés :")}{" "}{c.requiresEnv.join(", ")}
                     {c.missingEnv.length > 0 ? ` — manquantes : ${c.missingEnv.join(", ")}` : ""}
                   </p>
                 )}
@@ -138,28 +134,26 @@ export function AdminView() {
                   {c.mode}
                 </span>
                 <span className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">
-                  {c.searchEnabled ? "recherche" : c.discoverEnabled ? "rayons" : "sans requête"}
+                  {c.searchEnabled ? "recherche" : c.discoverEnabled ? "rayons" : tx("sans requête")}
                 </span>
               </span>
             </li>
           ))}
         </ul>
         <ul className="mt-4 space-y-1.5 border-t border-white/5 pt-3 text-xs text-ink-2">
-          <li>· Transcription locale : {engines?.localWhisper ? "configurée ✓" : "non configurée"}</li>
-          <li>· Transcription hébergée (repli) : {engines?.groqWhisper ? "configurée ✓" : "non configurée"}</li>
-          <li>· Traduction locale : {engines?.localTranslate ? "configurée ✓" : "non configurée"}</li>
-          <li>· Traduction en ligne (gratuite, sans clé) : disponible ✓</li>
+          <li>{tx("· Transcription locale :")}{" "}{engines?.localWhisper ? tx("configurée ✓") : tx("non configurée")}</li>
+          <li>{tx("· Transcription hébergée (repli) :")}{" "}{engines?.groqWhisper ? tx("configurée ✓") : tx("non configurée")}</li>
+          <li>· Traduction locale : {engines?.localTranslate ? tx("configurée ✓") : tx("non configurée")}</li>
+          <li>{tx("· Traduction en ligne (gratuite, sans clé) : disponible ✓")}</li>
         </ul>
       </section>
 
       <section className="ln-card p-5">
-        <h2 className="text-sm font-semibold text-ink">Contenus à statut incertain — revue manuelle</h2>
+        <h2 className="text-sm font-semibold text-ink">{tx("Contenus à statut incertain — revue manuelle")}</h2>
         <p className="mt-1 text-[0.6875rem] text-ink-3">
-          Tant qu'un humain n'a pas vérifié la licence, le contenu n'est ni hébergé ni diffusé. Une revue
-          administrateur verrouille la décision : les connecteurs ne l'écraseront plus.
-        </p>
+          {" "}{tx("Tant qu'un humain n'a pas vérifié la licence, le contenu n'est ni hébergé ni diffusé. Une revue administrateur verrouille la décision : les connecteurs ne l'écraseront plus.")}{" "}</p>
         {dashboard.blockedContents.length === 0 ? (
-          <p className="mt-3 text-xs text-ink-3">Rien à revoir.</p>
+          <p className="mt-3 text-xs text-ink-3">{tx("Rien à revoir.")}</p>
         ) : (
           <ul className="mt-3 divide-y divide-white/5">
             {dashboard.blockedContents.map((item) => (
@@ -226,8 +220,8 @@ export function AdminView() {
                 <th className="py-1.5 pr-3">Source</th>
                 <th className="py-1.5 pr-3">Type</th>
                 <th className="py-1.5 pr-3">Redistribution</th>
-                <th className="py-1.5 pr-3">État</th>
-                <th className="py-1.5">Dernière erreur</th>
+                <th className="py-1.5 pr-3">{tx("État")}</th>
+                <th className="py-1.5">{tx("Dernière erreur")}</th>
               </tr>
             </thead>
             <tbody className="text-ink-2">
@@ -251,8 +245,7 @@ export function AdminView() {
 
       <section className="ln-card p-5">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Users className="size-4 text-gold" /> Journal récent
-        </h2>
+          <Users className="size-4 text-gold" /> {" "}{tx("Journal récent")}{" "}</h2>
         <ul className="mt-3 space-y-1">
           {dashboard.recentLogs.slice(0, 20).map((log) => (
             <li key={log._id} className="flex gap-2 text-[0.6875rem]">

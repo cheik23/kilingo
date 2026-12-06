@@ -30,6 +30,7 @@ import {
   type Content,
   type Segment,
 } from "@/openverse/model";
+import { tx } from "@/lib/i18n.screen";
 
 /** Message unique pour toute indisponibilité technique — jamais d'erreur brute. */
 const UNAVAILABLE = "Indisponible pour le moment.";
@@ -71,8 +72,8 @@ function ReadableMatch({ content }: { content: Content }) {
   if (!matches?.length) return null;
   return (
     <div className="ln-card p-4">
-      <h3 className="text-sm font-semibold text-ink">Lisible dans KILINGO</h3>
-      <p className="mt-1 text-xs text-ink-3">Des contenus proches se regardent ou s'écoutent directement ici.</p>
+      <h3 className="text-sm font-semibold text-ink">{tx("Lisible dans KILINGO")}</h3>
+      <p className="mt-1 text-xs text-ink-3">{tx("Des contenus proches se regardent ou s'écoutent directement ici.")}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {matches.map((item) => (
           <button
@@ -279,7 +280,7 @@ export function ContentDetail({
                   {content.kind === "book"
                     ? "Lire"
                     : content.kind === "music" || content.kind === "podcast" || content.kind === "audio"
-                      ? "Écouter"
+                      ? tx("Écouter")
                       : "Regarder"}
                 </a>
               ) : null}
@@ -293,13 +294,11 @@ export function ContentDetail({
                   }
                   className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 px-3 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                 >
-                  📝 Transcription
-                </button>
+                  {" "}{tx("📝 Transcription")}{" "}</button>
               )}
               {translationSegments?.length ? (
                 <span className="flex h-9 items-center gap-1.5 rounded-xl border border-gold/30 bg-gold/10 px-3 text-xs text-gold">
-                  <Globe className="size-3.5" /> Traduction prête
-                </span>
+                  <Globe className="size-3.5" /> {" "}{tx("Traduction prête")}{" "}</span>
               ) : null}
               <button
                 type="button"
@@ -318,7 +317,7 @@ export function ContentDetail({
                 }`}
               >
                 <Heart className={`size-3.5 ${state?.favorite ? "fill-current" : ""}`} />
-                {state?.favorite ? "Dans tes favoris" : "Favori"}
+                {state?.favorite ? tx("Dans tes favoris") : "Favori"}
               </button>
               {studioEnabled && (
                 <button
@@ -330,8 +329,7 @@ export function ContentDetail({
                   }
                   className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 px-3 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
                 >
-                  <Bookmark className="size-3.5" /> Ma mémoire
-                </button>
+                  <Bookmark className="size-3.5" /> {" "}{tx("Ma mémoire")}{" "}</button>
               )}
             </div>
             {learnNote && <p className="mt-2 text-[0.6875rem] text-gold-soft">{learnNote}</p>}
@@ -349,7 +347,7 @@ export function ContentDetail({
             <button
               type="button"
               onClick={close}
-              aria-label="Fermer"
+              aria-label={tx("Fermer")}
               className="text-ink-3 hover:text-ink"
             >
               <X className="size-5" />
@@ -372,8 +370,7 @@ export function ContentDetail({
           {(decision.canStream || decision.canPreview || decision.canEmbed) ? (
             <div id="ln-player">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-                <Play className="size-4 text-gold" /> Lecture
-              </h3>
+                <Play className="size-4 text-gold" /> {" "}{tx("Lecture")}{" "}</h3>
               <PlayerHost
                 content={view}
                 segments={segments}
@@ -399,27 +396,22 @@ export function ContentDetail({
             <div className="ln-card p-4">
               <p className="text-sm text-ink-2">{UNAVAILABLE}</p>
               <p className="mt-1 text-xs text-ink-3">
-                Essaie la transcription, ou explore un autre contenu du rayon.
-              </p>
+                {" "}{tx("Essaie la transcription, ou explore un autre contenu du rayon.")}{" "}</p>
             </div>
           )}
 
           {/* ── Studio : transcription & traduction ────────────────── */}
           <div id="ln-studio" className="ln-card p-4">
             <h3 className="text-sm font-semibold text-ink">
-              Transcription &amp; traduction
-            </h3>
+              {" "}{tx("Transcription &amp; traduction")}{" "}</h3>
             {!studioEnabled && (
               <p className="mt-2 text-xs text-ink-3">
-                Transcription indisponible pour ce contenu.
-              </p>
+                {" "}{tx("Transcription indisponible pour ce contenu.")}{" "}</p>
             )}
             {studioEnabled && (
               <>
                 <p className="mt-2 text-xs leading-relaxed text-ink-3">
-                  Obtiens le texte de ce contenu, puis sa traduction : sous-titres
-                  horodatés, téléchargeables en .srt ou .vtt.
-                </p>
+                  {" "}{tx("Obtiens le texte de ce contenu, puis sa traduction : sous-titres horodatés, téléchargeables en .srt ou .vtt.")}{" "}</p>
 
                 {!studio?.transcription && (
                   <button
@@ -429,8 +421,7 @@ export function ContentDetail({
                     className="mt-3 flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-soft px-4 text-sm font-semibold text-noir disabled:opacity-50"
                   >
                     {starting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                    Lancer la transcription
-                  </button>
+                    {" "}{tx("Lancer la transcription")}{" "}</button>
                 )}
 
                 {studio?.transcription && (
@@ -446,13 +437,13 @@ export function ContentDetail({
                         }`}
                       >
                         {studio.transcription.status === "done"
-                          ? "prête"
+                          ? tx("prête")
                           : studio.transcription.status === "error"
-                            ? "incomplète"
-                            : "en cours"}
+                            ? tx("incomplète")
+                            : tx("en cours")}
                       </span>
                       {studio.transcription.segments?.length ? (
-                        <span>{studio.transcription.segments.length} répliques horodatées</span>
+                        <span>{studio.transcription.segments.length} {" "}{tx("répliques horodatées")}</span>
                       ) : null}
                       <button
                         type="button"
@@ -465,8 +456,7 @@ export function ContentDetail({
 
                     {studio.transcription.error && (
                       <p className="rounded-xl border border-red-400/20 bg-red-400/5 p-2.5 text-[0.6875rem] text-red-200">
-                        Transcription incomplète pour ce contenu.
-                      </p>
+                        {" "}{tx("Transcription incomplète pour ce contenu.")}{" "}</p>
                     )}
 
                     {studio.transcription.segments?.length ? (
@@ -476,7 +466,7 @@ export function ContentDetail({
                             value={targetLang}
                             onChange={(e) => setTargetLang(e.target.value)}
                             className="h-9 rounded-lg border border-white/10 bg-noir px-2 text-xs text-ink"
-                            aria-label="Langue de traduction"
+                            aria-label={tx("Langue de traduction")}
                           >
                             {LANGS.map((l) => (
                               <option key={l.code} value={l.code}>
@@ -491,8 +481,7 @@ export function ContentDetail({
                             className="flex h-9 items-center gap-2 rounded-lg bg-gold/15 px-3 text-xs font-semibold text-gold disabled:opacity-50"
                           >
                             {translating ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                            Traduire
-                          </button>
+                            {" "}{tx("Traduire")}{" "}</button>
                           <button
                             type="button"
                             onClick={() =>
@@ -549,7 +538,7 @@ export function ContentDetail({
                           onClick={() => setShowText((s) => !s)}
                           className="mt-2 text-[0.6875rem] text-gold"
                         >
-                          {showText ? "Réduire" : "Afficher tout le texte"}
+                          {showText ? tx("Réduire") : tx("Afficher tout le texte")}
                         </button>
                       </div>
                     ) : null}

@@ -15,6 +15,7 @@ import {
 import type { ParsedSubtitleSegment } from "@/lib/subtitleParse";
 import { YouTubeEmbed } from "@/components/learner/YouTubeEmbed";
 import type { YTControls } from "@/hooks/use-youtube-player";
+import { tx } from "@/lib/i18n.screen";
 
 /* ═══════════════════════════════════════════════════════════════════
    MediaRoom — vue dédiée d'un média du Hub.
@@ -137,7 +138,7 @@ function TimeWindowSelector({
         ref={barRef}
         className="relative h-9 select-none"
         role="slider"
-        aria-label="Sélection de plage à traduire"
+        aria-label={tx("Sélection de plage à traduire")}
         aria-valuemin={0}
         aria-valuemax={Math.round(max)}
         aria-valuenow={Math.round(win.t0)}
@@ -166,7 +167,7 @@ function TimeWindowSelector({
               setDragging(k);
             }}
             onDoubleClick={k === "t0" ? snapT0 : snapT1}
-            aria-label={k === "t0" ? "Début de la plage" : "Fin de la plage"}
+            aria-label={k === "t0" ? tx("Début de la plage") : tx("Fin de la plage")}
             className={cn(
               "absolute top-2 z-10 size-5 -translate-x-1/2 cursor-ew-resize rounded-full border-2 border-gold bg-noir transition-transform hover:scale-110",
               dragging === k && "scale-110 shadow-[0_0_12px_rgba(212,165,116,0.5)]",
@@ -183,7 +184,7 @@ function TimeWindowSelector({
             onChange({ t0: Math.min(t, win.t1 - 1), t1: win.t1 });
           }}
           className="w-14 rounded-md border border-white/10 bg-noir px-1.5 py-1 text-center font-mono text-[0.6875rem] text-gold focus:border-gold/60 focus:outline-none"
-          aria-label="Début mm:ss"
+          aria-label={tx("Début mm:ss")}
         />
         <span className="text-ink-3">→</span>
         <input
@@ -196,7 +197,7 @@ function TimeWindowSelector({
           aria-label="Fin mm:ss"
         />
         <span className="ml-auto font-mono text-[0.625rem] text-ink-3">
-          {selectedCount} segments sélectionnés · {wordCount} mots
+          {selectedCount} {" "}{tx("segments sélectionnés ·")}{" "}{wordCount} mots
         </span>
       </div>
     </div>
@@ -224,7 +225,7 @@ function MediaPlayer({
   if (!usable) {
     return (
       <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-white/5 bg-noir-2">
-        <span className="font-mono text-[0.625rem] text-ink-3">sans preview</span>
+        <span className="font-mono text-[0.625rem] text-ink-3">{tx("sans preview")}</span>
       </div>
     );
   }
@@ -273,7 +274,7 @@ function MediaPlayer({
             }
           }}
           disabled={broken}
-          aria-label={playing ? "Pause" : "Lecture"}
+          aria-label={playing ? tx("Pause") : tx("Lecture")}
           className="flex size-11 items-center justify-center rounded-full bg-gold text-noir transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {playing ? "⏸" : "▶"}
@@ -406,7 +407,7 @@ export function MediaRoomView({
       toast.success(
         `${segments.length} lignes importées — traduction et argot mis à jour`,
         meta.truncated
-          ? { description: "Seules les 5 000 premières lignes ont été gardées." }
+          ? { description: tx("Seules les 5 000 premières lignes ont été gardées.") }
           : undefined,
       );
     } catch (err) {
@@ -587,7 +588,7 @@ export function MediaRoomView({
           "Pas de paroles horodatées pour ce titre — colle le texte à la place.",
           {
             description:
-              "« SRT/VTT » puis « Traduire un texte » traduit le texte entier d'un bloc.",
+              tx("« SRT/VTT » puis « Traduire un texte » traduit le texte entier d'un bloc."),
           },
         );
         return;
@@ -886,18 +887,14 @@ export function MediaRoomView({
                   </p>
                 ) : (
                   <p className="text-xs text-ink-3">
-                    Ce média n'a pas de lecteur intégré — l'analyse de contenu
-                    reste disponible à droite.
-                  </p>
+                    {" "}{tx("Ce média n'a pas de lecteur intégré — l'analyse de contenu reste disponible à droite.")}{" "}</p>
                 )}
               </div>
             </div>
           ) : (
             <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-white/5 bg-noir-2">
               <p className="max-w-xs px-4 text-center text-xs text-ink-3">
-                Ce média n'a pas de lecteur intégré — l'analyse de contenu reste
-                disponible à droite.
-              </p>
+                {" "}{tx("Ce média n'a pas de lecteur intégré — l'analyse de contenu reste disponible à droite.")}{" "}</p>
             </div>
           )}
         </div>
@@ -1026,8 +1023,7 @@ export function MediaRoomView({
               ) : (
                 <Layers className="size-4" />
               )}
-              Analyser ce média
-            </button>
+              {" "}{tx("Analyser ce média")}{" "}</button>
           )}
           <div className="flex items-center justify-between gap-2">
             {/* Porte SRT/VTT — secours vidéo ET source principale des médias
@@ -1038,8 +1034,8 @@ export function MediaRoomView({
                 onClick={() => setShowSubsImport((v) => !v)}
                 title={
                   sourceless
-                    ? "Importer un fichier SRT/VTT — source de transcription principale"
-                    : "Importer un fichier SRT/VTT (secours si YouTube bloque les sous-titres)"
+                    ? tx("Importer un fichier SRT/VTT — source de transcription principale")
+                    : tx("Importer un fichier SRT/VTT (secours si YouTube bloque les sous-titres)")
                 }
                 className={cn(
                   "flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[0.6875rem] transition-colors",
@@ -1057,7 +1053,7 @@ export function MediaRoomView({
                 type="button"
                 onClick={() => void syncLyrics()}
                 disabled={syncingLyrics || !effectiveMediaId}
-                title="Récupérer les paroles horodatées (lrclib) et les traiter comme des sous-titres"
+                title={tx("Récupérer les paroles horodatées (lrclib) et les traiter comme des sous-titres")}
                 className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[0.6875rem] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-40"
               >
                 {syncingLyrics ? (
@@ -1065,13 +1061,13 @@ export function MediaRoomView({
                 ) : (
                   <Music className="size-3.5" />
                 )}
-                <span className="hidden sm:inline">Paroles synchronisées</span>
+                <span className="hidden sm:inline">{tx("Paroles synchronisées")}</span>
               </button>
             )}
             <select
               value={targetLang}
               onChange={(e) => changeTargetLang(e.target.value)}
-              aria-label="Langue cible"
+              aria-label={tx("Langue cible")}
               className="rounded-lg border border-white/10 bg-noir px-2.5 py-1.5 text-xs text-ink focus:border-gold/60 focus:outline-none"
             >
               {LANGS.map((l) => (
@@ -1086,7 +1082,7 @@ export function MediaRoomView({
               type="button"
               onClick={() => void retranslateNow()}
               disabled={translating || !effectiveMediaId}
-              title="Relancer la traduction de tout le média"
+              title={tx("Relancer la traduction de tout le média")}
               className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[0.6875rem] text-ink-2 transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-40"
             >
               {translating ? (
@@ -1109,7 +1105,7 @@ export function MediaRoomView({
           <div className="mt-3">
             {segCount === 0 ? (
               <div
-                title="Disponible dès que des segments existent"
+                title={tx("Disponible dès que des segments existent")}
                 aria-disabled
                 className="pointer-events-none select-none rounded-xl opacity-40"
               >
@@ -1197,12 +1193,12 @@ export function MediaRoomView({
                           disabled={lyricsTrFailed || lyricsTrLoading}
                           title={
                             lyricsTrFailed
-                              ? "Traduction indisponible"
+                              ? tx("Traduction indisponible")
                               : lyricsTrLoading
-                                ? "Traduction en cours…"
+                                ? tx("Traduction en cours…")
                                 : lyricsTr
-                                  ? "Afficher le texte original"
-                                  : "Traduire les paroles"
+                                  ? tx("Afficher le texte original")
+                                  : tx("Traduire les paroles")
                           }
                           className={cn(
                             "flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[0.6875rem] transition-colors",
@@ -1220,10 +1216,10 @@ export function MediaRoomView({
                           )}
                           <span className="hidden sm:inline">
                             {lyricsTrFailed
-                              ? "Traduction indisponible"
+                              ? tx("Traduction indisponible")
                               : lyricsTr
                                 ? "Original"
-                                : "Traduire"}
+                                : tx("Traduire")}
                           </span>
                         </button>
                       )}
@@ -1246,7 +1242,7 @@ export function MediaRoomView({
                                 type="button"
                                 id={`lyric-line-${i}`}
                                 onClick={() => seekLyrics(line.start)}
-                                title="Aller à ce moment"
+                                title={tx("Aller à ce moment")}
                                 className={cn(
                                   "relative w-full border-l-2 py-1.5 pl-3 pr-2 text-left text-sm leading-relaxed transition-colors",
                                   active
@@ -1341,8 +1337,7 @@ export function MediaRoomView({
                 ))}
                 {(status?.slangDetected ?? []).length === 0 && (
                   <p className="py-6 text-center text-xs text-ink-3">
-                    Aucun argot détecté dans la plage.
-                  </p>
+                    {" "}{tx("Aucun argot détecté dans la plage.")}{" "}</p>
                 )}
               </div>
             )}
@@ -1383,8 +1378,7 @@ export function MediaRoomView({
                   <p>{t("media.translationUnavailable")}</p>
                   {status.subtitles.length > 0 && (
                     <p className="mt-1 text-amber-200/70">
-                      La ligne d'origine reste affichée : rien n'est inventé.
-                    </p>
+                      {" "}{tx("La ligne d'origine reste affichée : rien n'est inventé.")}{" "}</p>
                   )}
                   <button
                     type="button"
@@ -1436,13 +1430,11 @@ export function MediaRoomView({
                         onClick={() => handleRevise(s)}
                         className="flex items-center gap-1.5 rounded-full border border-gold/40 px-2.5 py-1 text-[0.625rem] text-gold hover:bg-gold/10"
                       >
-                        <Layers className="size-3" /> + Réviser
-                      </button>
+                        <Layers className="size-3" /> {" "}{tx("+ Réviser")}{" "}</button>
                     )}
                     {added.has(s.id) && (
                       <span className="font-mono text-[0.625rem] text-gold/70">
-                        ✓ demandé
-                      </span>
+                        {" "}{tx("✓ demandé")}{" "}</span>
                     )}
                     {s.isSlang && added.has(s.id) && srsQuery && (
                       <Loader2 className="size-3 animate-spin text-gold/60" />
@@ -1464,8 +1456,7 @@ export function MediaRoomView({
             )}
             {status?.status === "pending" && (
               <div className="flex items-center gap-2 p-4 text-xs text-ink-2">
-                <Loader2 className="size-4 animate-spin text-gold" /> Préparation…
-              </div>
+                <Loader2 className="size-4 animate-spin text-gold" /> {" "}{tx("Préparation…")}{" "}</div>
             )}
             {!status && (
               <p className="py-6 text-center text-xs text-ink-3">

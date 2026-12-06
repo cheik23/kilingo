@@ -29,6 +29,7 @@ import { AvatarPicker, SelectedAvatar } from "./AvatarPicker";
 import { PlaceHeader } from "@/components/fx/PlaceHeader";
 import { ShareModal } from "./ShareModal";
 import { shareStats } from "@/lib/shareEngine";
+import { tx } from "@/lib/i18n.screen";
 
 /* Le lecteur GLB est un chunk séparé : three.js n'entre dans le bundle que
    si l'utilisateur possède réellement un avatar 3D — voir SelectedAvatar,
@@ -137,8 +138,8 @@ function ProfileStrip({ onCustomize }: { onCustomize: () => void }) {
             {[
               { label: t("space.level"), value: ROMAN[(overview?.level ?? 1) - 1] ?? String(overview?.level ?? 1) },
               { label: "XP", value: <RollingCounter value={gamification?.totalXP ?? overview?.xp ?? 0} /> },
-              { label: t("space.streak"), value: `${gamification?.currentStreak ?? overview?.streakCurrent ?? 0} j` },
-              { label: t("space.gems"), value: customization?.gems ?? gamification?.gems ?? 0 },
+              { label: t(tx("space.streak")), value: `${gamification?.currentStreak ?? overview?.streakCurrent ?? 0} j` },
+              { label: t(tx("space.gems")), value: customization?.gems ?? gamification?.gems ?? 0 },
             ].map((cell) => <div key={cell.label} className="rounded-xl border border-white/7 bg-noir/55 px-3 py-3 text-center"><p className="font-display text-xl font-bold text-gold">{cell.value}</p><p className="font-mono text-[0.5625rem] tracking-widest text-ink-3 uppercase">{cell.label}</p></div>)}
           </div>
         </div>
@@ -241,17 +242,16 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
     <div className="space-y-5">
       <PlaceHeader
         place="space"
-        title="Mon espace"
+        title={tx("Mon espace")}
         icon={User}
         motif="kente"
-        description="Ton profil, tes langues, ta progression, ta mémoire et tes contenus sauvegardés — au même endroit."
+        description={tx("Ton profil, tes langues, ta progression, ta mémoire et tes contenus sauvegardés — au même endroit.")}
         actions={
           <Link
             to="/app/settings"
             className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-xs text-ink-2 transition-colors hover:border-gold/40 hover:text-gold"
           >
-            <Settings2 className="size-3.5" aria-hidden /> Préférences personnelles
-          </Link>
+            <Settings2 className="size-3.5" aria-hidden /> {" "}{tx("Préférences personnelles")}{" "}</Link>
         }
       />
 
@@ -265,7 +265,7 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
       {/* Trois portes d'entrée, une seule section. */}
       <div
         role="tablist"
-        aria-label="Sections de Mon espace"
+        aria-label={tx("Sections de Mon espace")}
         className="flex flex-wrap gap-2"
       >
         {TABS.map((item) => {
@@ -285,7 +285,7 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
               )}
             >
               <item.icon className="size-4" />
-              {item.label}
+              {tx(item.label)}
               {item.key === "saved" && (favorites?.length ?? 0) > 0 && (
                 <span className="font-mono text-[0.625rem] text-ink-3">
                   {favorites?.length}
@@ -335,10 +335,10 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
                 {[
                   {
                     icon: Sparkles,
-                    label: "Mots & expressions en mémoire",
+                    label: tx("Mots & expressions en mémoire"),
                     value: me.totalCards,
                   },
-                  { icon: Target, label: "À revoir aujourd'hui", value: me.dueCount },
+                  { icon: Target, label: tx("À revoir aujourd'hui"), value: me.dueCount },
                   {
                     icon: Languages,
                     label: "Langues suivies",
@@ -365,8 +365,7 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
             <LibraryView tab="library" onOpen={openDetail} />
             <div className="mt-6 space-y-2">
               <h2 className="font-mono text-xs tracking-widest text-ink-2 uppercase">
-                Historique de lecture
-              </h2>
+                {" "}{tx("Historique de lecture")}{" "}</h2>
               <LibraryView tab="history" onOpen={openDetail} />
             </div>
           </>
