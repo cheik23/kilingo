@@ -58,7 +58,9 @@ test("téléphone : demande OTP réelle et écran de saisie", async ({ page }, t
   // blocage externe déclaré, pas un succès.
   const stepHeading = page.getByRole("heading", { name: /Vérifie ta boîte mail/i });
   const requestError = page
-    .getByText(/Impossible d'envoyer le code|momentanément indisponible|Trop de demandes/i)
+    .getByText(
+      /Impossible d'envoyer le code|momentanément indisponible|Trop de demandes|met trop de temps/i,
+    )
     .first();
   const outcome = await Promise.race([
     stepHeading

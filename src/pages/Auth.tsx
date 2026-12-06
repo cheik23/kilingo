@@ -14,6 +14,7 @@ import {
   emailRequestErrorMessage,
   otpErrorMessage,
 } from "@/lib/authErrorMessage";
+import { withTimeout } from "@/lib/requestTimeout";
 import { ArrowRight, Flame, Loader2, Mail, UserX } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router";
@@ -70,7 +71,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
+      // Borne : un fournisseur qui ne répond jamais ne doit pas laisser
+      // l'écran sur « Envoi… » indéfiniment (voir requestTimeout.ts).
+      await withTimeout(signIn("email-otp", formData));
       setStep({ email: formData.get("email") as string });
     } catch (err) {
       // Jamais le message serveur brut : il peut nommer une variable
@@ -88,7 +91,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
+      await withTimeout(signIn("email-otp", formData));
       if (referralCode) {
         await trackReferral({ refCode: referralCode })
           .then((result) => { if (result.ok) clearRememberedReferral(); })
@@ -108,7 +111,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     try {
-      await signIn("anonymous");
+      await withTimeout(signIn("anonymous"));
       if (referralCode) {
         await trackReferral({ refCode: referralCode })
           .then((result) => { if (result.ok) clearRememberedReferral(); })

@@ -4,6 +4,7 @@ import {
   emailRequestErrorMessage,
   otpErrorMessage,
 } from "../src/lib/authErrorMessage";
+import { RequestTimeoutError } from "../src/lib/requestTimeout";
 
 /* Non-régression : la page /auth annonçait « Le code de vérification est
    incorrect » pour toute erreur, y compris quand le backend répondait
@@ -36,6 +37,17 @@ describe("otpErrorMessage", () => {
     expect(message).not.toContain("Missing environment variable");
   });
 
+  test("un serveur muet est traité comme un délai dépassé, pas comme un code faux", () => {
+    const timeout = new RequestTimeoutError(15_000);
+    expect(otpErrorMessage(timeout)).toBe(
+      "Le serveur met trop de temps à répondre. Réessaie dans un instant.",
+    );
+    expect(otpErrorMessage(new Error("request timed out after 15000 ms"))).toContain(
+      "trop de temps",
+    );
+    expect(otpErrorMessage(timeout)).not.toMatch(/incorrect/i);
+  });
+
   test("valeur non-Error : message générique, jamais le contenu brut", () => {
     expect(otpErrorMessage("boom")).toBe(UNAVAILABLE);
     expect(otpErrorMessage(undefined)).toBe(UNAVAILABLE);
@@ -50,6 +62,12 @@ describe("emailRequestErrorMessage", () => {
     for (const raw of ["Too many requests", "HTTP 429", "rate limit exceeded"]) {
       expect(emailRequestErrorMessage(new Error(raw))).toContain("Trop de demandes");
     }
+  });
+
+  test("fournisseur muet : délai explicite au lieu d'un « Envoi… » sans fin", () => {
+    expect(emailRequestErrorMessage(new RequestTimeoutError(15_000))).toBe(
+      "Le serveur met trop de temps à répondre. Réessaie dans un instant.",
+    );
   });
 
   test("panne serveur : générique, sans détail interne", () => {

@@ -123,7 +123,7 @@ async function signInThroughUi(page: Page): Promise<void> {
   const stepHeading = page.getByRole("heading", { name: /Vérifie ta boîte mail/i });
   const requestError = page
     .getByText(
-      /Impossible d'envoyer le code|momentanément indisponible|Trop de demandes|est incorrect/i,
+      /Impossible d'envoyer le code|momentanément indisponible|Trop de demandes|est incorrect|met trop de temps/i,
     )
     .first();
   const opened = await Promise.race([
