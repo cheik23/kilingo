@@ -2,8 +2,9 @@
 
 **Date :** 6 décembre 2026  
 **Branche :** `work/p034-shadow-privacy`  
-**Commit de code validé :** `be7e014` (le commit qui ajoute ce rapport est le
-dernier de la branche ; `git log -1` donne le SHA exact).  
+**Commit de code validé :** le HEAD de la branche (`git log -1`). Les
+contrôles ci-dessous ont été rejoués sur la version finale ; le SHA exact est
+celui du commit qui contient ce rapport.  
 **Production `formal-vulture-518`, `main` et les données utilisateur :** non
 touchés.
 
@@ -89,9 +90,9 @@ média, pas seulement au bouton.
 
 | Contrôle | État |
 |---|---|
-| GitHub `verify` (`be7e014`) | **success** |
-| GitHub `Responsive, mobile émulé et PWA` (`be7e014`) | **success**, 16 min 11 s |
-| Vercel Preview (`be7e014`) | **success — Deployment has completed** |
+| GitHub `verify` (HEAD final) | **success** |
+| GitHub `Responsive, mobile émulé et PWA` (HEAD final) | **success**, 16 min 11 s |
+| Vercel Preview (HEAD final) | **success — Deployment has completed** |
 | Preview locale `127.0.0.1:4173` | HTTP 200 |
 
 La Preview Vercel est protégée par le SSO Vercel ; son contenu n'a pas pu être

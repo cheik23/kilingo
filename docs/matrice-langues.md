@@ -27,7 +27,7 @@ rendus par `tx()` ; il ne remplace pas le dictionnaire, il le complète.
 
 ## 2. Matrice par langue
 
-| Langue | Dictionnaire 1 097 | Écrans 1 053 | Connexion | Routes avec français résiduel | Note |
+| Langue | Dictionnaire 1 097 | Écrans 1 053 | Connexion | Français résiduel sur 21 routes | Note |
 |---|---:|---:|---|---:|---|
 | `fr` | 100 % | 100 % | oui | 0 | référence |
 | `en` | 100 % | 100 % | oui | 0 | — |
@@ -53,8 +53,8 @@ emprunts affichés dans une phrase allemande.
 
 ### Qualité brute, pas seulement couverture de clés
 
-Un compteur de clés non vides ne prouve pas une langue naturelle. Une
-la liste versionnée `scripts/i18n-french-loans.ts` signale encore **221 valeurs
+Un compteur de clés non vides ne prouve pas une langue naturelle. La liste
+versionnée `scripts/i18n-french-loans.ts` signale encore **221 valeurs
 lingala** et **157 valeurs wolof** contenant au moins un mot français, le plus
 souvent un emprunt technique (`fichier`, `serveur`, `sous-titre`, `classement`,
 `XP`). Ce chiffre dépend de la liste et doit être relu par des locuteurs ; ce
