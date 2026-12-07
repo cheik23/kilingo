@@ -46,7 +46,7 @@ l'exemple du message d'erreur de `convex`, pas une URL configurée).
 | Date de ce déploiement | **24 octobre 2026 01:41 UTC** |
 | Source | **CLI**, branche `pwapub`, commit `e9adc878…`, **`gitDirty: 1`** |
 | Déploiement de `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a…`, READY, **non promu sur `kilingo-ten`** ; alias de branche `main` actif (302 SSO) |
-| Preview du candidat | alias de branche, build du 07/12 03:51:32 UTC ; `deployment_status` sur `85e2068` (run 47745157891) |
+| Preview du candidat | `dpl_7WmFs3i8sCCxTWSjVJ1ugE9otdru`, **READY**, `gitSource.sha` = `21e16bd…`, alias de branche réassigné dessus ; `deployment_status` → run 47770397160 |
 | Previews Git intermédiaires | `853d19a` (run 47743715732), `1cfb67a` (run 47744752643) — construites depuis Git |
 | Installation Preview | `npm ci` (lockfile exact), build réussi |
 | Protection Preview | SSO actif (`all_except_custom_domains`) + bypass d'automatisation |
@@ -81,9 +81,24 @@ Constats réseau du 7 décembre 2026 :
 | `http://app.kilingo.com/` | **HTTP 403** |
 | `https://kilingo-ten.vercel.app/` | **HTTP 200** |
 
+**Valeurs exactes fournies par Vercel pour ce domaine** (API `domains/config`,
+relevées le 7 décembre 2026 — aucune valeur devinée) :
+
+| Champ | Valeur |
+|---|---|
+| A actuellement publiés | `52.60.72.148`, `15.223.21.1` |
+| `misconfigured` | `true` |
+| `serviceType` | `external` |
+| Serveurs de noms délégués | `ns1.power-dns.com`, `ns2.power-dns.com`, `ns3.power-dns.com` |
+| IPv4 recommandée (rang 1) | `76.76.21.21` |
+| CNAME recommandé (rang 1) | `cname.vercel-dns.com.` |
+
 Ce n'est donc pas un simple certificat à renouveler : l'origine ne pointe pas
-vers le projet Vercel. Il faut soit l'y attacher (et remplacer les A AWS), soit
-changer la canonique et les URLs Open Graph.
+vers le projet Vercel. Il faut soit l'y attacher (ajouter le domaine au projet,
+puis remplacer les deux A AWS par `76.76.21.21` — ou un CNAME vers
+`cname.vercel-dns.com.`), soit changer la canonique et les URLs Open Graph.
+L'attachement du domaine au projet est une étape préalable : le domaine
+n'apparaît dans aucun projet Vercel aujourd'hui.
 
 **À trancher avant publication :** attacher `app.kilingo.com` au projet Vercel
 avec un certificat TLS valide, ou modifier la canonique et les URLs Open Graph

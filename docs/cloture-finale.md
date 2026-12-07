@@ -2,15 +2,15 @@
 
 **Date :** 7 décembre 2026 (UTC)
 **Branche :** `work/p034-shadow-privacy`
-**Candidat de code final :** `85e2068092b5920d072d8d2c8257596dd79ab0cd`
-(`vercel.json` uniquement ; code applicatif identique à `1cfb67a`,
-lui-même identique à `853d19a` hors test)
-**SHA de code précédemment validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
-**HEAD documentaire :** le commit poussé qui contient ce rapport (`git log -1`).
+**Candidat de code final :** `21e16bd1dceb5901194ffa335a450c9646d40d00`
+(lint : 304 → 154 erreurs, toutes préexistantes, aucune règle désactivée ;
+surcorrectif de test `d496788` par-dessus)
+**SHA de code précédemment validé :** `85e2068092b5920d072d8d2c8257596dd79ab0cd`
+**HEAD :** `d496788` — correctif de chargement de suite CI, aucun code produit
 **Preview vérifiée :** `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
-(build **testé** : `last-modified` 7 décembre 03:51:32 UTC, `deployment_status` sur
-`85e2068` ; l'alias a depuis reconstruit les commits documentaires à 04:28:27,
-avec un code applicatif identique).
+(déploiement `dpl_7WmFs3i8sCCxTWSjVJ1ugE9otdru`, **READY**, construit depuis
+`21e16bd`, alias de branche réassigné dessus — c'est ce build qui a servi à
+rejouer Shadow et Atlas le 7 décembre).
 **`main` :** `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée**.
 **Décision :** **NO-GO** — aucune publication Production, aucun merge, aucun
 déploiement Convex Production, aucune écriture de données Production.
@@ -49,6 +49,23 @@ déploiement Convex Production, aucune écriture de données Production.
      `deployment:backups:create` ni `deployment:env:view` : la sauvegarde est
      impossible même sur Development, a fortiori sur Production.
 
+6. **Lint réellement traité** : `npm run lint` n'a jamais été branché dans la
+   CI — 367 problèmes (304 erreurs) dormaient dans l'arbre, tous préexistants.
+   150 erreurs sont corrigées sans désactiver aucune règle ; les 154 restantes
+   sont inventoriées par règle et par fichier (§H bis). Deux vrais défauts
+   trouvés au passage sont corrigés : `scripts/count-vi.cjs` ne s'analysait
+   pas (expression régulière `/^//` invalide) et un `eslint-disable` de
+   `Players.tsx` visait une règle `jsx-a11y` absente du projet, donc en erreur.
+7. **Le contrat pur `fuseSubtitles` s'exécute** : il était sauté pour une
+   raison sans objet (`!hasLibreTranslate`) alors qu'il n'appelle aucun
+   service. Il passe réellement (5 assertions) ; il ne reste donc **qu'un**
+   test ignoré, le worker ASR réel, dont la limite d'environnement est
+   documentée (§C).
+8. **Shadow et Atlas rejoués sur la vraie Preview** du candidat, et non plus
+   seulement en local : import SRT, seek, traduction réelle, lecteur média,
+   volume, mute, lecture/pause, transcription navigateur, et le cas Atlas
+   « Comment ça vas » → « Comment ça va ? ». Détail en §E.
+
 Commits de cette passe :
 
 | Commit | Contenu |
@@ -56,6 +73,8 @@ Commits de cette passe :
 | `853d19a` | dépendances + overrides + les deux lockfiles |
 | `1cfb67a` | attente de persistance dans le test invité hébergé |
 | `85e2068` | `npm ci` dans `vercel.json` |
+| `21e16bd` | lint : 150 erreurs corrigées sans désactiver de règle |
+| `d496788` | chargement de la suite Shadow rétabli en CI |
 
 Aucun force push. `main` n'a pas bougé. Aucun secret n'est écrit dans ce
 document.
@@ -97,18 +116,27 @@ sur le seul test OTP. Le workflow n'a pas été neutralisé.
 | Test | Commande | Résultat | Chiffres |
 |---|---|---|---|
 | Typecheck | `bun run typecheck` | **PASS** | exit 0 |
-| Tests unitaires/intégration | `bun test` | **PASS** | 837 tests, **835 PASS / 2 SKIP / 0 FAIL**, 55 fichiers, 10,41 s |
+| Lint | `npm run lint` | **FAIL (assumé)** | 367 → **213 problèmes** (304 → **154 erreurs**) ; voir §H bis |
+| Tests unitaires/intégration | `bun test` | **PASS** | 837 tests, **836 PASS / 1 SKIP / 0 FAIL**, 55 fichiers, 15,03 s |
 | Invariants | `bun run verify:honesty` | **PASS** | exit 0, 6 601 fiches, 6 601 slugs |
-| Build Production | `VITE_CONVEX_URL=…formal-vulture-518… bun run build` | **PASS** | exit 0, 15,72 s, 65 fichiers, 1 fichier avec l'hôte Production, **0** hôte Development |
+| Build Production | `VITE_CONVEX_URL=…formal-vulture-518… bun run build` | **PASS** | exit 0, 16,32 s, 65 fichiers, 1 fichier avec l'hôte Production, **0** hôte Development |
 | Audit bun | `bun audit` | **PASS** | **0 avis** (574 paquets) |
 | Audit npm | `npm audit` (lockfile) | **PASS** | **0 avis** |
 | Installation npm | `npm ci` (répertoire isolé) | **PASS** | 499 paquets, 16 s |
 | Recette API hébergée | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 contrôles : **15 PASS / 0 FAIL / 1 SKIP** |
 | Preview hébergée — navigateur | `bun run test:e2e:preview` | **6 PASS / 1 ÉCHEC (OTP, cause externe)** | 7 tests ; l'OTP s'arrête au refus du backend. En CI, l'étape s'exécute aussi (32 s) et échoue sur ce même test.
 
-Les **2 tests ignorés** sont les mêmes qu'avant : « worker ASR réel + word
-timestamps réels + traduction réelle » et « contrat pur : fuseSubtitles porte
-les mots du moteur SANS les fabriquer ». Ils ne sont pas comptés PASS.
+Il ne reste **qu'un test ignoré**, et il n'est pas compté PASS : « worker ASR
+réel + word timestamps réels + traduction réelle ». Sa limite est
+environnementale et vérifiable : `workers/.venv` absent, `espeak-ng` et
+`ffmpeg` absents, et l'utilisateur n'est pas root (`uid=206917267`) donc
+`apt-get` ne peut pas les installer ; le test se saute avec la raison exacte,
+il ne fabrique aucun faux succès.
+
+Le second test auparavant ignoré, « contrat pur : fuseSubtitles porte les mots
+du moteur SANS les fabriquer », **s'exécute désormais réellement** : il
+n'importe que `fuseSubtitles` et un transcript littéral, sans worker ni
+LibreTranslate. La garde `!hasLibreTranslate` qui le sautait était sans objet.
 
 **Rejoué par la CI sur le candidat :** le job « Responsive, mobile émulé et
 PWA » du run 47746144849 a réexécuté **312 tests** (16 fichiers `tests/e2e-local`
@@ -116,9 +144,10 @@ PWA » du run 47746144849 a réexécuté **312 tests** (16 fichiers `tests/e2e-l
 couvre les parcours locaux Shadow, mobile émulé et PWA hors ligne sur le
 nouvel arbre, et lève la réserve « non rejoué » de l'audit.
 
-**Restent non rejoués ce jour :** parcours Shadow/Atlas **hébergé**, captures
-320–414 px, campagne 21 routes × 15 langues, appareils physiques. Leurs
-preuves restent celles de `f590bd0`.
+**Shadow et Atlas hébergés ont été rejoués** sur la Preview du candidat
+(§E). **Restent non rejoués ce jour :** captures 320–414 px, campagne 21
+routes × 15 langues, appareils physiques ; leurs preuves restent celles de
+`f590bd0`.
 
 ---
 
@@ -171,9 +200,23 @@ applicatif identique) :
 | Flow Check | micro **synthétique**, 0 % — prononciation humaine **non validée** |
 | Tory Lanez 3:49 | **NOT TESTED** (média absent) |
 
-Les tests unitaires Shadow/Atlas font partie des 835 PASS. Le parcours
-navigateur hébergé n'a pas été rejoué ce jour ; il n'est pas revendiqué comme
-preuve du jour.
+### Rejeu hébergé du 7 décembre sur `21e16bd`
+
+Trois scénarios Playwright exécutés contre l'alias de branche du candidat,
+avec la garde réseau de la suite Preview (bypass Vercel, refus de tout appel
+Production, backend Development `whimsical-kookabura-560`) :
+
+| Scénario | Résultat | Observations réelles |
+|---|---|---|
+| Shadow — import SRT | **PASS** (13,1 s) | 7 segments, « 3:45 » actif, original « La fin du média » + traduction « El fin de los medios » ; cascade `Groq absent · serveur local absent → Google gtx`, 7/7 traduits en 1,0 s |
+| Shadow — média `speech-en.wav` | **PASS** (23,6 s) | lecteur réel `duration = 11 s`, volume réglé à 0,35 et vérifié sur l'élément, mute vérifié, lecture puis pause vérifiées, transcription navigateur réelle (2 segments « ask not what your country can do… »), traduction espagnole, seek 0,2 s |
+| Atlas — « Comment ça vas » | **PASS** (21,4 s) | langue FR détectée, correction « Comment ça va ? » avec l'explication « “ça va” est à la 3e personne : “ça vas” n'existe pas », sens réel, contexte, prononciation, exemples, variantes, argot ; aucune définition inventée |
+
+**Non exercé en hébergé :** erreur média, buffering et reprise après erreur
+(il faudrait un flux contrôlable côté test), WAV 229 s et Flow Check hébergés,
+Tory Lanez 3:49, prononciation humaine. Ces points ne sont pas revendiqués.
+Ces trois scénarios ont été exécutés depuis un fichier de recette temporaire,
+non versionné, supprimé après la passe.
 
 ---
 
@@ -259,11 +302,56 @@ manuelles 320–414 px et les appareils physiques n'ont pas été refaits.
 - En-têtes Production observés : HSTS, `X-Content-Type-Options: nosniff` ;
   **pas de CSP**, **pas de `X-Frame-Options`**, `Access-Control-Allow-Origin: *`
   sur le HTML public — risque ouvert, inchangé.
-- `lint` n'est pas dans `verify` ; exécuté localement il rapporte
-  367 problèmes (304 erreurs) observés, sans mesure de référence sur `f590bd0`,
-  hors périmètre de cette passe. Aucune règle n'a été désactivée.
+- `lint` n'est pas dans `verify` ; revue complète en §H bis. Aucune règle
+  n'a été désactivée, aucun `eslint-disable` n'a été ajouté.
 
 ---
+
+## H bis. Revue des 367 problèmes de lint
+
+`npm run lint` n'a **jamais** été branché dans la CI : les 367 problèmes
+observés sont donc tous préexistants, antérieurs à cette passe. Revue
+ligne à ligne par règle, puis corrections là où le comportement était
+certain, sans désactiver aucune règle et sans ajouter un seul
+`eslint-disable`.
+
+| Règle | Avant | Après | Traitement |
+|---|---:|---:|---|
+| `@typescript-eslint/no-unused-vars` | 96 | **0** | imports/variables morts supprimés après vérification d'absence d'usage ; paramètres réellement inutiles retirés des signatures |
+| `@typescript-eslint/no-unsafe-function-type` | 20 | **0** | `Function` remplacé par `Pick<ActionCtx, "runQuery" \| "runMutation">` aux six points d'appel |
+| `@typescript-eslint/no-explicit-any` | 20 | **0** | types réels (`Id<…>`, `GenericActionCtx<DataModel>`, types webhook Lemon Squeezy) ou `unknown` + rétrécissement |
+| `no-useless-escape` | 6 | **0** | 5 échappements sans effet retirés (valeur d'exécution identique) ; 1 copie d'archive historique exemptée comme la fixture existante |
+| `prefer-const` | 4 | **0** | `let` → `const` |
+| `jsx-a11y/media-has-caption` | 1 | **0** | `eslint-disable` orphelin visant une règle absente du projet supprimé |
+| `@typescript-eslint/no-unused-expressions` | 1 | **0** | intention rendue explicite, comportement inchangé |
+| `no-empty-pattern` | 1 | **0** | filtre de projet déplacé dans un helper `testInfo` (Playwright impose un motif de déstructuration en `beforeEach`) |
+| Erreur de syntaxe `scripts/count-vi.cjs` | 1 | **0** | expression régulière `/^\//` corrigée — le script ne s'analysait pas |
+| Directives `eslint-disable` inutiles (`src/convex/_generated`) | 4 | **0** | dossier généré par la CLI Convex ajouté aux `ignores`, comme `dist` |
+
+**Reste 213 problèmes, 154 erreurs + 59 avertissements**, tous dans les règles
+React Compiler et rafraîchissement à chaud :
+
+| Règle | Reste | Sévérité | Nature |
+|---|---:|---|---|
+| `react-hooks/purity` | 60 | erreur | `Date.now()`/`Math.random()` lus pendant le rendu |
+| `react-hooks/set-state-in-effect` | 59 | erreur | `setState` synchrone dans un effet (synchronisation de données) |
+| `react-refresh/only-export-components` | 44 | avertissement | modules exportant composants **et** constantes (découpage de fichier) |
+| `react-hooks/immutability` | 22 | erreur | mutation de props/état en place |
+| `react-hooks/exhaustive-deps` | 15 | avertissement | dépendances d'effet incomplètes, souvent volontaires |
+| `react-hooks/refs` | 8 | erreur | lecture de `ref.current` pendant le rendu |
+| `react-hooks/preserve-manual-memoization` | 5 | erreur | `useMemo`/`useCallback` que le compilateur ne peut pas préserver |
+
+Ces 154 erreurs viennent d'`eslint-plugin-react-hooks@7` (« React Compiler »),
+activé par `reactHooks.configs.recommended`. Les corriger demande de réécrire
+des effets et des composants (ordre des rendus, mémoïsation, découpage de
+modules) sans couverture de test équivalente : c'est un chantier de refonte,
+pas une correction de clôture. Il est **documenté et assumé**, pas masqué :
+`lint` reste rouge et n'est pas ajouté à `verify` dans cette passe, ce qui
+eût caché la dette au lieu de la traiter.
+
+**Défauts réels trouvés pendant cette revue et corrigés** : le script
+`count-vi.cjs` (syntaxe invalide), le `eslint-disable` orphelin de
+`Players.tsx`, et le contrat `fuseSubtitles` sauté sans raison (§C).
 
 ## I. Services externes
 
@@ -308,9 +396,10 @@ pas un oubli de procédure : c'est une permission absente.
 |---|---|
 | Production active | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, 24/10/2026, branche `pwapub`, `gitDirty: 1` |
 | `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a`), **non promue** sur `kilingo-ten` |
-| Preview du candidat | alias de branche ; build **testé** le 07/12 à 03:51:32 UTC (`85e2068`) ; l'alias a depuis reconstruit les commits documentaires, code identique |
-| Preuve de déploiement Git | `deployment_status` sur `85e2068` → run 47745157891 |
-| Installation | `npm ci` (lockfile exact) — build réussi |
+| Preview du candidat | `dpl_7WmFs3i8sCCxTWSjVJ1ugE9otdru`, **READY**, construit depuis `21e16bd`, alias de branche réassigné dessus (§E) |
+| Preuve de déploiement Git | `deployment_status` sur `21e16bd` → run 47770397160 ; `gitSource.sha` = `21e16bd…` |
+| Installation | `npm ci` (lockfile exact) — build réussi, 0 avis |
+| Écart de résolution à surveiller | `npm ci` résout `@playwright/test@1.65.2`, `bun install --frozen-lockfile` résout `1.64.1` (même plage `^1.64.1` dans les deux lockfiles) : le build livré et la CI n'utilisent pas le même patch du lanceur de tests |
 | Protection Preview | SSO actif, bypass d'automatisation pour les tests |
 
 Trois Previews du code (`853d19a`, `1cfb67a`, `85e2068`), puis deux builds
@@ -335,6 +424,23 @@ projet. Deux options, aucune réalisable sans accès propriétaire :
 1. attacher `app.kilingo.com` au projet Vercel (remplacer les A AWS par la
    cible Vercel) et laisser Vercel émettre un certificat valide ;
 2. ou changer canonique/OG/Twitter pour l'origine réellement servie.
+
+**Valeurs exactes recommandées par Vercel, obtenues depuis l'API du domaine
+`app.kilingo.com` (aucune valeur devinée) :**
+
+| Champ | Valeur observée / recommandée |
+|---|---|
+| A actuels | `52.60.72.148`, `15.223.21.1` |
+| `misconfigured` | `true` |
+| `serviceType` | `external` |
+| Serveurs de noms | `ns1.power-dns.com`, `ns2.power-dns.com`, `ns3.power-dns.com` |
+| CNAME recommandé (rang 1) | `cname.vercel-dns.com.` |
+| IPv4 recommandée (rang 1) | `76.76.21.21` |
+
+Aucune valeur de CNAME/A n'est à inventer : Vercel n'en fournit que ces deux
+cibles. Le domaine n'est en outre attaché à **aucun** projet (la liste des
+domaines du projet `kilingo` ne contient que `kilingo-ten.vercel.app`), donc
+l'attachement puis la vérification restent à faire côté propriétaire.
 
 Aucun DNS n'a été modifié.
 
@@ -411,12 +517,18 @@ pas recevoir la branche avant levée des blocages. Le texte prêt à l'emploi :
 - dépendances : 79 avis bun + 6 avis npm → 0 ; lockfiles alignés ; `npm ci` valide
 - test invité hébergé : attente de la persistance serveur avant reload
 - Vercel : installation depuis `package-lock.json` (`npm ci`)
+- lint : 304 → 154 erreurs, sans désactiver aucune règle ; le reste est
+  documenté (règles React Compiler/refresh)
+- Shadow et Atlas rejoués sur la Preview hébergée du commit
 - docs : faits corrigés (`sessions`, domaine, permissions de sauvegarde)
 
 ## Preuves
-- typecheck, 835 tests, invariants, build Production : verts
+- typecheck, 836 tests, invariants, build Production : verts ; audits à 0
 - Preview Git du commit, recette API 15 PASS / 0 FAIL / 1 SKIP (OTP)
 - Playwright 6 PASS ; parcours OTP en échec faute de clé Development
+- hébergé : Shadow SRT (7 segments, seek 3:45, traduction), Shadow média
+  (lecteur, volume/mute, lecture/pause, ASR navigateur), Atlas
+  « Comment ça vas » → « Comment ça va ? »
 
 ## Non résolu (NO-GO)
 - backend Production plus ancien (`sessions.revokeAll` absent)
@@ -437,15 +549,15 @@ Ne pas merger avant levée de ces points.
 | 2 | Branche de livraison correcte | **PASS** | `work/p034-shadow-privacy` |
 | 3 | Build de Production | **PASS** | exit 0, 15,72 s, hôte Production seul ; Preview Vercel construite depuis Git |
 | 4 | Typecheck | **PASS** | exit 0 |
-| 5 | Tests unitaires/intégration | **PASS** | 835 PASS / 2 SKIP / 0 FAIL |
+| 5 | Tests unitaires/intégration | **PASS** | 836 PASS / 1 SKIP / 0 FAIL ; lint : 154 erreurs restantes documentées (§H bis) |
 | 6 | Sécurité sans critique/élevé non résolu | **PASS** | bun 0, npm 0, `npm ci` OK |
 | 7 | Parcours invité | **PASS** | Preview hébergée, session + profil + reload |
 | 8 | Profil et sessions | **FAIL** | candidat PASS (déconnexion, refresh refusé) ; `sessions` absent en Production |
 | 9 | Isolation des comptes | **PASS** | deux invités isolés |
 | 10 | OTP réel du candidat | **BLOCKED** | clé Development absente ; Production = ancien build |
-| 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; test OTP exécuté et refusé par le backend (clé absente) |
+| 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; Shadow (SRT + média) et Atlas **PASS en hébergé** (§E) ; le scénario OTP reste refusé par le backend (clé absente) |
 | 12 | Preview automatisée sans désactiver SSO | **FAIL** | workflow exécuté, SSO intact, 4/4 secrets présents ; échoue uniquement sur l'OTP (clé Development absente) |
-| 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` réel ; Tory 3:49 NOT TESTED |
+| 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` rejoué **sur la Preview** : transcription navigateur réelle, traduction, volume/mute, lecture/pause ; Tory 3:49 NOT TESTED |
 | 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | désactivation/fallback testés Dev/Preview ; Production non inspectable |
 | 15 | Interfaces mobiles | **PASS (réserve)** | job CI responsive du run 47746144849 (**312 exécutions** : 16 fichiers × 12 profils) ; pas d'appareil physique |
 | 16 | Pas d'erreur bloquante au démarrage | **PASS** | Preview rendue, aucun crash |
@@ -467,7 +579,8 @@ Ne pas merger avant levée de ces points.
 - Sauvegarde/restauration Production (permission refusée).
 - Domaine officiel en HTTPS valide.
 - Lighthouse/axe, tests de charge CORS, rate limiting.
-- Parcours navigateur Shadow/Atlas hébergé après cette passe.
+- Erreur média, buffering et reprise après erreur (aucun flux contrôlable dans la recette).
+- WAV 229 s et Flow Check **hébergés** ; Tory Lanez 3:49.
 - Mobile physique iOS/Android, Firefox, WebKit.
 - Paiement sandbox, Groq, imports YouTube/TMDB/Deezer.
 - Tory Lanez 3:49, Flow Check humain, relecture native.
@@ -476,17 +589,29 @@ Ne pas merger avant levée de ces points.
 
 ## O. Conclusion
 
-Le candidat `85e2068` est **réellement corrigé et testé** : dépendances sans
-avis, les deux lockfiles alignés, `npm ci` vérifié, Preview construite depuis
-Git, recette API 15/0/1 et navigateur 6 PASS / 1 ÉCHEC OTP. Il ne reste **aucun
-défaut de code connu** dans le périmètre testé.
+Le candidat `21e16bd` (code) et `d496788` (correctif de test) est **réellement
+corrigé et testé** : dépendances sans avis, lockfiles alignés, `npm ci` vérifié,
+Preview reconstruite depuis Git, typecheck et build Production verts, 836 tests
+verts, un seul test ignoré dont la limite d'environnement est prouvée, lint
+ramené de 304 à 154 erreurs toutes documentées, et **Shadow et Atlas rejoués
+sur la Preview hébergée** du commit — y compris la transcription navigateur
+réelle et le cas « Comment ça vas ».
 
 Il n'est **pas publiable en Production** : le backend Production est plus
-ancien (`sessions`), aucune sauvegarde vérifiée n'est possible avec les
-permissions disponibles, l'OTP du candidat n'a pas pu être exécuté, la CI
-hébergée reste rouge sur ce seul OTP, la Production Vercel n'est pas
-reproductible et le domaine officiel ne pointe pas vers le projet avec un
-certificat valide.
+ancien (`sessions.revokeAll` absent), aucune sauvegarde vérifiée n'est possible
+avec les permissions disponibles (la clé Development n'a même pas
+`deployment:env:view`), l'OTP du candidat n'a pas pu être exécuté faute de
+`FREEBUFF_EMAIL_OTP_API_KEY` sur Development, la CI `preview-e2e` reste rouge
+sur ce seul OTP, la Production Vercel n'est pas reproductible (`pwapub`,
+`gitDirty: 1`, 24/10) et le domaine officiel ne pointe pas vers le projet avec
+un certificat valide.
 
-**Décision : NO-GO.** Aucune publication, aucun merge, aucune écriture
-Production n'a été effectuée par cette passe.
+S'y ajoute un écart de reproductibilité mesuré aujourd'hui : `npm ci` et
+`bun install --frozen-lockfile` résolvent deux patches différents de
+`@playwright/test` (1.65.2 contre 1.64.1) depuis la même plage, donc le build
+livré et la CI n'exécutent pas exactement le même lanceur de tests. À figer
+avant de considérer la chaîne verrouillée.
+
+**Décision : NO-GO.** Aucune publication, aucun merge, aucun déploiement
+Convex Production, aucune écriture Production n'a été effectuée par cette
+passe ; aucun DNS, aucun SSO, aucune donnée n'a été modifiée.

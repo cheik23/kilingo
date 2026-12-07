@@ -163,3 +163,10 @@ Convex → projet `kilingo-restore-test-20261023` → déploiement
 - Aucun artefact (trace, capture, vidéo) n'est publié : ils peuvent contenir
   une session.
 - Aucun appel payant n'est déclenché (pas de transcription, pas de YouTube).
+- **Écart de résolution constaté le 7 décembre 2026** : la plage
+  `"@playwright/test": "^1.64.1"` donne `1.64.1` avec
+  `bun install --frozen-lockfile` (CI) et `1.65.2` avec `npm ci` (Vercel).
+  Les numéros de build Chromium diffèrent donc entre les deux chaînes
+  (`1255` attendu par npm, `1248` dans le cache de la VM). Ce n'est pas une
+  panne, mais les deux chemins n'exécutent pas le même patch du lanceur de
+  tests : à figer (version exacte) avant de qualifier la chaîne verrouillée.
