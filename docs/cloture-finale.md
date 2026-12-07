@@ -6,7 +6,8 @@
 (lint : 304 → 154 erreurs, toutes préexistantes, aucune règle désactivée ;
 surcorrectif de test `d496788` par-dessus)
 **SHA de code précédemment validé :** `85e2068092b5920d072d8d2c8257596dd79ab0cd`
-**HEAD :** `d496788` — correctif de chargement de suite CI, aucun code produit
+**HEAD :** `6f1d6be` — documentation seule ; dernier commit **vérifié par la CI** :
+`2f6cd98` (run 47772193887, les deux jobs verts)
 **Preview vérifiée :** `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
 (déploiement `dpl_7WmFs3i8sCCxTWSjVJ1ugE9otdru`, **READY**, construit depuis
 `21e16bd`, alias de branche réassigné dessus — c'est ce build qui a servi à
@@ -115,7 +116,7 @@ sur le seul test OTP. Le workflow n'a pas été neutralisé.
 
 ---
 
-## C. Tests exécutés sur le candidat `85e2068`
+## C. Tests exécutés sur le candidat `21e16bd`
 
 | Test | Commande | Résultat | Chiffres |
 |---|---|---|---|
