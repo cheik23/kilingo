@@ -40,7 +40,7 @@ La chaîne d'identité est vérifiable sans supposition :
 | Preview qui l'a servi | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4` (`gitSource.sha = 3774b74…`) |
 | Preview de la veille | `dpl_7PVcfpo6zf8bi57CAn4L8h5u5vqy`, `gitSource.sha = 5ed34dc…`, alias de branche |
 | Nouvelle Preview de cette passe | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, `gitSource.sha = a225d8a…`, **READY**, alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, URL immuable `kilingo-om2qvlysj-g-c35c.vercel.app` |
-| Workflow `preview-e2e` | checkout du **même** SHA `a225d8a…` (logs étape 2) |
+| Workflow `preview-e2e` | job du run #77 : `head_sha = a225d8a…`, étape 2 « Checkout du commit réellement déployé » **success** |
 
 La Preview `dpl_8oojZ…` est construite depuis Git (`source: "git"`, pas de CLI,
 pas de worktree sale) à partir de `a225d8a`, et c'est ce commit qui a été
@@ -67,6 +67,16 @@ Documentation corrigée : ce rapport, le triage lint, et la phrase devenue
 fausse de [deploiement-production.md](deploiement-production.md) §3 (« le
 projet ne possède qu'un seul domaine » — `app.kilingo.com` est désormais
 attaché et vérifié).
+
+### 3.1 Limite réelle de l'annulation Atlas
+
+Le budget de 12 s est un **abandon d'attente côté interface**, pas une
+annulation réseau : l'action Convex `lookupDynamic` peut poursuivre son calcul
+côté serveur après l'expiration, et aucun `AbortController` n'est transmis à
+Convex. Ce qui est garanti — et testé — c'est que sa réponse tardive est
+**ignorée** : elle n'écrase ni l'état `timeout`, ni la recherche suivante,
+parce qu'elle est estampillée par une clé différente. Aucun mécanisme
+d'annulation serveur n'est revendiqué.
 
 ## 4. Pull Request
 
@@ -108,11 +118,28 @@ Aucun merge, aucun force push.
 | Lint | `npx eslint .` | **FAIL assumé** 47 erreurs / 44 avertissements, toutes inventoriées |
 | Audit npm | `npm audit` | **PASS** 0 vulnérabilité |
 | Audit Bun | `bun audit` | **PASS** 0 vulnérabilité (574 paquets) |
+| Pannes fournisseurs (serveur HTTP réel) | `bun test tests/providerFaults.integration.test.ts` | **PASS** 18 pass / 0 fail (7,4 s) |
 | `npm ci` | (passe précédente, non rejouée) | **PASS** 499 paquets — lockfile utilisé par Vercel (`vercel.json` : `installCommand: npm ci`) |
 
 Le seul test ignoré reste le worker ASR réel, dont la limite d'environnement
 est documentée (pas de faux succès). Aucun test simulé n'est présenté comme
 réel.
+
+### 6.1 Atlas — chaque exigence de la phase B et sa preuve
+
+| Exigence | Preuve | Statut |
+|---|---|---|
+| Cache froid utilisable | `atlasBudget` : « cache froid → une seule requête, résultat mémorisé » ; le premier appel n'est pas dupliqué | **PASS** (une requête, pas de mesure de latence isolée) |
+| Cache chaud rapide | `atlasBudget` : « la deuxième résolution ne fait AUCUNE requête » | **PASS** |
+| Recherches successives sans résultat périmé | e2e hébergé « recherches successives : la réponse de l'ancienne requête n'écrase pas la nouvelle » + dérivation par clé dans `Atlas.tsx` | **PASS** sur la Preview `a225d8a` |
+| Réponse tardive sans écrasement | e2e « expire à 12 s » (réponse du premier appel après l'expiration), « recherches successives », « changement de langue » | **PASS** (3 scénarios) |
+| Erreurs fournisseurs non cachées comme vides | `providerFaults` 18/18, dont « panne réelle et absence de cache négatif » ; sentinelle `failed` + `Trace.degraded` dans `dynamicDict` | **PASS** |
+| Réponse honnête + bouton de nouvelle tentative | e2e « expire à 12 s » : message « Recherche interrompue après 12 s », bouton « Réessayer », puis **nouvelle** demande observée | **PASS** |
+| Limite d'abandon serveur | §3.1 — aucune annulation réseau revendiquée | **documentée** |
+| Dérivation `dict`/`items` (définition du terme précédent) | revue + typecheck + e2e de la couche dynamique ; **aucun test unitaire dédié A→B** | **réserve déclarée** |
+
+Les 6 scénarios du minuteur Atlas et les 3 scénarios Atlas hébergés font
+partie des 15 tests réussis sur la Preview `a225d8a`.
 
 ## 7. État Preview
 
@@ -267,12 +294,32 @@ lieu.
 | 8 | Production Vercel non reproductible | CLI, `pwapub`, `gitDirty: 1` | build Git depuis `main` validée |
 | 9 | Dette lint restante | 47 erreurs (28 + 19) | chantiers documentés, non masqués |
 
+### 18.1 Incident de séance — clé Development exposée
+
+Une commande de cette session a imprimé la valeur complète de
+`CONVEX_DEPLOY_KEY` (clé **Development**) dans la sortie d'un outil. La règle
+« aucun secret affiché » n'a donc pas été respectée par l'agent, même si :
+
+- aucun fichier suivi ne contient cette valeur (`git grep` sur le matériel de
+  clé : aucun résultat) ;
+- `.env.local`, seul fichier où elle réside, est ignoré par Git
+  (`.gitignore:1`) ;
+- la valeur n'a été recopiée ni dans les documents, ni dans un commit, ni dans
+  la réponse finale.
+
+**Conséquence : cette clé Development doit être considérée comme compromise et
+rotée** (créer la nouvelle clé limitée décrite en §19.1, puis révoquer
+l'ancienne). Aucun autre secret n'a été affiché (ni bypass Vercel, ni clé OTP,
+ni mot de passe mail.tm).
+
 ## 19. Actions exactes du propriétaire
 
 1. **Convex Development** (`whimsical-kookabura-560`) — créer une clé limitée à
    ce déploiement avec `deployment:env:view` et `deployment:env:write`, puis la
    stocker dans **Settings → Project settings → Secrets** de Freebuff sous
    `CONVEX_DEPLOY_KEY` (jamais dans le chat, jamais dans un fichier).
+   **Révoquer ensuite l'ancienne clé Development**, exposée en séance
+   (§18.1) : elle doit être traitée comme compromise.
 2. **Convex Development → Environment Variables** — ajouter
    `FREEBUFF_EMAIL_OTP_API_KEY` (valeur fournie par le fournisseur) et vérifier
    `SITE_URL`. Si le fournisseur ne fournit pas de clé, contacter Freebuff pour
