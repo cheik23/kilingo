@@ -1334,3 +1334,190 @@ après correctif en R.2 (1,7 s à 4,0 s à froid, 0,16 s à chaud, plafond 12 s)
 
 **Décision : NO-GO.** Aucune fusion, aucune migration, aucun déploiement
 Production, aucune modification DNS.
+
+## S. Dernière passe de validation après `97bbf51` — 7 décembre 2026, 15 h UTC
+
+Cette passe ne rejoue pas les audits antérieurs : elle ferme les preuves
+manquantes (minuteur d'interface, pannes fournisseurs réelles), traite le
+lint restant, et constate les blocages externes inchangés.
+
+### S.1 Identité du candidat
+
+| Objet | Valeur |
+|---|---|
+| HEAD au début de la passe | `97bbf51` |
+| Code applicatif de cette passe | `24bc878` puis `3774b74` |
+| Tests et outillage seuls | `c79ca7e` (aucun fichier applicatif) |
+| Documentation | ce commit `[skip ci]` |
+| Preview de référence | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4`, `READY`, SHA `3774b74` |
+| Alias de branche | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
+| Backend Development | `whimsical-kookabura-560` (fonctions redéployées le 7/12 à 15:09 UTC) |
+
+Les commits `24bc878` et `3774b74` touchent le code applicatif ; `c79ca7e`
+ne touche que `tests/e2e-preview/`. La Preview construite sur `3774b74`
+sert donc exactement le code applicatif final ; le build du commit de tests
+est identique côté application. Aucun fichier applicatif n'a changé après
+la dernière Preview `READY` citée. Les commits documentaires ne sont pas
+comptés comme builds.
+
+La CI `verify` verte antérieure concerne `742080a` et `d7a20b8` ; elle ne
+couvre donc pas les correctifs de cette passe. Le run `verify` du SHA
+`c79ca7e` est en cours au moment de la rédaction (résultat consigné ci-dessous
+s'il est connu avant publication).
+
+### S.2 Minuteur Atlas de 12 secondes — test navigateur réel
+
+Banc : `tests/e2e-preview/atlas-timer.e2e.ts` (+ fixture
+`atlasTimerFixtures.ts`). Il ouvre la vraie application sur la Preview, laisse
+le vrai WebSocket Convex transporter l'action `dynamicDict:lookupDynamic`
+(budget 9 s), et **retient uniquement la trame `ActionResponse`** pour simuler
+un fournisseur lent. Aucun protocole n'est fabriqué : la trame retenue est
+celle du backend. L'horloge est contrôlée (`page.clock.install()` puis
+`pauseAt`) pour rendre l'échéance déterministe.
+
+| Scénario | Résultat |
+|---|---|
+| réponse avant expiration (5 s) → définition, pas de message | PASS (8,9 s) |
+| état de recherche visible, puis 11 900 ms sans expiration | PASS |
+| expiration à 12 000 ms → « Recherche interrompue après 12 s » | PASS |
+| bouton « Réessayer » → nouvelle action, ancienne réponse ignorée | PASS (11,3 s) |
+| réponse juste avant la limite (11,9 s) acceptée | PASS (9,2 s) |
+| recherches successives : réponse de l'ancienne requête ignorée | PASS (10,3 s) |
+| quitter Atlas pendant la recherche : réponse tardive sans effet | PASS (10,8 s) |
+| changement de langue cible pendant la recherche : ancienne réponse ignorée | PASS (9,1 s) |
+
+**6/6 PASS** sur le SHA `3774b74`. Deux défauts réels ont été trouvés et
+corrigés par ce banc :
+
+1. la fixture délivrait la trame avec `server.send` (vers le backend), qui la
+   rejetait en `FatalError` — corrigé en `route.send` (vers la page) ;
+2. Convex réémet un nouveau tableau `localRows` à contenu identique, ce qui
+   relançait la cascade dynamique et jetait une réponse déjà arrivée.
+   `localRowsKey` (signature stable des identifiants) remplace l'identité du
+   tableau dans les dépendances de l'effet.
+
+Limite honnête : l'annulation côté client reste un drapeau `cancelled` ; le
+serveur borne l'action à 9 s, il n'y a pas d'abort réseau de l'action Convex.
+Le banc ne s'exécute que si le bypass Preview est présent (sinon `skip`, jamais
+un faux PASS).
+
+### S.3 Pannes de fournisseurs — serveur HTTP local réel
+
+`tests/providerFaults.integration.test.ts` (18 tests) démarre un vrai serveur
+`node:http` sur `127.0.0.1` et fait passer les connecteurs par de vraies
+requêtes : 500, 429, délai excessif, connexion refusée, connexion interrompue,
+JSON invalide, service silencieux, réponse après expiration. Les URL sont
+surchargées par `URBAN_DICTIONARY_URL`, `MYMEMORY_URL`, `GROQ_CHAT_URL`,
+`QWEN_CHAT_URL` ; les défauts de production sont inchangés.
+
+Défaut réel trouvé et corrigé : un `none` obtenu **après une panne** était
+mis en cache 24 h comme une absence de définition. `searchUrban` renvoie
+désormais une sentinelle `failed` distincte de `null`, et `lookupDynamic`
+marque `degraded` pour ne jamais cacher ce `none`. Aucun cache négatif, aucun
+résultat ancien, aucune requête résiduelle après expiration dans les tests.
+La suite complète reste **872 pass / 1 skip / 0 fail**.
+
+Limite honnête : ces tests prouvent le comportement des connecteurs face à un
+serveur contrôlé, pas une panne réelle d'un service public tiers.
+
+### S.4 Lint — 61 → 55 erreurs, aucune règle désactivée
+
+Mesure finale : **55 erreurs / 44 avertissements** (36
+`react-hooks/set-state-in-effect`, 19 `react-hooks/immutability`). Six erreurs
+corrigées sans toucher à la configuration ni ajouter de `eslint-disable` :
+`InterfaceLanguageGate`, `ContentDetail`, `Players`, `YouTubeEmbed`,
+`RpmAvatar`, `carousel` (`off("reInit")` manquant), `LootChest3D`
+(`scene.environment` déplacé en effet de commit). Le tableau complet
+fichier/règle/cause/risque/décision/test des 61 entrées est dans
+`docs/lint-triage-97bbf51.md`.
+
+Le lint **n'est pas déclaré propre** : 55 erreurs restent, majoritairement des
+synchronisations d'un système externe ou des cycles de requête documentés
+(chargement conditionnel, initialisation de modale, registre WebGL), pour
+lesquelles un calcul dérivé changerait le comportement. Aucune n'est masquée.
+
+### S.5 Tests et non-régression
+
+| Vérification | Résultat |
+|---|---|
+| `bun run typecheck` | 0 erreur |
+| `bun test` | 872 pass / 1 skip / 0 fail (59 fichiers) |
+| `npm ci` | 0 |
+| `bun install --frozen-lockfile` | 0 |
+| `npm audit --omit=dev` | 0 vulnérabilité |
+| `bun audit` | 0 vulnérabilité (574 paquets) |
+| `bun run build` | 0 (16,8 s) |
+| Playwright Atlas hébergé | 3/3 PASS sur `3774b74` |
+| Playwright Shadow (`preview.e2e.ts`) | **bloqué** : connexion OTP refusée, clé Development absente |
+| `verify:preview` local | 15 PASS / 0 FAIL / 1 SKIP, code 3 (OTP) |
+| CI `verify` | en cours sur `c79ca7e` à la rédaction |
+| CI `preview-e2e` | **rouge** sur `3774b74` : étape API code 3 (OTP), étape navigateur code 1 |
+
+Le skip unique est le même que les passes précédentes (worker ASR réel) ; il
+n'est pas transformé en PASS. La Preview correspond au code applicatif testé
+(`3774b74`) ; le SHA de tests `c79ca7e` ne modifie aucun fichier servi.
+
+### S.6 OTP Development — toujours bloqué
+
+`npx convex env list` échoue avec :
+« You do not have permission to perform this operation
+(`deployment:env:view`). This is determined by the permissions granted to
+CONVEX_DEPLOY_KEY. » `--prod` est ignoré et retombe sur la clé Development.
+Sans `deployment:env:view`/`write`, `FREEBUFF_EMAIL_OTP_API_KEY` ne peut pas
+être posée, aucune inscription réelle n'est possible, et
+`verify:preview` sort en code 3 avec `SKIP auth.otp`. Aucun contournement.
+
+### S.7 Production `formal-vulture-518` — aucune écriture
+
+Aucune clé Production n'est fournie ; seule la clé Development existe. Aucun
+inventaire, aucune sauvegarde, aucune comparaison n'est donc possible, et
+aucune écriture n'a été tentée : pas de seed, pas de suppression, pas de reset,
+pas de modification d'utilisateur.
+
+### S.8 Domaine `app.kilingo.com` — constat, rien modifié
+
+Lecture Vercel : domaine `verified: true`, `misconfigured: true`,
+`serviceType: external`, zone déléguée à `ns1/ns2/ns3.power-dns.com`.
+Aujourd'hui : `aValues = 52.60.72.148, 15.223.21.1`, aucun CNAME. Vercel
+recommande, par ordre de rang :
+
+1. CNAME `app` → `9627a85bfb45314b.vercel-dns-017.com.` (rang 1) ;
+2. à défaut, A `app` → `216.198.79.1` et `64.29.17.1` (rang 1).
+
+Le TLS public a déjà renvoyé `EE certificate key too weak`. Aucun
+enregistrement n'a été modifié : la zone appartient au propriétaire du DNS.
+Après autorisation, vérifier propagation, HTTPS, certificat, redirections,
+métadonnées et sitemap.
+
+### S.9 Décision
+
+| Critère GO | État |
+|---|---|
+| code exact testé | Oui pour l'application (`3774b74`, Preview `READY`) |
+| régressions absentes | Oui sur les suites locales ; CI `preview-e2e` rouge pour OTP |
+| lint problématique corrigé/justifié | Partiel : 55 erreurs classées, aucune désactivée |
+| délai Atlas 12 s testé | **Oui**, 6/6 navigateur réel |
+| pannes fournisseurs traitées | **Oui**, 18 tests à serveur réel |
+| OTP candidat réel | **Non** (permissions Convex) |
+| sauvegarde Production vérifiée | **Non** (aucun accès) |
+| compatibilité backend démontrée | Partielle : 15 PASS local, OTP non exécuté |
+| domaine HTTPS valide | **Non** (`misconfigured: true`, TLS invalide) |
+| rollback prêt | Oui côté Vercel (déploiement précédent `dpl_2e4HT59…`, SHA `24bc878`) ; pas de rollback Production Convex possible sans accès |
+
+**Décision : NO-GO.** Le minuteur et les pannes sont désormais prouvés, mais
+l'OTP réel, la sauvegarde Production et le domaine HTTPS restent bloqués.
+
+### S.10 Éléments restant à fournir
+
+1. Permissions Convex `deployment:env:view` et `deployment:env:write` sur la
+   clé Development, puis `FREEBUFF_EMAIL_OTP_API_KEY` dans l'environnement
+   Development ; ensuite `preview-e2e`, inscription réelle, email, code,
+   profil, session, déconnexion, révocation.
+2. Accès Production autorisé + sauvegarde créée, intégrité vérifiée et
+   restauration documentée avant toute écriture.
+3. Autorisation du propriétaire DNS pour le CNAME (ou les A) ci-dessus, puis
+   contrôle propagation/HTTPS/certificat/redirections/sitemap.
+4. Rejeu de la CI `verify` et `Responsive/PWA` sur le SHA final, et
+   `preview-e2e` une fois l'OTP configuré.
+
+Le candidat applicatif est prêt et testé ; la livraison ne l'est pas.
