@@ -162,24 +162,59 @@ Contrôles manuels supplémentaires :
 
 ## 6. Procédure Convex Production (seulement après GO et sauvegarde)
 
-1. **Sauvegarder** : exporter Production avec `--include-file-storage` depuis
-   le tableau de bord ou une clé disposant de `deployment:backups:create`.
-2. **Vérifier l'archive** (taille, tables, `_storage`) et consigner la date, le
-   SHA et l'opérateur. Sans archive vérifiée, **s'arrêter**.
-3. Comparer les fonctions attendues par le frontend avec celles du backend
-   Production. Constat actuel : `sessions.revokeAll` **n'existe pas** en
-   Production alors qu'elle répond sur Development. C'est la seule fonction
-   `sessions` du produit : `sessions.revoke` et `sessions:listMine` n'ont
-   jamais existé et ne sont appelées par aucun écran.
-4. Déployer uniquement des changements **additifs** et rétrocompatibles.
-   Aucun seed, aucune remise à zéro, aucune suppression d'utilisateur.
-5. Vérifier `function-spec`, le schéma, puis un parcours OTP + révocation sur
-   un compte de test isolé.
-6. En cas de doute, ne pas déployer : le frontend ne doit jamais être publié
-   avec des appels vers des fonctions absentes.
+### 6.1 Préconditions vérifiables
 
-Voir [sauvegarde-restauration.md](sauvegarde-restauration.md) pour les
-procédures d'export, d'import et les lignes rouges.
+1. Clé `prod:formal-vulture-518` avec `deployment:backups:create`,
+   `deployment:data:view`, `deployment:env:view` et le droit de déployer.
+2. Autorisation écrite du propriétaire pour **cette** opération (aucune clé
+   Production ne doit servir à « tester »).
+3. Archive exportée et vérifiée selon
+   [sauvegarde-restauration.md](sauvegarde-restauration.md) §4–5.
+4. Cible de retour Vercel notée (`dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`).
+
+Sans les quatre, **s'arrêter** : aucune commande ci-dessous n'est exécutable.
+
+### 6.2 Séquence concrète
+
+```bash
+# La clé est lue depuis l'environnement, jamais affichée ni commitée.
+# CONVEX_DEPLOY_KEY=prod:formal-vulture-518|…  (fournie par le propriétaire)
+
+# 1) Sauvegarde Production, hors dépôt, stockage de fichiers inclus
+mkdir -p "$HOME/kilingo-backups"
+npx convex export --include-file-storage \
+  --path "$HOME/kilingo-backups/kilingo-prod-$(date +%Y%m%d-%H%M).zip"
+
+# 2) Intégrité : nb de documents.jsonl, puis contrôle ligne à ligne (§5.2)
+unzip -l "$HOME/kilingo-backups/kilingo-prod-*.zip" | grep -c '/documents.jsonl$'
+
+# 3) Comptes AVANT (à recopier comme référence)
+npx convex run slang:stats                 # attendu 5 175 fiches
+npx convex function-spec | grep -c '"identifier"'   # backend actuel, < 299
+
+# 4) Déploiement additif du code validé (aucun seed, aucune migration destructive)
+npx convex deploy --yes
+
+# 5) Vérifications APRÈS
+npx convex function-spec | grep -c '"identifier"'   # attendu 299
+npx convex function-spec | grep 'sessions.js:revokeAll'
+npx convex run slang:stats                 # doit rester 5 175 (aucun seed)
+```
+
+Puis, depuis un navigateur réel : OTP sur un compte de test isolé, profil,
+rechargement, déconnexion, et refus d'un refresh token révoqué.
+
+### 6.3 Déclencheurs de retour arrière
+
+- un compte de données a changé sans autorisation (fiches, `users`,
+  `authSessions`) ;
+- `sessions.revokeAll` absent après déploiement, ou `function-spec` ≠ 299 ;
+- OTP ou déconnexion en échec sur le compte de test.
+
+Convex n'a **pas** de retour arrière de fonctions : on restaure l'archive dans
+un environnement isolé d'abord (jamais un écrasement direct), puis on redéploie
+le commit précédent. Côté Vercel, promouvoir le déploiement noté en §8. Aucune
+de ces étapes n'a été exécutée : la clé Production n'est pas disponible.
 
 ---
 

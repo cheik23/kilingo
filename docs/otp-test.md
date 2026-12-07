@@ -95,7 +95,8 @@ SKIP | auth.otp | Backend Development incomplet : variable FREEBUFF_EMAIL_OTP_AP
 
 Côté navigateur, `preview.e2e.ts` échoue au même endroit avec un message
 explicite (« Impossible d'envoyer le code ») : 6 tests passent, l'OTP reste
-**BLOQUÉ**.
+**en échec (cause externe)**. En CI, la même étape est classée « BLOQUÉE »
+quand le workflow la court-circuite ; ici elle s'exécute réellement.
 
 ### 5.1 bis Development / Preview — constat du 6 décembre 2026
 

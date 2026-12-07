@@ -8,7 +8,9 @@ lui-même identique à `853d19a` hors test)
 **SHA de code précédemment validé :** `f590bd0a55633552e55e0385c505f98acf787b0a`
 **HEAD documentaire :** le commit poussé qui contient ce rapport (`git log -1`).
 **Preview vérifiée :** `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
-(build `last-modified` 7 décembre 03:51:32 UTC, `deployment_status` sur `85e2068`).
+(build **testé** : `last-modified` 7 décembre 03:51:32 UTC, `deployment_status` sur
+`85e2068` ; l'alias a depuis reconstruit les commits documentaires à 04:28:27,
+avec un code applicatif identique).
 **`main` :** `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée**.
 **Décision :** **NO-GO** — aucune publication Production, aucun merge, aucun
 déploiement Convex Production, aucune écriture de données Production.
@@ -66,7 +68,7 @@ document.
 |---|---|
 | Dépôt | `cheik23/kilingo` |
 | Branche | `work/p034-shadow-privacy` |
-| HEAD poussé | `85e2068` + commit documentaire contenant ce rapport |
+| HEAD poussé | `2bd2930` (+ le commit contenant ce rapport) |
 | `main` | `6693e6a…` — non modifiée, aucune PR ouverte |
 | Worktree | propre hors `artifacts/` non versionné |
 
@@ -84,9 +86,8 @@ l'absence de secrets : l'étape 7 « Vérifier la disponibilité des secrets CI 
 est **success** (4/4 présents sur chaque run), et l'étape 9 exécute réellement
 Playwright (32–37 s, contre 0 s pour une étape qui ne fait qu'un `echo`). Les
 étapes 8 et 9 échouent sur le **même** point : la clé OTP absente du backend
-Development. L'étape 8 sort en code 3 sur le SKIP ; l'étape 9 lance la suite
-(6 tests passent) et échoue sur le seul test OTP. Le workflow n'a pas été
-neutralisé.
+Development. L'étape 8 sort en code 3 sur le SKIP ; l'étape 9 exécute la suite et échoue
+sur le seul test OTP. Le workflow n'a pas été neutralisé.
 
 ---
 
@@ -145,8 +146,9 @@ plus étroit qu'annoncé.
 **OTP Development :** la recette renvoie un SKIP explicite, ce qui prouve que
 le backend Development ne peut pas envoyer d'e-mail. La clé Convex disponible
 n'autorise pas `deployment:env:view` : la présence de la variable ne peut pas
-être listée directement, seulement déduite du SKIP. Aucun OTP candidat n'a
-donc été exécuté, et aucun compte n'a été créé.
+être listée directement, seulement déduite du SKIP. Aucun code n'a été émis et aucun
+compte n'a été créé ; le navigateur a bien demandé un code, refusé par le
+backend.
 
 **Production :** aucun test OTP n'a été relancé ce jour ; le compte de test
 `ki***@euploading.com` et ses documents d'authentification sont conservés tels
@@ -188,7 +190,9 @@ Voir [matrice-langues.md](matrice-langues.md).
 Preuves du 6 décembre conservées : lecteur Shadow 320/360/375/390/414 px sans
 débordement, volume/mute appliqués ; `/` et `/auth` Production sans
 débordement ; job CI responsive vert sur `f590bd0`. Aucun appareil physique
-iOS/Android testé. Aucun test mobile n'a été rejoué ce jour.
+iOS/Android testé. Le job CI responsive a bien réexécuté **312 tests** (16
+fichiers × 12 profils, mobile émulé inclus) sur le candidat ; les captures
+manuelles 320–414 px et les appareils physiques n'ont pas été refaits.
 
 ---
 
@@ -303,14 +307,14 @@ pas un oubli de procédure : c'est une permission absente.
 |---|---|
 | Production active | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, 24/10/2026, branche `pwapub`, `gitDirty: 1` |
 | `main` déployée | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs` (`main@6693e6a`), **non promue** sur `kilingo-ten` |
-| Preview du candidat | alias de branche, build `last-modified` 07/12 03:51:32 UTC |
+| Preview du candidat | alias de branche ; build **testé** le 07/12 à 03:51:32 UTC (`85e2068`) ; l'alias a depuis reconstruit les commits documentaires, code identique |
 | Preuve de déploiement Git | `deployment_status` sur `85e2068` → run 47745157891 |
 | Installation | `npm ci` (lockfile exact) — build réussi |
 | Protection Preview | SSO actif, bypass d'automatisation pour les tests |
 
-Trois Previews successives (`853d19a`, `1cfb67a`, `85e2068`) ont été
-construites **depuis Git**, sans CLI ni worktree sale : la chaîne de build est
-donc reproductible. La Production, elle, reste un artefact CLI du 24 octobre.
+Trois Previews du code (`853d19a`, `1cfb67a`, `85e2068`), puis deux builds
+documentaires (`03298ff`, `85f0aee`), ont été construits **depuis Git**, sans
+CLI ni worktree sale : la chaîne de build est donc reproductible. La Production, elle, reste un artefact CLI du 24 octobre.
 
 ### Domaine officiel
 
@@ -473,7 +477,7 @@ Ne pas merger avant levée de ces points.
 
 Le candidat `85e2068` est **réellement corrigé et testé** : dépendances sans
 avis, les deux lockfiles alignés, `npm ci` vérifié, Preview construite depuis
-Git, recette API 15/0/1 et navigateur 6/1 (OTP bloqué). Il ne reste **aucun
+Git, recette API 15/0/1 et navigateur 6 PASS / 1 ÉCHEC OTP. Il ne reste **aucun
 défaut de code connu** dans le périmètre testé.
 
 Il n'est **pas publiable en Production** : le backend Production est plus
