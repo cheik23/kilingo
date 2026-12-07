@@ -1348,8 +1348,8 @@ lint restant, et constate les blocages externes inchangés.
 | HEAD au début de la passe | `97bbf51` |
 | Code applicatif de cette passe | `24bc878` puis `3774b74` |
 | Tests et outillage seuls | `c79ca7e` (aucun fichier applicatif) |
-| Documentation | ce commit `[skip ci]` |
-| Preview de référence | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4`, `READY`, SHA `3774b74` |
+| Documentation | `47cf417` `[skip ci]` |
+| Preview de référence | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4`, `READY`, SHA `3774b74` (l'alias a depuis servi les builds de `c79ca7e`/`47cf417`, application identique) |
 | Alias de branche | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
 | Backend Development | `whimsical-kookabura-560` (fonctions redéployées le 7/12 à 15:09 UTC) |
 
@@ -1360,10 +1360,10 @@ est identique côté application. Aucun fichier applicatif n'a changé après
 la dernière Preview `READY` citée. Les commits documentaires ne sont pas
 comptés comme builds.
 
-La CI `verify` verte antérieure concerne `742080a` et `d7a20b8` ; elle ne
-couvre donc pas les correctifs de cette passe. Le run `verify` du SHA
-`c79ca7e` est en cours au moment de la rédaction (résultat consigné ci-dessous
-s'il est connu avant publication).
+La CI `verify` du SHA `c79ca7e` (même code applicatif que `3774b74`) est
+**verte** : jobs « verify » et « Responsive, mobile émulé et PWA » en succès.
+Les runs verts antérieurs sur `742080a`/`d7a20b8` ne couvraient pas cette
+passe ; celui-ci la couvre.
 
 ### S.2 Minuteur Atlas de 12 secondes — test navigateur réel
 
@@ -1372,8 +1372,10 @@ Banc : `tests/e2e-preview/atlas-timer.e2e.ts` (+ fixture
 le vrai WebSocket Convex transporter l'action `dynamicDict:lookupDynamic`
 (budget 9 s), et **retient uniquement la trame `ActionResponse`** pour simuler
 un fournisseur lent. Aucun protocole n'est fabriqué : la trame retenue est
-celle du backend. L'horloge est contrôlée (`page.clock.install()` puis
-`pauseAt`) pour rendre l'échéance déterministe.
+celle du backend. L'horloge est gelée (`page.clock.install()` puis `pauseAt` à un instant
+fixe avec 5 s de marge, pour éviter la course « fast-forward to the past »).
+Trois exécutions consécutives de la suite ont donné 6/6 PASS, soit 18
+scénarios réussis sur 18.
 
 | Scénario | Résultat |
 |---|---|
@@ -1386,7 +1388,7 @@ celle du backend. L'horloge est contrôlée (`page.clock.install()` puis
 | quitter Atlas pendant la recherche : réponse tardive sans effet | PASS (10,8 s) |
 | changement de langue cible pendant la recherche : ancienne réponse ignorée | PASS (9,1 s) |
 
-**6/6 PASS** sur le SHA `3774b74`. Deux défauts réels ont été trouvés et
+**6/6 PASS** sur le SHA `3774b74`, reproduit **3 fois de suite**. Deux défauts réels ont été trouvés et
 corrigés par ce banc :
 
 1. la fixture délivrait la trame avec `server.send` (vers le backend), qui la
@@ -1396,8 +1398,11 @@ corrigés par ce banc :
    `localRowsKey` (signature stable des identifiants) remplace l'identité du
    tableau dans les dépendances de l'effet.
 
-Limite honnête : l'annulation côté client reste un drapeau `cancelled` ; le
+Limite honnête, y compris pour le critère « annulation des appels devenus
+inutiles » : l'annulation côté client reste un drapeau `cancelled` ; le
 serveur borne l'action à 9 s, il n'y a pas d'abort réseau de l'action Convex.
+Le banc prouve que la réponse devenue inutile est ignorée, pas que la requête
+réseau est interrompue.
 Le banc ne s'exécute que si le bypass Preview est présent (sinon `skip`, jamais
 un faux PASS).
 
@@ -1420,14 +1425,20 @@ La suite complète reste **872 pass / 1 skip / 0 fail**.
 Limite honnête : ces tests prouvent le comportement des connecteurs face à un
 serveur contrôlé, pas une panne réelle d'un service public tiers.
 
-### S.4 Lint — 61 → 55 erreurs, aucune règle désactivée
+### S.4 Lint — 61 → 55 erreurs, aucune règle applicative désactivée
 
 Mesure finale : **55 erreurs / 44 avertissements** (36
-`react-hooks/set-state-in-effect`, 19 `react-hooks/immutability`). Six erreurs
-corrigées sans toucher à la configuration ni ajouter de `eslint-disable` :
-`InterfaceLanguageGate`, `ContentDetail`, `Players`, `YouTubeEmbed`,
-`RpmAvatar`, `carousel` (`off("reInit")` manquant), `LootChest3D`
-(`scene.environment` déplacé en effet de commit). Le tableau complet
+`react-hooks/set-state-in-effect`, 19 `react-hooks/immutability`).
+**Six erreurs en moins**, sans ajouter de `eslint-disable` pour le code
+applicatif et sans modifier la configuration : sept fichiers revus
+(`InterfaceLanguageGate`, `ContentDetail`, `Players`, `YouTubeEmbed`,
+`RpmAvatar`, `carousel` avec `off("reInit")`, `LootChest3D` avec
+`scene.environment` en effet de commit) ; les deux derniers sont des
+corrections défensives qui ne changent pas le compteur. La configuration
+garde des dérogations **préexistantes et limitées aux tests**
+(`react-hooks/rules-of-hooks` sur `tests/e2e-preview/**`,
+`no-useless-escape` sur une fixture historique) : aucune règle n'est
+désactivée pour l'application. Le tableau complet
 fichier/règle/cause/risque/décision/test des 61 entrées est dans
 `docs/lint-triage-97bbf51.md`.
 
@@ -1450,8 +1461,8 @@ lesquelles un calcul dérivé changerait le comportement. Aucune n'est masquée.
 | Playwright Atlas hébergé | 3/3 PASS sur `3774b74` |
 | Playwright Shadow (`preview.e2e.ts`) | **bloqué** : connexion OTP refusée, clé Development absente |
 | `verify:preview` local | 15 PASS / 0 FAIL / 1 SKIP, code 3 (OTP) |
-| CI `verify` | en cours sur `c79ca7e` à la rédaction |
-| CI `preview-e2e` | **rouge** sur `3774b74` : étape API code 3 (OTP), étape navigateur code 1 |
+| CI `verify` + `Responsive, mobile émulé et PWA` | **vertes** sur `c79ca7e` (même code applicatif) |
+| CI `preview-e2e` | **rouge** sur `3774b74` et `c79ca7e` : étape API code 3 (OTP) ; étape navigateur code 1, cause exacte non exposée par les logs publics — le même parcours échoue localement à l'OTP |
 
 Le skip unique est le même que les passes précédentes (worker ASR réel) ; il
 n'est pas transformé en PASS. La Preview correspond au code applicatif testé
@@ -1496,7 +1507,8 @@ métadonnées et sitemap.
 | code exact testé | Oui pour l'application (`3774b74`, Preview `READY`) |
 | régressions absentes | Oui sur les suites locales ; CI `preview-e2e` rouge pour OTP |
 | lint problématique corrigé/justifié | Partiel : 55 erreurs classées, aucune désactivée |
-| délai Atlas 12 s testé | **Oui**, 6/6 navigateur réel |
+| délai Atlas 12 s testé | **Oui**, 6/6 navigateur réel, 3 exécutions consécutives (18/18) |
+| annulation des appels inutiles | Partielle : réponse ignorée prouvée, pas d'abort réseau (limite documentée) |
 | pannes fournisseurs traitées | **Oui**, 18 tests à serveur réel |
 | OTP candidat réel | **Non** (permissions Convex) |
 | sauvegarde Production vérifiée | **Non** (aucun accès) |
