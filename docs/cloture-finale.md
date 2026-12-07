@@ -105,6 +105,8 @@ document.
 | `verify` (`d496788`) | job `verify` ✅ ; job responsive **annulé** par la concurrence du push suivant | run 47771852315 |
 | `verify` (`2f6cd98`, HEAD) | **success — les deux jobs ✅** (312 tests, 16 min 20 s) | run 47772193887 |
 | `preview-e2e` (`2f6cd98`) | **failure** — OTP seul | run 47772373000 |
+| `verify` (`6b5419b`) | **success — les deux jobs ✅** (312 tests, 16 min 43 s) | run 47810012893 |
+| `asr-worker` (`6b5419b`) | **success** — worker faster-whisper réel, 2 pass / 0 fail | run 47810013030 |
 
 Les `preview-e2e` échouent toujours pour la **même** raison, et ce n'est **pas**
 l'absence de secrets : l'étape 7 « Vérifier la disponibilité des secrets CI »
@@ -594,6 +596,11 @@ Ne pas merger avant levée de ces points.
 
 ## O. Conclusion
 
+> **Passe ultérieure (7 décembre 2026, 11 h UTC)** : le §P ci-dessous lève
+> l'écart de reproductibilité `@playwright/test`, ramené le lint à 142 erreurs,
+> exécute le vrai worker ASR sur un runner GitHub et rejoue Shadow sur la
+> Preview du commit courant. La décision reste **NO-GO**.
+
 Le candidat `21e16bd` (code) et `d496788` (correctif de test) est **réellement
 corrigé et testé** : dépendances sans avis, lockfiles alignés, `npm ci` vérifié,
 Preview reconstruite depuis Git, typecheck et build Production verts, 836 tests
@@ -620,3 +627,181 @@ avant de considérer la chaîne verrouillée.
 **Décision : NO-GO.** Aucune publication, aucun merge, aucun déploiement
 Convex Production, aucune écriture Production n'a été effectuée par cette
 passe ; aucun DNS, aucun SSO, aucune donnée n'a été modifiée.
+
+## P. Passe de finalisation — 7 décembre 2026, 11 h UTC
+
+### P.1 Versions
+
+| Élément | Valeur |
+|---|---|
+| HEAD poussé | `6b5419b` (code + tests + workflow), puis commit documentaire |
+| Commit vérifié par la CI | `6b5419b` — run 47810012893, **les deux jobs verts** |
+| Parent applicatif | `8f9402d` (documentaire) → `21e16bd` (code) — aucun code applicatif modifié entre `21e16bd` et `8f9402d` |
+| Preview testée | `dpl_BqSeWZzF9eT9aV8urn523th37ovz`, **READY**, construite depuis `6b5419b` |
+
+`8f9402d` et `6f1d6be` ne touchent que `docs/cloture-finale.md`, `2f6cd98`
+que des documents et `d496788` qu'un fichier de test : l'affirmation « HEAD
+documentaire seulement » est exacte, et la Preview de `21e16bd` correspondait
+bien au code applicatif.
+
+### P.2 Dépendances
+
+`@playwright/test` est désormais **figé à `1.64.1`** dans `package.json`, et les
+deux lockfiles résolvent la même version (`1.64.1` pour `@playwright/test`,
+`playwright` et `playwright-core`). Vérifié :
+
+- `npm ci` → exit 0 ; `node -p require('@playwright/test/package.json').version` → `1.64.1` ;
+- `bun install --frozen-lockfile` → exit 0 ; `bunx playwright --version` → `Version 1.64.1` ;
+- `bunx playwright install chromium` → binaire `chromium-headless-shell v1248` téléchargé.
+
+`@playwright/test` est une dépendance de développement : la version livrée en
+Production n'est pas concernée.
+
+**Divergences restantes, documentées et non modifiées** (dépendances directes) :
+`axios` 1.20.0 (npm) / 1.22.0 (Bun), `framer-motion` 12.42.2 / 12.43.0,
+`zod` 4.6.6 / 4.6.7, `@zumer/snapdom` 3.2.0 / 3.6.0. Les figer relève d'une
+passe dédiée : ce sont des versions exécutées par l'application, pas par les
+tests, et les changer sans recette produit n'est pas justifié ici.
+
+### P.3 Lint : 154 → 142 erreurs
+
+React Compiler **n'est pas activé** dans ce projet (aucun
+`babel-plugin-react-compiler`, aucune option `reactCompiler` dans la
+configuration Vite) : les règles du preset `react-hooks@7` signalent donc des
+contraintes de compilation, pas des bugs d'exécution avérés.
+
+| Règle | Restant | Fichiers | Nature | Traitement |
+|---|---|---|---|---|
+| `react-hooks/purity` | 60 | 13 | `Math.random` (54) et `Date.now` (6) pendant le rendu, dans les décors 3D et fx | Non corrigé : rendu visuel aléatoire par montage, aucun effet observable ; modifier 13 composants 3D sans test visuel serait plus risqué que le signal |
+| `react-hooks/set-state-in-effect` | 59 | 44 | Synchronisation d'état dans un effet (média queries, props → état) | Non corrigé : refonte de 44 composants, explicitement hors périmètre d'une passe de clôture |
+| `react-hooks/immutability` | 20 | 5 | Mutation d'objets three.js dans `useFrame` (motif R3F documenté) + 1 harnais de test | Non corrigé : c'est le fonctionnement attendu du moteur de rendu |
+| `react-hooks/preserve-manual-memoization` | 3 | 2 | `useMemo`/`useCallback` dont les dépendances ne peuvent être préservées | Non corrigé : sans React Compiler, aucun impact à l'exécution |
+| `react-hooks/exhaustive-deps` | 14 (avert.) | 9 | Dépendances manquantes | Non corrigé : ajouter des dépendances avant release peut créer des boucles |
+| `react-refresh/only-export-components` | 44 (avert.) | 21 | Exports non-composants | Cosmétique (HMR), sans effet sur le build |
+
+**Corrigé dans cette passe** (violations qui étaient de vrais défauts) :
+
+- `react-hooks/refs` : **8 → 0**. `ShadowPlayers.tsx` écrivait quatre refs de
+  rappel pendant le rendu, `useSwipe.ts` une, et `MediaHubScreen.tsx` lisait
+  `pendingEpisode.current` dans son JSX. Les écritures passent dans des effets,
+  et l'état affiché du Hub média vient d'un `useState` miroir.
+- `finish` (`DailyChallengeModal.tsx`) et `dismiss` (`useInstallPrompt.ts`)
+  étaient référencés avant leur déclaration : les déclarations ont été
+  remontées, `dismiss` entre dans les dépendances de `install`.
+- Effet mesuré : `immutability` 22 → 20, `preserve-manual-memoization` 5 → 3,
+  `exhaustive-deps` 15 → 14 avertissements.
+
+Aucune règle désactivée, aucun `eslint-disable` ajouté, aucune erreur
+transformée en avertissement.
+
+### P.4 Worker ASR réel : exécuté sur runner
+
+`.github/workflows/asr-worker.yml` installe `espeak-ng`, `ffmpeg`, un venv
+`workers/.venv` avec `faster-whisper`, puis exécute
+`tests/pipeline.asr.test.ts` tel quel — aucune transcription simulée.
+
+Run **47810013030**, job `Worker ASR réel` : **success**. Extraits du log :
+
+- `faster-whisper 1.2.1` ;
+- `[pipeline] transcription 1.1s — lang=fr text="pour tout le monde, bienvenue dans le monde."` ;
+- `[pipeline] SHADOW DATA: 1 segments, 8 mots horodatés — AUDIO → TEXT → WORDS → SHADOW OK` ;
+- `2 pass / 0 fail`, 45 assertions ;
+- artefact `asr-worker-proof` (log + WAV synthétisé), 65 Ko.
+
+Deux limites explicites : la phrase synthétique est reconnue approximativement
+(« Bonjour » → « pour »), ce qui est le comportement réel de `base` sur une
+voix `espeak-ng` ; et **LibreTranslate est absent du runner**, donc l'étape de
+traduction du même test reste sautée avec sa raison — seule la chaîne
+ASR → mots horodatés → structures Shadow est prouvée ici.
+
+### P.5 CI et Preview
+
+Run **47810012893** sur `6b5419b` : job `verify` **success** (typecheck, tests,
+build) et job `Responsive, mobile émulé et PWA` **success** en 16 min 43 s
+(312 tests, 12 profils). Run précédent `47772193887` sur `2f6cd98` : même
+résultat.
+
+Preview : `dpl_BqSeWZzF9eT9aV8urn523th37ovz`, alias de branche
+`kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, backend Convex
+`whimsical-kookabura-560` (Development).
+
+### P.6 Rejeu hébergé Shadow sur `6b5419b`
+
+Deux parcours rejoués sur la Preview réelle, avec session invitée réelle :
+
+| Parcours | Résultat | Preuves |
+|---|---|---|
+| Shadow — import SRT (7 segments) | **PASS** (16,5 s) | 7 segments publiés ; traduction `fr → es` ; cascade « Groq absent · local absent → Google gtx », **7/7 segments traduits**, 0 écho ; premier segment « empezamos por el principio » ; statut `completed` |
+| Shadow — voix anglaise 11 s | **PASS** (24,3 s) | `browser_whisper_local` : **2 segments, 22 mots horodatés**, audio 11,0 s ; traduction locale `en → es` en 0,0 s sans requête distante ; « Y mis compatriotas no preguntan qué puede hacer su país. » ; seek 0,2 s |
+
+Un premier essai du parcours voix a échoué parce que mon contournement Vercel
+était envoyé à **toutes** les origines, y compris les CDN de polices et de
+modèles (refus CORS). Le contournement a été restreint à l'origine Preview et
+le test est passé : c'était un défaut de mon harnais, pas de l'application.
+
+**Non rejoué** : média Tory Lanez original, microphone humain, appareil
+physique, WAV 229 s hébergé, erreurs de traduction, fallback Atlas — rien de
+tout cela n'est revendiqué.
+
+La suite Playwright **locale** (312 tests) a été lancée dans cette VM et
+interrompue après 20 échecs, tous dans `ui.e2e.ts` (layout et ergonomie, à
+chaque largeur). Cause constatée : cette VM n'a **aucune police installée**
+(`fc-list` absent, `/usr/share/fonts` vide), donc Chromium mesure le texte à
+0 px. Le job CI exécute la même suite avec les polices du runner et passe :
+aucune régression produit n'est déduite de ces échecs, et la suite locale
+n'est **pas** comptée comme verte.
+
+### P.7 Convex : ce qui reste inaccessible
+
+Sondes exécutées, messages exacts :
+
+- `npx convex env list` → `You do not have permission to perform this operation (deployment:env:view)` ;
+- `npx convex env list --prod` → `Ignoring --prod … using deployment from CONVEX_DEPLOY_KEY`, puis même refus.
+
+La clé `CONVEX_DEPLOY_KEY` disponible est donc liée à **un seul déploiement
+Development** et ne permet ni de lire ni d'écrire les variables, ni d'atteindre
+`formal-vulture-518`.
+
+Permissions nécessaires, nominatives :
+
+1. Development `whimsical-kookabura-560` : `deployment:env:view` +
+   `deployment:env:write` — pour vérifier `SITE_URL` et poser
+   `FREEBUFF_EMAIL_OTP_API_KEY` (seule variable manquante pour l'OTP).
+2. Production `formal-vulture-518` : `deployment:backups:create` +
+   `deployment:env:view` — pour produire une sauvegarde, inventorier les
+   fonctions réellement déployées et comparer le schéma au candidat.
+3. L'autorisation explicite du propriétaire avant toute écriture Production.
+
+Aucun seed, aucune migration, aucune suppression, aucune sauvegarde n'a été
+tentée.
+
+### P.8 Vercel et domaine : valeurs actuelles
+
+Interrogation du projet réel le 7 décembre 2026 :
+
+- domaine `app.kilingo.com` **toujours rattaché à aucun projet** — le projet
+  `kilingo` ne possède que `kilingo-ten.vercel.app` ;
+- `misconfigured: true`, `serviceType: external` ;
+- A actuellement servis : `52.60.72.148`, `15.223.21.1` ;
+- **IPv4 recommandées aujourd'hui** : rang 1 `216.198.79.1` et `64.29.17.1`,
+  rang 2 `76.76.21.21` ;
+- **CNAME recommandé aujourd'hui** : rang 1
+  `9627a85bfb45314b.vercel-dns-017.com.`, rang 2 `cname.vercel-dns.com.` ;
+- nameservers : `ns1/ns2/ns3.power-dns.com`.
+
+Ces valeurs diffèrent de celles relevées lors de la passe précédente : Vercel a
+changé ses cibles recommandées. Aucun enregistrement DNS n'a été modifié, aucun
+nameserver touché, et le domaine ne peut pas être déclaré opérationnel : il
+n'est pas attaché, ne résout pas vers Vercel et son certificat n'est pas
+Vercel.
+
+### P.9 Risques restants et décision
+
+Restent bloquants : sauvegarde Production inexistante, OTP candidat non
+exécutable, backend Production non inventorié, domaine officiel non attaché,
+Production Vercel non reproductible (`pwapub`, `gitDirty: 1`), 142 erreurs de
+lint assumées et documentées, quatre dépendances directes divergentes entre
+lockfiles.
+
+**Décision : NO-GO.** Aucune publication, aucun merge, aucun déploiement
+Convex, aucune modification DNS, aucune donnée Production touchée.
