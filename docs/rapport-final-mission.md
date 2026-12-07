@@ -443,8 +443,8 @@ Empreinte de la clé active : `a36f9749f5e6` ; portée réelle
    suppression ; aucune suppression n'a été tentée.
 7. **Après 1 et 2** — relancer `preview-e2e` : les étapes API et navigateur
    doivent toutes deux passer avant tout GO.
-8. **Pull Request** — choisir entre l'arbre de publication propre (345
-   chemins) et la PR de toute la branche (439 chemins) ; manifeste complet et
+8. **Pull Request** — choisir entre l'arbre de publication propre (372
+   chemins) et la PR de toute la branche (442 chemins) ; manifeste complet et
    commandes dans `docs/manifeste-livraison.md`. Aucune PR n'est ouverte.
 
 ## 20. Décision
@@ -467,14 +467,14 @@ Empreinte de la clé active : `a36f9749f5e6` ; portée réelle
 | Domaine HTTPS avec certificat valide | **FAIL** (auto-signé expiré) |
 | Rollback documenté et praticable | **PASS partiel** (frontend oui, backend bloqué) |
 | Clé Development exposée révoquée | **BLOCKED** (rotation propriétaire, §18.1) |
-| Manifeste des 439 chemins examiné | **PASS** (`docs/manifeste-livraison.md`) |
+| Manifeste des 442 chemins examiné | **PASS** (`docs/manifeste-livraison.md`) |
 
 Aucune publication, aucun merge, aucun déploiement Convex, aucune écriture de
 données, aucun DNS, aucun SSO, aucun secret n'a été modifié par cette passe.
 
 ## Annexes
 
-- `docs/manifeste-livraison.md` — 439 chemins classés, 345 livrés / 94 archivés,
+- `docs/manifeste-livraison.md` — 442 chemins classés, 372 livrés / 70 archivés,
   plan de PR et recherche de secrets.
 - `docs/inventaire-backend-candidat.md` — inventaire Development réel (299
   fonctions), schéma (54 tables, 97 index, +2 additifs), protocole de

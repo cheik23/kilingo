@@ -1,5 +1,7 @@
 # Clôture Kɪ́LINGO — `work/p034-shadow-privacy`
 
+> **Document historique.** Il décrit l'état d'une passe antérieure (candidat `85e2068` / `a225d8a`). L'état courant, le candidat `531b599` et la décision sont dans `docs/rapport-final-mission.md`.
+
 **Date :** 7 décembre 2026 (UTC)
 **Branche :** `work/p034-shadow-privacy`
 **Candidat de code final :** `21e16bd1dceb5901194ffa335a450c9646d40d00`

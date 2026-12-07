@@ -48,9 +48,9 @@
 
 ## 3. Inventaire du code candidat
 
-- 292 noms exportés uniques (`query`, `mutation`, `action`, `internalQuery`, `internalMutation`, `internalAction`) dans 63 modules, plus 3 routes HTTP (`ovProxy:proxy`, `ovProxy:proxyOptions`, `lemonsqueezyWebhook:webhook`).
-- Répartition des exports : 238 fonctions publiques (83 mutations, 90 queries, 65 actions) et 57 internes (42 mutations, 11 queries, 4 actions).
-- L'écart avec les 299 entrées du déploiement s'explique par les 4 fonctions `auth:*` enregistrées par la librairie, les routes HTTP et une fonction générée par un helper d'achèvements. **Aucune fonction du code n'est absente du Development** : le déploiement a bien reçu le candidat, y compris `sessions:revokeAll`.
+- 292 instructions d'export dans 63 modules : **289 fonctions** (sept noms sont réutilisés dans des modules différents : `list` ×3, `trending`, `itunesAlbumTracks`, `translate`, `create`, `seed` ×2) et **3 routes HTTP** (`ovProxy:proxy`, `ovProxy:proxyOptions`, `lemonsqueezyWebhook:webhook`).
+- Répartition : **235 publiques** (89 queries, 82 mutations, 64 actions), **54 internes** (41 mutations, 10 queries, 3 actions), 3 routes.
+- Le déploiement en compte **299** : 289 fonctions du code + **4 `auth:*`** enregistrées par `@convex-dev/auth` + **`achievements:getMyAchievements`** générée par un helper = **294 identifiants**, plus **5 routes** (3 du code + 2 ajoutées par `auth.addHttpRoutes()`). **Aucune fonction du code n'est absente du Development** : le déploiement a bien reçu le candidat, y compris `sessions:revokeAll`.
 
 ## 4. Schéma et index
 

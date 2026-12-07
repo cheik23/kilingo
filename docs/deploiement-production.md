@@ -2,9 +2,9 @@
 
 **Constat :** 7 décembre 2026 (UTC)
 **Branche de livraison :** `work/p034-shadow-privacy`
-**SHA de code validé :** `85e2068092b5920d072d8d2c8257596dd79ab0cd`
+**SHA de code validé :** `531b599884aedcd1522adc1d2fd4e22c5c8a769d`
 **Preview vérifiée :** `https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
-(build `last-modified` 7 décembre 03:51:32 UTC, `deployment_status` sur `85e2068`)
+(Preview `dpl_ComkrdTA3v12DMnkQsbWAXRMomm3`, **READY**, `deployment_status` sur `531b599`)
 **HEAD documentaire :** commit poussé contenant ce document (`git log -1`).
 **Décision :** **NO-GO** — aucune publication Production n'a été effectuée par
 cette clôture. Ce document décrit ce qui a été observé, la procédure à suivre
@@ -20,7 +20,7 @@ et le retour arrière. Il ne contient aucune valeur secrète.
 | Rôle | Preview de la branche, recettes, OTP de test | Données et comptes réels |
 | Frontend | Preview Vercel de `work/p034-shadow-privacy` | `https://kilingo-ten.vercel.app` |
 | Données constatées | **6 601** fiches (`slang:stats`) | **5 175** fiches (`slang:stats`) |
-| Version backend | `20261204T222512Z-949806f864d2`, **299** fonctions | plus ancienne |
+| Version backend | `20261207T190828Z-06e9c05e2a82`, **299** fonctions | plus ancienne |
 | `sessions.revokeAll` | **présent** (`function-spec`) | **absent** |
 
 Les déploiements `shocking-squid-243`, `neat-wombat-556` et
@@ -45,8 +45,8 @@ l'exemple du message d'erreur de `convex`, pas une URL configurée).
 | Déploiement Production actif | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk` — **READY / PROMOTED** |
 | Date de ce déploiement | **24 octobre 2026 01:41 UTC** |
 | Source | **CLI**, branche `pwapub`, commit `e9adc878…`, **`gitDirty: 1`** |
-| Déploiement de `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a…`, READY, **non promu sur `kilingo-ten`** ; alias de branche `main` actif (302 SSO) |
-| Preview du candidat | `dpl_7WmFs3i8sCCxTWSjVJ1ugE9otdru`, **READY**, `gitSource.sha` = `21e16bd…`, alias de branche réassigné dessus ; `deployment_status` → run 47770397160 |
+| Déploiement de `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a…`, READY, **promu puis remplacé** par `dpl_2YyZ…` ; alias de branche `main` actif (302 SSO) |
+| Preview du candidat | `dpl_ComkrdTA3v12DMnkQsbWAXRMomm3`, **READY**, `gitSource.sha` = `531b599…`, alias de branche réassigné dessus ; `deployment_status` → run `preview-e2e` #81 |
 | Previews Git intermédiaires | `853d19a` (run 47743715732), `1cfb67a` (run 47744752643) — construites depuis Git |
 | Installation Preview | `npm ci` (lockfile exact), build réussi |
 | Protection Preview | SSO actif (`all_except_custom_domains`) + bypass d'automatisation |
@@ -263,7 +263,7 @@ Avant un nouveau déploiement, noter la cible de retour :
 - **Production actuelle :** `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`
   (24 octobre 2026, `pwapub`, `gitDirty`).
 - **Déploiement `main` disponible :** `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`
-  (`main@6693e6a…`), plus ancien, **non promu sur `kilingo-ten`** ; son alias
+  (`main@6693e6a…`), **promu puis remplacé** par la Production CLI actuelle ; son alias
   de branche `kilingo-git-main-g-c35c.vercel.app` répond (302 SSO).
 
 Procédure Vercel :

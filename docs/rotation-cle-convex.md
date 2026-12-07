@@ -19,7 +19,7 @@ Cette empreinte permet de vérifier, après rotation, que la nouvelle clé est b
 ## 2. Pourquoi la rotation n'est pas réalisable ici
 
 1. **Aucune session navigateur** : `npx convex login` exige un navigateur ; la règle de l'environnement interdit de le lancer (`convex dev` interactif impossible).
-2. **Création de clé = écriture d'un secret** : `npx convex deployment token create` imprime la clé sur la sortie standard. L'écrire dans un fichier ou l'afficher violerait la règle « aucun secret dans les logs, rapports, commits ou conversations ». Il n'existe aucun outil de coffre-fort inscriptible dans cet environnement.
+2. **Création de clé = écriture d'un secret** : `npx convex deployment token create` afficherait la clé sur la sortie standard (comportement documenté par le CLI, non exécuté ici). L'écrire dans un fichier ou l'afficher violerait la règle « aucun secret dans les logs, rapports, commits ou conversations ». Il n'existe aucun outil de coffre-fort inscriptible dans cet environnement.
 3. **Révocation prématurée interdite** : révoquer l'ancienne clé avant d'avoir vérifié la nouvelle couperait l'accès Development (et la CI Preview). La mission exige l'ordre inverse.
 4. **Pas de liste des clés** : `convex deployment token` ne propose que `create` et `delete` (pas de `list`) ; identifier la clé compromise par son nom exige le tableau de bord.
 
@@ -42,7 +42,7 @@ Aucun force push ni réécriture d'historique n'est justifié : le secret n'est 
 3. Aller dans **Settings → Deploy Keys** (ou l'équivalent « clés de déploiement »).
 4. Créer une clé nommée par exemple `freebuff-2026-12`, limitée à **ce seul déploiement**. Si l'interface propose des portées, accorder au minimum la lecture/écriture des variables d'environnement (`deployment:env:view`, `deployment:env:write`) et le déploiement de fonctions.
 5. **Ne pas révoquer l'ancienne tout de suite** : d'abord installer la nouvelle.
-6. Dans Freebuff : **Settings → Project settings → Secrets**, remplacer `CONVEX_DEPLOY_KEY` par la nouvelle valeur. Ne jamais la coller dans la conversation.
+6. Dans Freebuff : **Settings → Project settings → Secrets**, remplacer `CONVEX_DEPLOY_KEY` par la nouvelle valeur. Ne jamais la coller dans la conversation. Mettre aussi à jour `.env.local` (ignoré par Git) ou en retirer l'ancienne valeur, et supprimer toute copie locale de l'ancienne clé (presse-papiers, fichier temporaire, historique de shell).
 7. Envoyer un nouveau message pour ouvrir une session : la clé n'arrive dans les commandes qu'au tour suivant.
 8. Vérifications effectuées alors, sans afficher la clé :
    - `npx convex function-spec` (doit répondre pour `whimsical-kookabura-560`) ;

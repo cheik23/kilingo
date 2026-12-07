@@ -1,5 +1,7 @@
 # CI Preview — tests automatiques après chaque déploiement Vercel
 
+> **Document historique.** Il décrit l'état d'une passe antérieure (candidat `85e2068` / `a225d8a`). L'état courant, le candidat `531b599` et la décision sont dans `docs/rapport-final-mission.md`.
+
 Workflow : [`.github/workflows/preview-e2e.yml`](../.github/workflows/preview-e2e.yml)
 
 Il rejoue, sur le déploiement Preview **précis** annoncé par Vercel :

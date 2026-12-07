@@ -1,5 +1,7 @@
 # Test OTP réel — procédure et preuves
 
+> **Document historique.** Il décrit l'état d'une passe antérieure (candidat `85e2068` / `a225d8a`). L'état courant, le candidat `531b599` et la décision sont dans `docs/rapport-final-mission.md`.
+
 **Date des preuves :** 6 décembre 2026 (Production), 7 décembre 2026 (candidat)
 **Périmètre :** authentification e-mail par code à usage unique
 (`src/convex/auth/emailOtp.ts`, Convex Auth `email-otp`).
