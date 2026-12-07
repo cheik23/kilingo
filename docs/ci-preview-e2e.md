@@ -47,19 +47,30 @@ Aucune valeur n'est journalisée ; seuls les **noms** manquants apparaissent.
 `.env.preview.e2e.local` reste local : il est ignoré par Git et n'est jamais
 transféré vers GitHub.
 
-### État constaté le 6 décembre 2026
+### État constaté le 7 décembre 2026
 
-- Les **quatre secrets ne sont toujours pas configurés** dans GitHub : les
-  runs [47684076191](https://github.com/cheik23/kilingo/actions/runs/47684076191)
-  (`f590bd0`) et [47686120351](https://github.com/cheik23/kilingo/actions/runs/47686120351)
-  (`7f29423`) sont en **échec**, avec l'étape navigateur explicitement
-  « BLOQUÉE ». Ce n'est pas un succès partiel.
+- Les **quatre secrets ne sont toujours pas configurés** dans GitHub. Trois
+  Previews du candidat ont été construites depuis Git, et le workflow a échoué
+  à chaque fois avec l'étape navigateur explicitement « BLOQUÉE » :
+  [47743715732](https://github.com/cheik23/kilingo/actions/runs/47743715732)
+  (`853d19a`),
+  [47744752643](https://github.com/cheik23/kilingo/actions/runs/47744752643)
+  (`1cfb67a`),
+  [47745157891](https://github.com/cheik23/kilingo/actions/runs/47745157891)
+  (`85e2068`). Ce n'est pas un succès partiel.
 - En local, les quatre variables existent dans `.env.preview.e2e.local` et la
-  recette hébergée a réellement tourné : `verify:preview` → **15 PASS,
-  0 FAIL, 1 SKIP** (OTP Development absent) ; Playwright → **6/6** (garde-fous,
-  invité persistant, deux invités isolés).
+  recette hébergée a réellement tourné sur le candidat `85e2068` :
+  `verify:preview` → **15 PASS, 0 FAIL, 1 SKIP** (OTP Development absent) ;
+  Playwright → **6 PASS, 1 BLOQUÉ** (garde-fous, invité persistant, deux
+  invités isolés ; seul le parcours OTP échoue, faute de clé).
 - Le SKIP `auth.otp` vient de `FREEBUFF_EMAIL_OTP_API_KEY`, absente du
   déploiement Development — pas du workflow.
+- **Course corrigée** dans `guest-profile.e2e.ts` : la case « Lecture
+  automatique » est pilotée par la requête serveur ; le test rechargeait avant
+  le retour de la mutation. Il attend désormais la bascule observée avant le
+  reload. Vérifié **4/4** sur deux répétitions, puis sur la Preview finale.
+- La Preview est construite avec `npm ci` depuis `package-lock.json`
+  (`vercel.json`), donc exactement depuis le lockfile versionné.
 - Ne pas désactiver le SSO et ne pas transformer l'étape en `continue-on-error`:
   le rouge est honnête tant que les secrets manquent.
 

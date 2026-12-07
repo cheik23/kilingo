@@ -1,6 +1,6 @@
 # Test OTP réel — procédure et preuves
 
-**Date des preuves :** 6 décembre 2026 (UTC)
+**Date des preuves :** 6 décembre 2026 (Production), 7 décembre 2026 (candidat)
 **Périmètre :** authentification e-mail par code à usage unique
 (`src/convex/auth/emailOtp.ts`, Convex Auth `email-otp`).
 **Aucun code OTP, jeton de session ou secret n'est écrit dans ce document.**
@@ -76,7 +76,27 @@ distinctes (pas d'énumération de comptes).
 
 ## 5. Preuves du 6 décembre 2026
 
-### 5.1 Development / Preview candidat — BLOQUÉ
+### 5.1 Development / Preview candidat — BLOQUÉ (7 décembre 2026)
+
+Sur le candidat `85e2068`, la recette API a été rejouée : le contrôle OTP
+reste un **SKIP explicite**, avec le même motif. La clé Convex disponible
+(`dev:whimsical-kookabura-560`) n'autorise pas `deployment:env:view` : la
+variable ne peut pas être listée directement, seulement déduite du refus du
+backend. Aucun code OTP n'a été demandé, aucun compte candidat n'a été créé.
+
+```console
+$ bun run verify:preview
+...
+SKIP | auth.otp | Backend Development incomplet : variable FREEBUFF_EMAIL_OTP_API_KEY absente (configuration externe)
+=== BILAN : 15 PASS · 0 FAIL · 1 SKIP ===
+# code de sortie 3 — recette bloquée, pas un succès
+```
+
+Côté navigateur, `preview.e2e.ts` échoue au même endroit avec un message
+explicite (« Impossible d'envoyer le code ») : 6 tests passent, l'OTP reste
+**BLOQUÉ**.
+
+### 5.1 bis Development / Preview — constat du 6 décembre 2026
 
 ```console
 $ bun run verify:preview
@@ -88,11 +108,12 @@ SKIP | auth.otp | Backend Development incomplet : variable FREEBUFF_EMAIL_OTP_AP
 # code de sortie 3 — recette bloquée, pas un succès
 ```
 
-Conséquence : le parcours OTP du **candidat** (branche/Preview) ne peut pas être
-validé tant que la clé n'est pas posée sur Development. Le test navigateur
-`tests/e2e-preview/preview.e2e.ts` n'a donc pas été exécuté jusqu'à l'OTP.
+Conséquence : le parcours OTP du **candidat** ne peut pas être validé tant que
+la clé n'est pas posée sur Development. Le test navigateur
+`tests/e2e-preview/preview.e2e.ts` est bien exécuté, mais s'arrête au refus du
+backend : il ne valide donc pas l'OTP et n'est pas compté comme réussi.
 
-### 5.2 Production — fournisseur et parcours UI réels
+### 5.2 Production — fournisseur et parcours UI réels (ancien build, 6 décembre 2026)
 
 Sur `https://kilingo-ten.vercel.app` (build Production existant, 24/10/2026) :
 
@@ -128,6 +149,12 @@ Sur Development, `sessions:revokeAll` répond (`revoked: 0` sans session) et la
 recette authentifiée vérifie qu'un refresh token révoqué est refusé. Sur
 Production, le module `sessions` **n'existe pas** : la révocation de session et
 la déconnexion globale ne peuvent pas fonctionner. C'est un critère NO-GO.
+
+**Correction du 7 décembre 2026 :** `sessions:revoke` et `sessions:listMine`
+n'ont jamais existé dans le code du candidat et ne sont appelées par aucun
+écran. Les sondes Production précédentes interrogeaient donc des fonctions
+inexistantes ; seule `sessions:revokeAll` est requise par le frontend et
+manque réellement en Production.
 
 ---
 
