@@ -120,9 +120,7 @@
     "@vly-ai/integrations": {
       "zod": "4.6.6",
       "ai": "5.0.222",
-      "@ai-sdk/gateway": "2.0.121",
-      "@ai-sdk/openai-compatible": "1.0.42",
-      "@ai-sdk/provider-utils": "3.0.30"
+      "@ai-sdk/openai-compatible": "1.0.42"
     }
   },
   "trustedDependencies": [

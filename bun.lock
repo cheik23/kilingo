@@ -102,9 +102,7 @@
       "minimatch": "11.0.10",
     },
     "@vly-ai/integrations": {
-      "@ai-sdk/gateway": "2.0.121",
       "@ai-sdk/openai-compatible": "1.0.42",
-      "@ai-sdk/provider-utils": "3.0.30",
       "ai": "5.0.222",
       "zod": "4.6.6",
     },
