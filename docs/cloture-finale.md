@@ -87,7 +87,7 @@ document.
 |---|---|
 | Dépôt | `cheik23/kilingo` |
 | Branche | `work/p034-shadow-privacy` |
-| HEAD poussé | `e0e729a` (dernier commit entièrement vérifié) + successeurs documentaires |
+| HEAD poussé | `2f6cd98` — **vérifié vert** par le run 47772193887 (les deux jobs) |
 | `main` | `6693e6a…` — non modifiée, aucune PR ouverte |
 | Worktree | propre hors `artifacts/` non versionné |
 
@@ -100,6 +100,10 @@ document.
 | `preview-e2e` (`853d19a`) | **failure** | run 47743715732 |
 | `preview-e2e` (`1cfb67a`) | **failure** | run 47744752643 |
 | `preview-e2e` (`85e2068`) | **failure** | run 47745157891 |
+| `verify` (`21e16bd`) | job `verify` ✅ ; job responsive ❌ — suite Shadow non chargée | run 47770186759 (corrigé par `d496788`) |
+| `verify` (`d496788`) | job `verify` ✅ ; job responsive **annulé** par la concurrence du push suivant | run 47771852315 |
+| `verify` (`2f6cd98`, HEAD) | **success — les deux jobs ✅** (312 tests, 16 min 20 s) | run 47772193887 |
+| `preview-e2e` (`2f6cd98`) | **failure** — OTP seul | run 47772373000 |
 
 Les `preview-e2e` échouent toujours pour la **même** raison, et ce n'est **pas**
 l'absence de secrets : l'étape 7 « Vérifier la disponibilité des secrets CI »
