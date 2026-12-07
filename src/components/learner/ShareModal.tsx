@@ -11,14 +11,24 @@ export type ShareGenerator = () => Promise<string>;
 
 export function ShareModal({ open, onOpenChange, generate, filename, userId }: { open: boolean; onOpenChange: (open: boolean) => void; generate: ShareGenerator; filename: string; userId: string }) {
   const { t } = useI18n();
-  const [image, setImage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  /* Aucune image tant que la génération de CETTE ouverture n'a pas rendu :
+     `loading` est dérivé, l'effet ne fait qu'écrire le résultat asynchrone. */
+  const [shot, setShot] = useState<{ url: string | null } | null>(null);
+  const loading = open && shot === null;
+  const image = shot?.url ?? null;
   const invite = inviteFriend(userId || "kilingo");
 
   useEffect(() => {
     if (!open) return;
-    setLoading(true);
-    generate().then(setImage).catch(() => toast.error(t("share.error"))).finally(() => setLoading(false));
+    let active = true;
+    generate()
+      .then((url) => { if (active) setShot({ url }); })
+      .catch(() => {
+        if (!active) return;
+        toast.error(t("share.error"));
+        setShot({ url: null });
+      });
+    return () => { active = false; };
   }, [generate, open, t]);
 
   const shareUrl = (network: "twitter" | "whatsapp" | "instagram") => {
@@ -30,7 +40,14 @@ export function ShareModal({ open, onOpenChange, generate, filename, userId }: {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Nouvelle ouverture = nouvelle image ; on repart du squelette.
+        if (next) setShot(null);
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-h-[92dvh] border-gold/25 bg-noir-2 text-ink sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-2xl"><Share2 className="size-5 text-gold" />{t("share.title")}</DialogTitle>

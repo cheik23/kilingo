@@ -13,11 +13,14 @@ export function InviteView() {
   const { t } = useI18n();
   const referrals = useQuery(api.referrals.getMyReferrals);
   const link = inviteFriend(referrals?.inviteCode ?? "");
-  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  /* Le QR est estampillé par le lien qu'il encode : pendant la génération
+     du nouveau lien, l'ancien QR n'est plus affiché (état dérivé, aucun
+     reset par effet). */
+  const [qr, setQr] = useState<{ link: string; url: string } | null>(null);
+  const qrUrl = qr?.link === link ? qr.url : null;
   useEffect(() => {
     let active = true;
-    setQrUrl(null);
-    void QRCode.toDataURL(link, { width: 360, margin: 2, color: { dark: "#0A0A0A", light: "#D4A574" } }).then((url) => { if (active) setQrUrl(url); });
+    void QRCode.toDataURL(link, { width: 360, margin: 2, color: { dark: "#0A0A0A", light: "#D4A574" } }).then((url) => { if (active) setQr({ link, url }); });
     return () => { active = false; };
   }, [link]);
 

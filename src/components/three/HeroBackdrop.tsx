@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useState, useSyncExternalStore } from "react";
 import { StaticHero } from "./StaticHero";
 import { canRender3D, usePerfMode } from "@/lib/perf";
 
@@ -20,13 +20,21 @@ const GlobeHero = lazy(() =>
   import("./GlobeHero").then((m) => ({ default: m.GlobeHero })),
 );
 
+/* Hydratation sans effet : le serveur rend `false`, le client `true`. Rien
+   n'est écrit dans l'état, donc pas de rendu en cascade au montage. */
+const subscribeNoop = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 export function HeroBackdrop({ className = "" }: { className?: string }) {
   const perf = usePerfMode();
   // `mounted` évite de créer un canvas avant le premier rendu côté client.
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    clientSnapshot,
+    serverSnapshot,
+  );
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => setMounted(true), []);
 
   const globe = mounted && !failed && perf === "full" && canRender3D();
 

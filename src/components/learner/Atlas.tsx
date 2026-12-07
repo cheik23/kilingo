@@ -399,13 +399,34 @@ export function Atlas() {
   /* ── Suggestions populaires (recherche vide) ─────────────────────── */
   const trending = useQuery(api.slang.trending, { limit: 10 });
 
-  /* ── RECHERCHE : état (repris de SearchPage) ─────────────────────── */
-  const [dict, setDict] = useState<LocalizedEntry | null | undefined>(undefined);
-  const [loadingDict, setLoadingDict] = useState(false);
+  /* ── RECHERCHE : état (repris de SearchPage) ───────────────────────
+     Chaque réponse est stockée AVEC la clé de la requête qui l'a produite,
+     et l'état affiché est dérivé au rendu. Deux défauts disparaissent :
+       · la définition et les contenus du terme PRÉCÉDENT ne restent plus
+         affichés pendant le chargement du nouveau ;
+       · « loading » est vrai dès le premier rendu de la nouvelle requête,
+         sans effet de réinitialisation ni rendu en cascade. */
+  const [dictAnswer, setDictAnswer] = useState<{
+    key: string;
+    entry: LocalizedEntry | null;
+  } | null>(null);
+  const [contentAnswer, setContentAnswer] = useState<{
+    key: string;
+    items: Content[];
+  } | null>(null);
   const [addingDyn, setAddingDyn] = useState(false);
 
-  const [items, setItems] = useState<Content[]>([]);
-  const [loadingContent, setLoadingContent] = useState(false);
+  const dictKey = `${corrected}\u0000${lookupLang}\u0000${defLang}`;
+  const searchable = query.length >= 2;
+  const dict: LocalizedEntry | null | undefined = !searchable
+    ? undefined
+    : dictAnswer?.key === dictKey
+      ? dictAnswer.entry
+      : undefined;
+  const loadingDict = searchable && dictAnswer?.key !== dictKey;
+  const items =
+    searchable && contentAnswer?.key === query ? contentAnswer.items : [];
+  const loadingContent = searchable && contentAnswer?.key !== query;
 
   const localRows = useQuery(
     api.slang.searchLocal,
@@ -436,9 +457,8 @@ export function Atlas() {
   const addDynamicCard = useMutation(api.dynamicMemory.addDynamicCard);
   /** Incrémenté par « Réessayer » : relance la cascade pour le même terme. */
   const [dynAttempt, setDynAttempt] = useState(0);
-  const [dyn, setDyn] = useState<
-    | { status: "idle" }
-    | { status: "loading" }
+  /** Réponse du dictionnaire dynamique, estampillée par sa requête. */
+  type DynAnswer =
     | {
         status: "done";
         origin: string;
@@ -451,37 +471,39 @@ export function Atlas() {
     | { status: "error" }
     /* Budget global épuisé : on le dit, on n'invente rien, on laisse
        réessayer. Un résultat tardif est ignoré (l'écran a déjà répondu). */
-    | { status: "timeout" }
-  >({ status: "idle" });
+    | { status: "timeout" };
+  const [dynAnswer, setDynAnswer] = useState<{
+    key: string;
+    value: DynAnswer;
+  } | null>(null);
+  /* Clé réelle de la recherche dynamique : terme corrigé, langue cible et
+     numéro de tentative. Une réponse d'une autre clé (terme précédent,
+     ancienne langue, tentative abandonnée) n'est jamais affichée. */
+  const dynKey = `${corrected}\u0000${defLang}\u0000${dynAttempt}`;
+  const dynEligible =
+    corrected.length >= 2 && !referencePreview && localRowsKey === "empty";
+  const dyn: { status: "idle" | "loading" } | DynAnswer = !dynEligible
+    ? { status: "idle" }
+    : dynAnswer?.key === dynKey
+      ? dynAnswer.value
+      : { status: "loading" };
 
   useEffect(() => {
     // Le dictionnaire dynamique n'est appelé qu'une fois la base locale
-    // RÉELLEMENT répondu (localRows défini) — sinon on attend sa réponse.
-    if (corrected.length < 2) {
-      setDyn({ status: "idle" });
-      return;
-    }
-    // Une fiche de référence vérifiée n'a besoin d'aucun dictionnaire
-    // communautaire : on ne déclenche même pas l'appel.
-    if (referencePreview) {
-      setDyn({ status: "idle" });
-      return;
-    }
-    if (localRowsKey === "pending") return;
-    if (localRowsKey !== "empty") {
-      setDyn({ status: "idle" });
-      return;
-    }
+    // RÉELLEMENT répondue (localRows défini) — sinon on attend sa réponse.
+    if (!dynEligible) return;
+    const key = dynKey;
     let cancelled = false;
-    setDyn({ status: "loading" });
+    const settle = (value: DynAnswer) => {
+      if (!cancelled) setDynAnswer({ key, value });
+    };
     /* Borne GLOBALE côté interface : même si l'action ou le réseau reste
        bloqué au-delà de son propre budget, l'écran répond dans les temps.
        Le serveur reçoit un budget plus court (ATLAS_DYNAMIC_BUDGET_MS) pour
        avoir le temps d'écrire son cache avant cette échéance-ci. */
     const timer = setTimeout(() => {
-      if (cancelled) return;
       cancelled = true;
-      setDyn({ status: "timeout" });
+      setDynAnswer({ key, value: { status: "timeout" } });
     }, ATLAS_SEARCH_BUDGET_MS);
     lookupDynamic({
       text: corrected,
@@ -491,10 +513,10 @@ export function Atlas() {
       .then((res) => {
         if (cancelled) return;
         if (res.origin === "timeout") {
-          setDyn({ status: "timeout" });
+          settle({ status: "timeout" });
           return;
         }
-        setDyn({
+        settle({
           status: "done",
           origin: res.origin,
           content: res.content,
@@ -504,15 +526,13 @@ export function Atlas() {
           meaningLang: res.meaningLang,
         });
       })
-      .catch(() => {
-        if (!cancelled) setDyn({ status: "error" });
-      })
+      .catch(() => settle({ status: "error" }))
       .finally(() => clearTimeout(timer));
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [corrected, defLang, localRowsKey, lookupDynamic, referencePreview, dynAttempt]);
+  }, [corrected, defLang, dynEligible, dynKey, lookupDynamic]);
 
   const searchUniversal = useAction(api.ovSearch.searchUniversal);
 
@@ -521,50 +541,37 @@ export function Atlas() {
 
   // Le terme est recherché à la fois dans la base et dans les sources.
   useEffect(() => {
-    if (query.length < 2) {
-      setDict(undefined);
-      setLoadingDict(false);
-      return;
-    }
+    if (!searchable) return;
+    const key = dictKey;
     let cancelled = false;
-    setLoadingDict(true);
     resolveInLang(corrected, lookupLang, defLang)
       .then((entry) => {
-        if (!cancelled) setDict(entry);
+        if (!cancelled) setDictAnswer({ key, entry });
       })
       .catch(() => {
-        if (!cancelled) setDict(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingDict(false);
+        if (!cancelled) setDictAnswer({ key, entry: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [corrected, defLang, lookupLang, query.length]);
+  }, [corrected, defLang, dictKey, lookupLang, searchable]);
 
   useEffect(() => {
-    if (query.length < 2) {
-      setItems([]);
-      setLoadingContent(false);
-      return;
-    }
+    if (!searchable) return;
+    const key = query;
     let cancelled = false;
-    setLoadingContent(true);
     searchUniversal({ query, limit: 200 })
       .then((res) => {
-        if (!cancelled) setItems(res.items as unknown as Content[]);
+        if (!cancelled)
+          setContentAnswer({ key, items: res.items as unknown as Content[] });
       })
       .catch(() => {
-        if (!cancelled) setItems([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingContent(false);
+        if (!cancelled) setContentAnswer({ key, items: [] });
       });
     return () => {
       cancelled = true;
     };
-  }, [query, searchUniversal]);
+  }, [query, searchUniversal, searchable]);
 
   const favorites = useMemo(() => new Set(favoriteIds ?? []), [favoriteIds]);
 

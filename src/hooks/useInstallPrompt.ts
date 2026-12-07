@@ -43,13 +43,12 @@ function detectIos(): boolean {
 
 export function useInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(false);
-  const [installed, setInstalled] = useState(false);
+  /* Lecture initiale paresseuse : localStorage et `matchMedia` sont lus une
+     fois au montage, pas recopiés dans l'état par un effet. */
+  const [dismissed, setDismissed] = useState(readDismissed);
+  const [installed, setInstalled] = useState(isStandalone);
 
   useEffect(() => {
-    setDismissed(readDismissed());
-    setInstalled(isStandalone());
-
     const onBeforeInstall = (event: Event) => {
       // Empêche la mini-infobar Chrome : on veut notre propre bouton.
       event.preventDefault();
