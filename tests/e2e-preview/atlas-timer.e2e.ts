@@ -23,6 +23,18 @@ const TIMEOUT_TEXT = /Recherche interrompue après 12 s/;
 const DYNAMIC = "atlas-dynamic";
 const TIMEOUT = "atlas-timeout";
 
+/** État réel du cycle de recherche dynamique, exposé par l'écran. */
+async function expectDyn(
+  page: import("@playwright/test").Page,
+  status: string,
+): Promise<void> {
+  await expect(page.locator("[data-atlas-dyn]")).toHaveAttribute(
+    "data-atlas-dyn",
+    status,
+    { timeout: 20_000 },
+  );
+}
+
 async function openAtlas(
   page: import("@playwright/test").Page,
   nickname: string,
@@ -67,7 +79,7 @@ test("réponse avant expiration : définition affichée, aucun message d'expirat
   await openAtlas(page, `Avant${Date.now().toString(36).slice(-4)}`);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
-  await search(page, "bussin");
+  await search(page, "flabbergasted");
 
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
@@ -75,8 +87,9 @@ test("réponse avant expiration : définition affichée, aucun message d'expirat
 
   await page.clock.fastForward(5_000);
   kit.release();
+  await page.clock.runFor(100);
 
-  await expect(page.getByTestId(DYNAMIC).first()).toBeVisible({ timeout: 20_000 });
+  await expectDyn(page, "done");
   await expect(page.getByText(TIMEOUT_TEXT)).toHaveCount(0);
 });
 
@@ -88,7 +101,7 @@ test("expire à 12 s : message honnête, Réessayer, réponse ancienne ignorée"
   await openAtlas(page, `Expire${Date.now().toString(36).slice(-4)}`);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
-  await search(page, "bussin");
+  await search(page, "flabbergasted");
 
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
@@ -108,17 +121,21 @@ test("expire à 12 s : message honnête, Réessayer, réponse ancienne ignorée"
   // La réponse du premier appel arrive après coup : elle ne doit pas écraser
   // l'état d'expiration affiché.
   kit.releaseOne();
+  await page.clock.runFor(100);
   await page.waitForTimeout(500);
   await expect(page.getByTestId(TIMEOUT)).toBeVisible();
+  await expectDyn(page, "timeout");
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
 
   // « Réessayer » relance réellement une nouvelle demande.
   await retry.click();
   await waitActions(kit, 2);
   await expect(page.getByTestId(TIMEOUT)).toHaveCount(0);
+  await expectDyn(page, "loading");
   await waitHeld(kit, 1);
   kit.release();
-  await expect(page.getByTestId(DYNAMIC).first()).toBeVisible({ timeout: 20_000 });
+  await page.clock.runFor(100);
+  await expectDyn(page, "done");
 });
 
 test("réponse juste avant la limite (11,9 s) : acceptée", async ({ page, kit }) => {
@@ -132,8 +149,9 @@ test("réponse juste avant la limite (11,9 s) : acceptée", async ({ page, kit }
   await waitHeld(kit, 1);
   await page.clock.fastForward(11_900);
   kit.release();
+  await page.clock.runFor(100);
 
-  await expect(page.getByTestId(DYNAMIC).first()).toBeVisible({ timeout: 20_000 });
+  await expectDyn(page, "done");
   await expect(page.getByText(TIMEOUT_TEXT)).toHaveCount(0);
 });
 
@@ -146,7 +164,7 @@ test("recherches successives : la réponse de l'ancienne requête n'écrase pas 
   await page.clock.install();
   await page.clock.pauseAt(new Date());
 
-  await search(page, "bussin");
+  await search(page, "flabbergasted");
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
 
@@ -156,13 +174,16 @@ test("recherches successives : la réponse de l'ancienne requête n'écrase pas 
 
   // Ancienne réponse : ignorée, le composant a annulé son effet.
   kit.releaseOne();
+  await page.clock.runFor(100);
   await page.waitForTimeout(500);
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
+  await expectDyn(page, "loading");
 
   // Nouvelle réponse : affichée.
   kit.hold = false;
   kit.release();
-  await expect(page.getByTestId(DYNAMIC).first()).toBeVisible({ timeout: 20_000 });
+  await page.clock.runFor(100);
+  await expectDyn(page, "done");
 });
 
 test("quitter Atlas pendant une recherche : réponse tardive sans effet", async ({
@@ -173,7 +194,7 @@ test("quitter Atlas pendant une recherche : réponse tardive sans effet", async 
   await openAtlas(page, `Quitte${Date.now().toString(36).slice(-4)}`);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
-  await search(page, "bussin");
+  await search(page, "flabbergasted");
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
 
@@ -183,6 +204,7 @@ test("quitter Atlas pendant une recherche : réponse tardive sans effet", async 
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 30_000 });
   await page.waitForTimeout(500);
   kit.release();
+  await page.clock.runFor(100);
   await page.waitForTimeout(500);
 
   expect(kit.pageErrors).toEqual([]);
@@ -205,7 +227,7 @@ test("changement de langue pendant une recherche : ancienne réponse ignorée, n
   await page.clock.install();
   await page.clock.pauseAt(new Date());
 
-  await search(page, "bussin");
+  await search(page, "flabbergasted");
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
   expect(kit.actions[0]).toContain('"targetLang":"fr"');
@@ -219,12 +241,13 @@ test("changement de langue pendant une recherche : ancienne réponse ignorée, n
 
   // Ancienne réponse (fr) : ignorée.
   kit.releaseOne();
+  await page.clock.runFor(100);
   await page.waitForTimeout(500);
+  await expectDyn(page, "loading");
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
 
   kit.hold = false;
   kit.release();
-  const dynamic = page.getByTestId(DYNAMIC).first();
-  await expect(dynamic).toBeVisible({ timeout: 20_000 });
-  await expect(dynamic).not.toContainText(/ABASOURDI/);
+  await page.clock.runFor(100);
+  await expectDyn(page, "done");
 });

@@ -411,6 +411,19 @@ export function Atlas() {
     api.slang.searchLocal,
     corrected.length >= 2 ? { query: corrected, limit: 20 } : "skip",
   ) as SlangRow[] | undefined;
+  /* Signature stable des lignes locales : Convex renvoie un nouveau tableau à
+     chaque émission, même à contenu identique. Dépendre de l'identité du
+     tableau relançait la cascade dynamique (et payait un second appel
+     fournisseur) alors que la réponse était déjà arrivée. */
+  const localRowsKey = useMemo(
+    () =>
+      localRows === undefined
+        ? "pending"
+        : localRows.length === 0
+          ? "empty"
+          : `rows:${localRows.map((row) => row._id).join(",")}`,
+    [localRows],
+  );
 
   const favoriteIds = useQuery(api.favorites.favoriteSlangIds);
   const toggleFavorite = useMutation(api.favorites.toggleSlangFavorite);
@@ -454,8 +467,8 @@ export function Atlas() {
       setDyn({ status: "idle" });
       return;
     }
-    if (localRows === undefined) return;
-    if (localRows.length > 0) {
+    if (localRowsKey === "pending") return;
+    if (localRowsKey !== "empty") {
       setDyn({ status: "idle" });
       return;
     }
@@ -499,7 +512,7 @@ export function Atlas() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [corrected, defLang, localRows, lookupDynamic, referencePreview, dynAttempt]);
+  }, [corrected, defLang, localRowsKey, lookupDynamic, referencePreview, dynAttempt]);
 
   const searchUniversal = useAction(api.ovSearch.searchUniversal);
 
