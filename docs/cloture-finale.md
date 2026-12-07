@@ -816,12 +816,12 @@ Convex, aucune modification DNS, aucune donnée Production touchée.
 | Élément | Valeur |
 |---|---|
 | HEAD au début de la passe | `b412814` (documentaire) |
-| Code applicatif au départ | **identique à `6b5419b`** — `git diff 6b5419b..HEAD -- src index.html public vercel.json package.json package-lock.json bun.lock` vide |
+| Code applicatif au départ | **identique à `6b5419b`** — `git diff 6b5419b..b412814 -- src index.html public vercel.json package.json package-lock.json bun.lock` vide |
 | Commit technique 1 | `e0d5230` — lockfiles alignés, 10 fichiers `src/`, spec Atlas versionnée |
 | Commit technique 2 | `f6d1869` — overrides réduits au strict nécessaire |
 | Commits documentaires | celui qui porte cette section, puis ses corrections d'audit (`[skip ci]`) |
 | `main` | `6693e6a`, non touchée |
-| Force push | aucun ; deux pushes en avance rapide |
+| Force push | aucun ; quatre pushes, tous en avance rapide (`e0d5230`, `f6d1869`, `6f63023`, `2884ad7`) |
 
 État des workflows sur `f6d1869` :
 
@@ -922,8 +922,8 @@ effet à l'exécution), `react-refresh/only-export-components` 44 avertissements
 ### Q.4 Atlas sur la Preview finale : 3 parcours verts
 
 `tests/e2e-preview/atlas-hosted.e2e.ts` (versionné, ignoré sans bypass Vercel).
-Premier passage sur le build de `e0d5230`, puis **rejeu sur l'alias qui sert
-`f6d1869`** (API Vercel : `aliasAssigned`, `gitSource.sha = f6d1869…`), contre
+Premier passage avant le déploiement de `f6d1869` (build alors servi), puis
+**rejeu sur l'alias qui sert `f6d1869`** (API Vercel : `aliasAssigned`, `gitSource.sha = f6d1869…`), contre
 le backend Convex de Preview : **3/3 PASS en 22,2 s** (7,9 s / 6,6 s / 7,0 s).
 
 | Parcours | Résultat | Preuves |
@@ -948,7 +948,9 @@ Les deux parcours ont été rejoués **uniquement parce que les effets React de
 `6b5419b`. Le rejeu a eu lieu sur le build de `e0d5230`, qui porte exactement
 le code applicatif exercé par `f6d1869` : le commit suivant ne touche que
 `package.json` et les deux lockfiles, et Atlas a ensuite été rejoué sur
-l'alias servant `f6d1869` (Q.4). Spec temporaire non versionnée (supprimée
+l'alias servant `f6d1869` (Q.4). Shadow n'a pas été rejoué sur ce dernier
+déploiement, précisément parce qu'aucun fichier exécuté n'a changé ; Atlas
+traverse la même application et le même backend. Spec temporaire non versionnée (supprimée
 après le rejeu) ; les assertions portaient sur des faits observables, pas sur
 des captures.
 
@@ -1025,7 +1027,10 @@ résultat de l'ancienne Production n'est transposé.
 sauvegarde, aucun inventaire de fonctions, aucune comparaison de schéma,
 aucune migration, aucun seed. Permissions à accorder :
 `deployment:backups:create` + `deployment:env:view`, puis autorisation
-explicite du propriétaire avant toute écriture.
+explicite du propriétaire avant toute écriture. La procédure de sauvegarde,
+le déploiement additif et le rollback restent ceux préparés en §L et §M (clé
+autorisant aussi `deployment:data:view`, export vérifié, rollback par
+redéploiement du backend Production actuel) ; rien n'en a été exécuté.
 
 ### Q.9 Vercel et domaine : rattachement fait, DNS et TLS non validés
 
