@@ -66,12 +66,18 @@ test("Preview hébergée : invité, profil modifié et persistant", async ({
   const autoplay = page.getByLabel(/Lecture automatique/);
   const wasChecked = await autoplay.isChecked();
   await autoplay.click();
+  /* La case est contrôlée par la requête serveur (`prefs.autoplay`), pas par un
+     état local : attendre qu'elle bascule prouve que la mutation a fait son
+     aller-retour avant le rechargement. Sans cette attente, le reload peut
+     annuler la mutation en vol et le test échoue par course, pas par défaut. */
+  await expect(autoplay).toBeChecked({ checked: !wasChecked, timeout: 20_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByLabel("Langue de traduction")).toHaveValue("es", {
     timeout: 30_000,
   });
   await expect(page.getByLabel(/Lecture automatique/)).toBeChecked({
     checked: !wasChecked,
+    timeout: 20_000,
   });
 
   expectCleanNetwork(net);
