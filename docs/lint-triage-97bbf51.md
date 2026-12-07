@@ -93,7 +93,11 @@ Les numéros de ligne sont ceux du HEAD `97bbf51` (base de la mesure). Après le
 
 ---
 
-# Passe finale — candidat `a225d8a` (7 décembre 2026, 21 h UTC)
+# Passe finale — candidat `531b599` (7 décembre 2026, 21 h UTC)
+
+Candidat initial de la passe : `a225d8a` (6 fichiers). Le commit `531b599`
+ajoute `src/lib/keyedAnswer.ts`, son test et deux retouches ciblées : mesure
+inchangée, **47 erreurs / 44 avertissements**, 0 règle désactivée.
 
 Mesure : **47 erreurs / 44 avertissements** (28 `set-state-in-effect` + 19
 `immutability`). Huit sites corrigés, **aucune règle désactivée, aucun

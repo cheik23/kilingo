@@ -2,7 +2,8 @@
 
 **Date :** 7 décembre 2026, 21 h UTC
 **Dépôt :** `cheik23/kilingo` — branche `work/p034-shadow-privacy`
-**Candidat de code de cette passe :** `a225d8a58f52c38afd170f8ba59ff720b3949e5d`
+**Candidat de code de cette passe :** `531b599884aedcd1522adc1d2fd4e22c5c8a769d`
+(deux commits de code : `a225d8a` puis `531b599`)
 **Candidat applicatif précédent :** `3774b74` (source identique à la Preview `5ed34dc`)
 **`main` :** `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée**
 **Décision : `NO-GO`.** Aucune PR, aucun merge, aucun déploiement Production,
@@ -20,15 +21,15 @@ aucune écriture Convex Production, aucun DNS modifié.
 |---|---|
 | Dépôt | `cheik23/kilingo` (public) |
 | Branche de travail | `work/p034-shadow-privacy` |
-| HEAD local = distant | `a225d8a58f52c38afd170f8ba59ff720b3949e5d` |
+| HEAD de code (local = distant) | `531b599884aedcd1522adc1d2fd4e22c5c8a769d` ; le commit de clôture ne touche que `docs/` (`[skip ci]`) |
 | `main` | `6693e6ad…` — inchangée, aucun commit de cette passe |
 | PR ouvertes | **0** (`GITHUB_LIST_PULL_REQUESTS`, état `all`) |
 | Worktree | propre, hors `artifacts/` non suivi (préexistant) |
 | Force push / reset | aucun |
 
-Derniers commits : `a225d8a` (code, cette passe), `5ed34dc`, `b2b2d57`,
-`25b93a1`, `3e91ab8`, `362c4fb`, `47cf417`, `c79ca7e`, `3774b74` (candidat
-applicatif), `24bc878`.
+Derniers commits : `531b599` (code), `b9ff7a1`, `ada87f2`, `80de98b` (docs),
+`a225d8a` (code), `5ed34dc`, `b2b2d57`, `25b93a1`, `3e91ab8`, `362c4fb`,
+`47cf417`, `c79ca7e`, `3774b74` (candidat applicatif précédent), `24bc878`.
 
 ## 2. HEAD et commit de code
 
@@ -39,16 +40,19 @@ La chaîne d'identité est vérifiable sans supposition :
 | Code applicatif candidat précédent | `3774b74` — `git diff 3774b74..5ed34dc -- src public index.html vite.config.ts package.json vercel.json convex.config.ts convex.json eslint.config.js tsconfig*.json postcss.config.cjs components.json` : **vide** |
 | Preview qui l'a servi | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4` (`gitSource.sha = 3774b74…`) |
 | Preview de la veille | `dpl_7PVcfpo6zf8bi57CAn4L8h5u5vqy`, `gitSource.sha = 5ed34dc…`, alias de branche |
-| Nouvelle Preview de cette passe | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, `gitSource.sha = a225d8a…`, **READY**, alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, URL immuable `kilingo-om2qvlysj-g-c35c.vercel.app` |
-| Workflow `preview-e2e` | job du run #77 : `head_sha = a225d8a…`, étape 2 « Checkout du commit réellement déployé » **success** |
+| Preview intermédiaire | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, `gitSource.sha = a225d8a…`, READY |
+| **Preview finale** | `dpl_ComkrdTA3v12DMnkQsbWAXRMomm3`, `gitSource.sha = 531b599…`, **READY**, alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, URL immuable `kilingo-99pss195t-g-c35c.vercel.app` |
+| Workflow `preview-e2e` | job du run #77 (`a225d8a`) : `head_sha` = SHA déployé, étape 2 « Checkout du commit réellement déployé » **success** ; run suivant sur `531b599` même signature |
 
-La Preview `dpl_8oojZ…` est construite depuis Git (`source: "git"`, pas de CLI,
-pas de worktree sale) à partir de `a225d8a`, et c'est ce commit qui a été
-testé localement puis rejoué sur la Preview (§6, §7).
+Les Previews `dpl_8oojZ…` (`a225d8a`) et `dpl_Comkrd…` (`531b599`) sont
+construites depuis Git (`source: "git"`, `gitSource.sha` = SHA poussé, pas de
+CLI, pas de worktree sale). Le candidat final `531b599` a été testé localement
+puis rejoué sur sa Preview (§6, §7) : même code des deux côtés.
 
 ## 3. Changements effectués
 
-Six fichiers applicatifs (`147 +`, `101 −`), aucun secret, aucune dépendance :
+Huit fichiers applicatifs sur deux commits (`a225d8a` : 6 fichiers ; `531b599` :
+4 fichiers dont 2 nouveaux), aucun secret, aucune dépendance :
 
 | Fichier | Changement | Défaut réel corrigé |
 |---|---|---|
@@ -57,7 +61,8 @@ Six fichiers applicatifs (`147 +`, `101 −`), aucun secret, aucune dépendance 
 | `src/hooks/useInstallPrompt.ts` | Lecture initiale paresseuse de `localStorage`/`matchMedia`. | Deux `setState` de synchronisation au montage. |
 | `src/components/three/HeroBackdrop.tsx` | `useSyncExternalStore` (serveur `false`, client `true`). | Rendu en cascade au montage. |
 | `src/components/learner/InviteView.tsx` | QR estampillé par son lien, `qrUrl` dérivé. | QR de l'ancien lien potentiellement affiché. |
-| `src/components/learner/ShareModal.tsx` | Résultat par ouverture, `loading` dérivé, reset dans le gestionnaire d'ouverture. | `loading` recopié par effet. |
+| `src/components/learner/ShareModal.tsx` | Résultat par ouverture, `loading` dérivé, **reset pendant le rendu à toute réouverture**, y compris pilotée par l'état du parent. | `loading` recopié par effet ; puis, en réouverture externe, l'ancienne image restait affichée au lieu du squelette. |
+| `src/lib/keyedAnswer.ts` + `tests/keyedAnswer.test.ts` (nouveaux) | Dérivation pure clé → valeur / attente, 6 tests A→B. | Une réponse d'une autre requête n'était verrouillée par aucun test : le correctif de définition périmée reposait sur la seule revue. |
 
 Lint : **55 → 47 erreurs** (28 `set-state-in-effect` + 19 `immutability`
 justifiées), **aucune règle désactivée, aucun `eslint-disable` ajouté**.
@@ -90,6 +95,8 @@ Aucun merge, aucun force push.
 |---|---|---|---|
 | `verify` #108 | `a225d8a` | **success** (les deux jobs) | workflow observé terminé vers 21:07:50 UTC ; job `verify` : invariants, seeds, typecheck, 873 tests, build tous **success** (21 s de tests, 29 s de build, horodatages du job) |
 | `preview-e2e` #77 | `a225d8a` | **failure** | étapes 1–7 **success** (secrets 4/4 présents), étape 8 **failure** (9 s), étape 9 **failure** (92 s), résumé success |
+| `verify` #109 | `531b599` | **success** (les deux jobs) | observé terminé à 21:44:46 UTC ; `47922823114` |
+| `preview-e2e` #81 | `531b599` | **failure** | étape 7 (secrets 4/4) **success**, étape 8 **failure**, étape 9 **failure**, résumé success — même signature que #77 |
 | `preview-e2e` #76 | `5ed34dc` | **failure** | même signature : étapes 8 et 9 en échec |
 
 **Cause des deux échecs `preview-e2e`, établie par réexécution identique :**
@@ -111,8 +118,9 @@ Aucun merge, aucun force push.
 | Test | Commande | Résultat |
 |---|---|---|
 | Typecheck | `npx tsc -b --noEmit` | **PASS** exit 0 |
-| Tests unitaires/intégration | `bun test` | **PASS** 872 pass / 1 skip / 0 fail (59 fichiers, 20,9 s) |
+| Tests unitaires/intégration | `bun test` | **PASS** 878 pass / 1 skip / 0 fail (60 fichiers, 20,3 s) |
 | Tests Atlas ciblés | `bun test tests/atlas*.test.ts` | **PASS** 77 pass / 0 fail |
+| Dérivation clé/réponse | `bun test tests/keyedAnswer.test.ts` | **PASS** 6 pass / 0 fail |
 | Build Production (endpoint Production seul) | `VITE_CONVEX_URL=https://formal-vulture-518.convex.cloud` (sans `.env.local`) | **PASS** exit 0, 11,9 s |
 | Hôtes du bundle Production | `grep` sur `dist/` | **PASS** 6 × `formal-vulture-518.convex.cloud`, **0** hôte Development, `happy-otter-123` = exemple du message d'erreur de `convex` |
 | Lint | `npx eslint .` | **FAIL assumé** 47 erreurs / 44 avertissements, toutes inventoriées |
@@ -131,15 +139,15 @@ réel.
 |---|---|---|
 | Cache froid utilisable | `atlasBudget` : « cache froid → une seule requête, résultat mémorisé » ; le premier appel n'est pas dupliqué | **PASS** (une requête, pas de mesure de latence isolée) |
 | Cache chaud rapide | `atlasBudget` : « la deuxième résolution ne fait AUCUNE requête » | **PASS** |
-| Recherches successives sans résultat périmé | e2e hébergé « recherches successives : la réponse de l'ancienne requête n'écrase pas la nouvelle » + dérivation par clé dans `Atlas.tsx` | **PASS** sur la Preview `a225d8a` |
+| Recherches successives sans résultat périmé | e2e hébergé « recherches successives : la réponse de l'ancienne requête n'écrase pas la nouvelle » + dérivation par clé (`keyedAnswer`, 6 tests) | **PASS** sur les Previews `a225d8a` et `531b599` |
 | Réponse tardive sans écrasement | e2e « expire à 12 s » (réponse du premier appel après l'expiration), « recherches successives », « changement de langue » | **PASS** (3 scénarios) |
 | Erreurs fournisseurs non cachées comme vides | `providerFaults` 18/18, dont « panne réelle et absence de cache négatif » ; sentinelle `failed` + `Trace.degraded` dans `dynamicDict` | **PASS** |
 | Réponse honnête + bouton de nouvelle tentative | e2e « expire à 12 s » : message « Recherche interrompue après 12 s », bouton « Réessayer », puis **nouvelle** demande observée | **PASS** |
 | Limite d'abandon serveur | §3.1 — aucune annulation réseau revendiquée | **documentée** |
-| Dérivation `dict`/`items` (définition du terme précédent) | revue + typecheck + e2e de la couche dynamique ; **aucun test unitaire dédié A→B** | **réserve déclarée** |
+| Dérivation `dict`/`items` (définition du terme précédent) | `tests/keyedAnswer.test.ts` : même clé → valeur ; autre clé → rien + attente ; réponse tardive ; réponse nulle ; désactivé | **PASS** (6 tests) |
 
 Les 6 scénarios du minuteur Atlas et les 3 scénarios Atlas hébergés font
-partie des 15 tests réussis sur la Preview `a225d8a`.
+partie des 15 tests réussis sur la Preview `531b599`.
 
 ### 6.2 Shadow / ASR — ce qui est prouvé, ce qui ne l'est pas
 
@@ -165,13 +173,13 @@ Aucune transcription vocale réelle n'a été produite par cette passe.
 
 ### 6.3 Réserves déclarées
 
-- `dict`/`items` (définition du terme précédent) : corrigé et vérifié par
-  revue, typecheck et e2e de la couche dynamique, mais **aucun test unitaire
-  dédié A→B** ; la réserve est reconnue, pas masquée.
+Les deux réserves de l'audit 3 sont fermées : le contrat A→B a six tests
+(`keyedAnswer`), et `ShareModal` repart du squelette à toute réouverture. Il
+reste :
+
 - `ShareModal` : le générateur est une fonction passée par le parent ; un
   re-rendu du parent relance la génération (comportement antérieur au
-  candidat). Cette passe réduit les rendus (résultat par ouverture) mais ne
-  supprime pas la régénération ; non exercé au navigateur.
+  candidat, non exercé au navigateur).
 - Chemin « terme présent en base » (aucun appel dynamique) : garanti par
   `dynEligible` (`localRowsKey !== "empty"` → `idle`) et couvert par les
   scénarios Atlas hébergés, sans assertion dédiée sur le nombre d'appels.
@@ -180,12 +188,13 @@ Aucune transcription vocale réelle n'a été produite par cette passe.
 
 | Élément | Valeur |
 |---|---|
-| Déploiement | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, **READY**, `readySubstate: STAGED` |
-| SHA construit | `a225d8a58f52c38afd170f8ba59ff720b3949e5d` |
+| Déploiement | `dpl_ComkrdTA3v12DMnkQsbWAXRMomm3`, **READY**, `readySubstate: STAGED` |
+| SHA construit | `531b599884aedcd1522adc1d2fd4e22c5c8a769d` |
 | Alias de branche | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` (HTTP 200 avec bypass) |
 | Backend du bundle servi | `whimsical-kookabura-560.eu-west-1.convex.cloud` uniquement (aucun hôte Production) |
-| Recette API hébergée | **15 PASS / 0 FAIL / 1 SKIP**, exit 3 (OTP) |
-| Suite navigateur | **15 réussis / 1 échec** (OTP), 1,6 min |
+| Recette API hébergée | **15 PASS / 0 FAIL / 1 SKIP**, exit 3 (OTP) — rejouée sur `531b599` |
+| Backend Development servi | `20261207T190828Z-06e9c05e2a82`, 6 601 fiches / 30 langues (version redéployée depuis la passe précédente ; même dataset) |
+| Suite navigateur | **15 réussis / 1 échec** (OTP), 1,6 min — rejouée sur `531b599` (asset `index-BkfFb8Qa.js`), y compris les 6 scénarios du minuteur et les 3 scénarios Atlas hébergés |
 | Protection | SSO actif + bypass d'automatisation ; non désactivé |
 
 ## 8. Vercel Production
@@ -413,7 +422,7 @@ ni mot de passe mail.tm).
 
 | Critère | Statut |
 |---|---|
-| Code actuel identifié | **PASS** (`a225d8a`, Preview `dpl_8oojZ…`, CI liée au même SHA) |
+| Code actuel identifié | **PASS** (`531b599`, Preview `dpl_Comkrd…`, CI liée au même SHA) |
 | CI applicative verte | **PASS** (`verify` #108, deux jobs) |
 | Tests obligatoires verts | **PASS** (872/1/0, build, audits à 0) |
 | Audits propres | **FAIL assumé** (47 erreurs lint inventoriées) |
