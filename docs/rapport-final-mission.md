@@ -44,7 +44,7 @@ La chaîne d'identité est vérifiable sans supposition :
 | Preview de la veille | `dpl_7PVcfpo6zf8bi57CAn4L8h5u5vqy`, `gitSource.sha = 5ed34dc…`, alias de branche |
 | Preview intermédiaire | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, `gitSource.sha = a225d8a…`, READY |
 | **Preview du code candidat** | `dpl_ComkrdTA3v12DMnkQsbWAXRMomm3`, `gitSource.sha = 531b599…`, **READY**, alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, URL immuable `kilingo-99pss195t-g-c35c.vercel.app` |
-| Preview du commit documentaire | `dpl_EpKscPvVWBWEDKWjuemqZfV2mYi7`, `gitSource.sha = d637bb3…`, READY — code applicatif identique à `531b599` (le `[skip ci]` ne bloque pas Vercel, seulement GitHub Actions) |
+| Preview du commit documentaire | `dpl_EpKscPvVWBWEDKWjuemqZfV2mYi7`, `gitSource.sha = d637bb3…`, READY — code applicatif identique à `531b599`. Le `[skip ci]` ne bloque pas Vercel ; `preview-e2e`, déclenché par `deployment_status`, s'exécute donc aussi sur les commits documentaires, alors que `verify` (sur `push`) est sauté |
 | Workflow `preview-e2e` | job du run #77 (`a225d8a`) : `head_sha` = SHA déployé, étape 2 « Checkout du commit réellement déployé » **success** ; run suivant sur `531b599` même signature |
 
 Les Previews `dpl_8oojZ…` (`a225d8a`) et `dpl_Comkrd…` (`531b599`) sont
@@ -443,7 +443,7 @@ Empreinte de la clé active : `a36f9749f5e6` ; portée réelle
    suppression ; aucune suppression n'a été tentée.
 7. **Après 1 et 2** — relancer `preview-e2e` : les étapes API et navigateur
    doivent toutes deux passer avant tout GO.
-8. **Pull Request** — choisir entre l'arbre de publication propre (372
+8. **Pull Request** — choisir entre l'arbre de publication propre (378
    chemins) et la PR de toute la branche (442 chemins) ; manifeste complet et
    commandes dans `docs/manifeste-livraison.md`. Aucune PR n'est ouverte.
 
@@ -474,7 +474,7 @@ données, aucun DNS, aucun SSO, aucun secret n'a été modifié par cette passe.
 
 ## Annexes
 
-- `docs/manifeste-livraison.md` — 442 chemins classés, 372 livrés / 70 archivés,
+- `docs/manifeste-livraison.md` — 442 chemins classés, 378 livrés / 64 archivés,
   plan de PR et recherche de secrets.
 - `docs/inventaire-backend-candidat.md` — inventaire Development réel (299
   fonctions), schéma (54 tables, 97 index, +2 additifs), protocole de

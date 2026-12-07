@@ -6,7 +6,7 @@
 
 ## 1. Méthode et écart avec l'inspection GitHub
 
-L'inspection GitHub annonçait « environ 300 chemins » : l'API de comparaison **tronque à 300 fichiers**. Le diff Git local, seule source complète, en compte **442** (dont 3 documents ajoutés par la passe de clôture). La répartition réelle diffère donc de celle annoncée :
+L'inspection GitHub annonçait « environ 300 chemins » : l'API de comparaison **tronque à 300 fichiers**. Le diff Git local, seule source complète, en compte **442**. Répartition réelle :
 
 | Dossier | Chemins | Dont livrés |
 |---|---:|---:|
@@ -19,11 +19,11 @@ L'inspection GitHub annonçait « environ 300 chemins » : l'API de comparaison 
 | `asr-worker` | 5 | 5 |
 | `scripts` | 14 | 14 |
 | `_tmp` | 1 | 0 |
-| `(racine)` | 17 | 11 |
+| `(racine)` | 17 | 17 |
 
-Aucun chemin n'est supprimé par la branche : la livraison est **purement additive ou modificative**, aucun fichier de `main` ne disparaît.
+Aucun chemin n'est supprimé : la livraison est **additive ou modificative**.
 
-**Reproduction :** `git fetch origin main` puis `git diff --name-status origin/main...HEAD` ; classement par préfixe de chemin selon §2. Les compteurs et les totaux sont recalculés depuis ce diff, jamais saisis à la main.
+**Reproduction :** `git fetch origin main` puis `git diff --name-status origin/main...HEAD` ; classement par préfixe selon §2. Les compteurs sont recalculés depuis ce diff, jamais saisis à la main.
 
 ## 2. Décision de livraison
 
@@ -40,12 +40,12 @@ Aucun chemin n'est supprimé par la branche : la livraison est **purement additi
 | Assets publics | 3 | **LIVRER** | Icône, manifeste, service worker |
 | Configuration | 11 | **LIVRER** | Build, lockfiles, lint, Vercel |
 | Captures (preuves) | 24 | **LIVRER** | Preuves visuelles référencées par la documentation |
+| Rapports historiques | 6 | **LIVRER** | Référencés par le workflow preview-e2e |
 | Corpus d'audit | 63 | **ARCHIVER** (hors PR) | Données d'audit, non exécutées, doublons de source |
-| Rapports historiques | 6 | **ARCHIVER** (hors PR) | Historique de passe, à la racine |
 | Temporaire | 1 | **ARCHIVER** (hors PR) | Fichier de travail |
-| **Total** | **442** | **372 livrés / 70 archivés** | |
+| **Total** | **442** | **378 livrés / 64 archivés** | |
 
-Les 70 chemins archivés **ne sont pas supprimés** : ils restent sur la branche de travail et dans son historique. Ils ne doivent pas entrer dans l'arbre de publication (voir §6). `_tmp/audit-seeds.ts` existe déjà dans `main` (modifié par la branche) : l'exclure laisse simplement la version de `main`.
+Les 64 chemins archivés ne sont pas supprimés : ils restent sur la branche. `audit-quality-shield/` (63) et `_tmp/audit-seeds.ts` (déjà suivi par `main`, M) n'entrent pas dans l'arbre de publication. Les rapports racine, eux, sont **livrés** car `preview-e2e.yml` les référence.
 
 ## 3. Chemins livrés
 
@@ -476,6 +476,17 @@ Les 70 chemins archivés **ne sont pas supprimés** : ils restent sur la branche
 | `docs/captures/shadow-tablet-768.png` | A | Capture d'écran — preuve référencée par docs/ |
 | `docs/captures/shadow-transcript-390.png` | A | Capture d'écran — preuve référencée par docs/ |
 
+### Rapports historiques (6)
+
+| Chemin | État | Note |
+|---|---|---|
+| `RAPPORT-P0.3.10.md` | A | Rapport historique — référencé par preview-e2e.yml |
+| `RAPPORT-P0.3.11.md` | A | Rapport historique — référencé par preview-e2e.yml |
+| `RAPPORT-P0.3.12.md` | A | Rapport historique — référencé par preview-e2e.yml |
+| `RAPPORT-P0.3.13.md` | A | Rapport historique — référencé par preview-e2e.yml |
+| `RAPPORT-P0.3.14.md` | A | Rapport historique — référencé par preview-e2e.yml |
+| `RAPPORT-P0.3.9.md` | A | Rapport historique — référencé par preview-e2e.yml |
+
 ## 4. Chemins archivés (hors PR)
 
 ### Corpus d'audit (63)
@@ -546,17 +557,6 @@ Les 70 chemins archivés **ne sont pas supprimés** : ils restent sur la branche
 | `audit-quality-shield/tl-canonique.json` | A | Corpus/rapport d'audit |
 | `audit-quality-shield/verifie-bouclier.mjs` | A | Corpus/rapport d'audit |
 
-### Rapports historiques (6)
-
-| Chemin | État | Note |
-|---|---|---|
-| `RAPPORT-P0.3.10.md` | A | Rapport historique racine |
-| `RAPPORT-P0.3.11.md` | A | Rapport historique racine |
-| `RAPPORT-P0.3.12.md` | A | Rapport historique racine |
-| `RAPPORT-P0.3.13.md` | A | Rapport historique racine |
-| `RAPPORT-P0.3.14.md` | A | Rapport historique racine |
-| `RAPPORT-P0.3.9.md` | A | Rapport historique racine |
-
 ### Temporaire (1)
 
 | Chemin | État | Note |
@@ -567,44 +567,42 @@ Les 70 chemins archivés **ne sont pas supprimés** : ils restent sur la branche
 
 ### `_tmp/audit-seeds.ts`
 
-Script TypeScript qui **lit** `src/convex` et compte les fiches par langue (analyse de source, aucune connexion). Aucun secret, aucune adresse e-mail. Il est déjà suivi par `main` et la branche ne fait que le modifier (1 insertion, 2 suppressions) ; il n'est importé ni par l'application, ni par les tests, ni par la CI (`grep _tmp/` : 0 référence). **Exclu de l'arbre de publication** : la version de `main` y reste.
+Script qui **lit** `src/convex` et compte les fiches par langue (aucune connexion). Aucun secret. Déjà suivi par `main`, modifié par la branche (+1/−2), il n'est importé ni par l'application, ni par les tests, ni par la CI (`grep _tmp/` : 0 référence). **Exclu** : la version de `main` reste.
 
 ### `audit-quality-shield/` (63 fichiers, 2,6 Mo)
 
-- Rapports, CSV de classification (jusqu'à 1,1 Mo), JSON de synthèse, scripts `.mjs` et **deux instantanés de sources** (`snapshot-avant/slangSeedEnrichmentFa.ts`, `avant/slangSeedEnrichmentTl.ts`).
-- Aucune référence d'exécution : `src/lib/pedagogicalContext.ts` et `tests/lotPiloteTl.test.ts` le citent **en commentaire** ; le test compare à `tests/fixtures/slangSeedEnrichmentTl.before-pilot.ts`, livré.
-- Risque : les instantanés `avant/` sont des **doublons de la source de vérité**, les CSV des sorties d'analyse. **Archivé** hors arbre de publication, conservé sur la branche.
+Rapports, CSV (jusqu'à 1,1 Mo), JSON, scripts `.mjs` et deux instantanés de sources (`snapshot-avant`, `avant/`). Aucune référence d'exécution : `src/lib/pedagogicalContext.ts` et `tests/lotPiloteTl.test.ts` les citent **en commentaire** ; le test compare à `tests/fixtures/slangSeedEnrichmentTl.before-pilot.ts`, livré. Les instantanés sont des doublons de la source de vérité. **Archivé** hors arbre de publication.
 
-### Rapports historiques à la racine (6)
+### Rapports historiques racine (6) — livrés
 
-`RAPPORT-P0.3.9.md` à `P0.3.14.md` : traçabilité des passes, hors runtime. **Archivés** ; le rapport final est dans `docs/`.
+`RAPPORT-P0.3.9.md` à `P0.3.14.md` : `.github/workflows/preview-e2e.yml` cite `RAPPORT-P0.3.11.md` ; les exclure laisserait une référence morte dans l'arbre de publication. Ils sont donc **livrés**, cohérents avec leur statut historique.
 
 ### Captures (24 PNG, 3,8 Mo) — livrées
 
-Référencées **38 fois** par la documentation livrée (`docs/p034-shadow-refonte.md`, ce manifeste). Les exclure casserait ces liens : elles sont donc livrées. Elles ne contiennent ni secret ni donnée personnelle.
+Référencées 38 fois par la documentation livrée (`docs/p034-shadow-refonte.md`, ce manifeste) : les exclure casserait ces liens. Ni secret ni donnée personnelle.
 
 ### Fichiers générés et données
 
-- `src/convex/_generated/api.d.ts` : **livré** — le code importe `@/convex/_generated/api`.
-- `src/lib/i18n.*.ts` : données source (traductions), livrées.
-- Fixtures audio `tests/fixtures/*.wav` (2,2 Mo) : livrées, nécessaires aux tests.
+- `src/convex/_generated/api.d.ts` : livré (le code importe `@/convex/_generated/api`).
+- `src/lib/i18n.*.ts` : données source, livrées.
+- Fixtures audio `tests/fixtures/*.wav` (2,2 Mo) : livrées.
 - CSV/JSON d'audit : archivés.
 
 ### Recherche de secrets (sans révéler aucune valeur)
 
-- Fichiers suivis contenant une **clé réelle** : **0**. Un JWT **factice** existe dans `tests/convexSecurity.integration.test.ts` (il vérifie qu'il ne fuitte pas dans les messages) : ce n'est pas un secret.
-- Historique : 2 commits contiennent le fragment `eyJ2MiI6` (`4693586` ajout de `convex-daily-challenge-recovery.md`, `5493cf4` retrait). Fragment **tronqué** (`eyJ2MiI6…`, 11 caractères) : aucune clé complète.
-- 261 fichiers ajoutés scannés : 0 clé réelle ; 3 occurrences = un placeholder (`docs/deploiement-production.md`) et deux fausses valeurs de test (`tests/convexSecurity.integration.test.ts`).
-- `.env.local` ignoré (`.gitignore:1`) ; aucune valeur d'environnement suivie.
+- Fichiers suivis contenant une **clé réelle** : **0**. Un JWT **factice** existe dans `tests/convexSecurity.integration.test.ts` (il vérifie qu'il ne fuitte pas) : ce n'est pas un secret.
+- Historique : 2 commits contiennent le fragment tronqué `eyJ2MiI6…` (11 caractères), dans `convex-daily-challenge-recovery.md` (ajouté puis retiré) — aucune clé complète.
+- 261 fichiers ajoutés scannés : 0 clé réelle ; 3 occurrences = 1 placeholder et 2 fausses valeurs de test.
+- `.env.local` ignoré ; aucune valeur d'environnement suivie.
 
 ## 6. Plan de Pull Request (non exécuté)
 
-**État :** aucune PR ouverte ; `main` = `6693e6a`, branche = 119 commits mesurés / 442 chemins. Les critères GO ne sont pas réunis (§20 du rapport final), donc **aucune PR n'est ouverte maintenant**.
+**État :** aucune PR ouverte ; `main` = `6693e6a`, branche = 119 commits mesurés / 442 chemins. Les critères GO ne sont pas réunis (§20 du rapport final) : **aucune PR n'est ouverte**.
 
 | Option | Contenu | Avantage | Inconvénient |
 |---|---|---|---|
-| **A — arbre de publication propre (recommandée)** | Branche `release/p034` depuis `main`, puis `git checkout work/p034-shadow-privacy -- <372 chemins livrés>` et un commit de release | PR lisible, 442 → 372 fichiers, aucun corpus d'audit publié | L'historique fin des 117 commits n'entre pas dans `main` ; il reste sur la branche |
-| B — PR de toute la branche | PR `work/p034-shadow-privacy` → `main` | Historique complet conservé | Publie 70 fichiers d'audit/reports, revue plus lourde |
+| **A — arbre de publication propre (recommandée)** | Branche `release/p034` depuis `main`, puis `git checkout work/p034-shadow-privacy -- <378 chemins livrés>` | PR lisible, 442 → 378 fichiers, aucun corpus d'audit publié | L'historique fin des 119 commits n'entre pas dans `main` ; il reste sur la branche |
+| B — PR de toute la branche | PR `work/p034-shadow-privacy` → `main` | Historique complet conservé | Publie 64 fichiers d'audit/travail, revue plus lourde |
 
 Commandes de l'option A (à n'exécuter qu'après GO et autorisation) :
 
@@ -612,16 +610,16 @@ Commandes de l'option A (à n'exécuter qu'après GO et autorisation) :
 git switch -c release/p034 origin/main
 git checkout work/p034-shadow-privacy -- \
   src tests .github public asr-worker scripts docs \
-  package.json package-lock.json bun.lock vercel.json \
+  RAPPORT-P0.3.*.md package.json package-lock.json bun.lock vercel.json \
   eslint.config.js index.html .gitignore .npmrc \
   playwright.local.config.ts playwright.media.config.ts playwright.preview.config.ts
-git status --short          # doit montrer exactement les 372 chemins livrés
+git status --short          # doit montrer exactement les 378 chemins livrés
 git commit -m "release: P0.3 Shadow, Atlas et durcissement"
 git push -u origin release/p034
 ```
 
-Attention : `docs` inclut `docs/captures` (livrées) mais **pas** les rapports racine ni `audit-quality-shield`. Vérifier avec `git status` avant de committer.
+Vérifier avec `git status` : ni `audit-quality-shield/`, ni `_tmp/` ne doivent apparaître.
 
-Puis PR `release/p034` → `main` avec, dans le corps : le SHA de code testé, les runs CI, la Preview, ce manifeste, et la mention explicite du NO-GO tant que OTP/sauvegarde/DNS ne sont pas levés.
+Puis PR `release/p034` → `main` avec : SHA de code testé, runs CI, Preview, ce manifeste, et le NO-GO tant que OTP/sauvegarde/DNS ne sont pas levés.
 
 **Contrôles avant ouverture :** diff sans suppression ; `git grep` de secrets vide ; lockfiles cohérents (`npm ci`) ; build Production sans hôte Development ; 878 tests verts ; `verify` vert sur le SHA candidat.
