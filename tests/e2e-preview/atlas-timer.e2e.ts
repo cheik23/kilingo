@@ -71,14 +71,18 @@ async function waitHeld(
   await expect.poll(() => kit.held.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(count);
 }
 
-test("réponse avant expiration : définition affichée, aucun message d'expiration", async ({
+test("réponse avant expiration : état terminé, aucun message d'expiration", async ({
   page,
   kit,
 }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Avant${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
   await search(page, "flabbergasted");
 
   await waitActions(kit, 1);
@@ -87,7 +91,7 @@ test("réponse avant expiration : définition affichée, aucun message d'expirat
 
   await page.clock.fastForward(5_000);
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
 
   await expectDyn(page, "done");
   await expect(page.getByText(TIMEOUT_TEXT)).toHaveCount(0);
@@ -99,8 +103,12 @@ test("expire à 12 s : message honnête, Réessayer, réponse ancienne ignorée"
 }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Expire${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
   await search(page, "flabbergasted");
 
   await waitActions(kit, 1);
@@ -121,7 +129,7 @@ test("expire à 12 s : message honnête, Réessayer, réponse ancienne ignorée"
   // La réponse du premier appel arrive après coup : elle ne doit pas écraser
   // l'état d'expiration affiché.
   kit.releaseOne();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await page.waitForTimeout(500);
   await expect(page.getByTestId(TIMEOUT)).toBeVisible();
   await expectDyn(page, "timeout");
@@ -134,22 +142,26 @@ test("expire à 12 s : message honnête, Réessayer, réponse ancienne ignorée"
   await expectDyn(page, "loading");
   await waitHeld(kit, 1);
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await expectDyn(page, "done");
 });
 
 test("réponse juste avant la limite (11,9 s) : acceptée", async ({ page, kit }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Limite${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
   await search(page, "gyatt");
 
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
   await page.clock.fastForward(11_900);
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
 
   await expectDyn(page, "done");
   await expect(page.getByText(TIMEOUT_TEXT)).toHaveCount(0);
@@ -161,8 +173,12 @@ test("recherches successives : la réponse de l'ancienne requête n'écrase pas 
 }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Suite${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
 
   await search(page, "flabbergasted");
   await waitActions(kit, 1);
@@ -174,7 +190,7 @@ test("recherches successives : la réponse de l'ancienne requête n'écrase pas 
 
   // Ancienne réponse : ignorée, le composant a annulé son effet.
   kit.releaseOne();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await page.waitForTimeout(500);
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
   await expectDyn(page, "loading");
@@ -182,7 +198,7 @@ test("recherches successives : la réponse de l'ancienne requête n'écrase pas 
   // Nouvelle réponse : affichée.
   kit.hold = false;
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await expectDyn(page, "done");
 });
 
@@ -192,8 +208,12 @@ test("quitter Atlas pendant une recherche : réponse tardive sans effet", async 
 }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Quitte${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
   await search(page, "flabbergasted");
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
@@ -204,7 +224,7 @@ test("quitter Atlas pendant une recherche : réponse tardive sans effet", async 
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 30_000 });
   await page.waitForTimeout(500);
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await page.waitForTimeout(500);
 
   expect(kit.pageErrors).toEqual([]);
@@ -225,8 +245,12 @@ test("changement de langue pendant une recherche : ancienne réponse ignorée, n
 }) => {
   test.setTimeout(180_000);
   await openAtlas(page, `Langue${Date.now().toString(36).slice(-4)}`);
+  /* Gel de l'horloge : petite marge dans le futur, car `install()` laisse
+     l'horloge avancer entre l'appel et `pauseAt` (sinon « fast-forward to the
+     past » intermittent). */
+  const frozen = Date.now() + 5_000;
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(frozen);
 
   await search(page, "flabbergasted");
   await waitActions(kit, 1);
@@ -242,13 +266,13 @@ test("changement de langue pendant une recherche : ancienne réponse ignorée, n
 
   // Ancienne réponse (fr) : ignorée.
   kit.releaseOne();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await page.waitForTimeout(500);
   await expectDyn(page, "loading");
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
 
   kit.hold = false;
   kit.release();
-  await page.clock.runFor(100);
+  await page.clock.runFor(1);
   await expectDyn(page, "done");
 });
