@@ -1347,8 +1347,8 @@ lint restant, et constate les blocages externes inchangés.
 |---|---|
 | HEAD au début de la passe | `97bbf51` |
 | Code applicatif de cette passe | `24bc878` puis `3774b74` |
-| Tests et outillage seuls | `c79ca7e` (aucun fichier applicatif) |
-| Documentation | `47cf417` `[skip ci]` |
+| Tests et outillage seuls | `c79ca7e`, `362c4fb` (gel d'horloge), `25b93a1` (contenu dynamique) — aucun fichier applicatif |
+| Documentation | `47cf417`, `3e91ab8`, puis le commit de cette mise à jour `[skip ci]` |
 | Preview de référence | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4`, `READY`, SHA `3774b74` (l'alias a depuis servi les builds de `c79ca7e`/`47cf417`, application identique) |
 | Alias de branche | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` |
 | Backend Development | `whimsical-kookabura-560` (fonctions redéployées le 7/12 à 15:09 UTC) |
@@ -1360,10 +1360,10 @@ est identique côté application. Aucun fichier applicatif n'a changé après
 la dernière Preview `READY` citée. Les commits documentaires ne sont pas
 comptés comme builds.
 
-La CI `verify` du SHA `c79ca7e` (même code applicatif que `3774b74`) est
-**verte** : jobs « verify » et « Responsive, mobile émulé et PWA » en succès.
-Les runs verts antérieurs sur `742080a`/`d7a20b8` ne couvraient pas cette
-passe ; celui-ci la couvre.
+La CI du SHA `25b93a1` (dernier commit de tests, même code applicatif que
+`3774b74`) est **verte** : jobs « verify » et « Responsive, mobile émulé et
+PWA » en succès. Les runs verts antérieurs sur `742080a`/`d7a20b8` ne
+couvraient pas cette passe ; celui-ci la couvre.
 
 ### S.2 Minuteur Atlas de 12 secondes — test navigateur réel
 
@@ -1374,12 +1374,13 @@ le vrai WebSocket Convex transporter l'action `dynamicDict:lookupDynamic`
 un fournisseur lent. Aucun protocole n'est fabriqué : la trame retenue est
 celle du backend. L'horloge est gelée (`page.clock.install()` puis `pauseAt` à un instant
 fixe avec 5 s de marge, pour éviter la course « fast-forward to the past »).
-Trois exécutions consécutives de la suite ont donné 6/6 PASS, soit 18
-scénarios réussis sur 18.
+Trois exécutions consécutives ont donné 6/6 PASS (18 scénarios sur 18) ;
+la version finale, qui exige en plus le contenu communautaire rendu, repasse
+6/6.
 
 | Scénario | Résultat |
 |---|---|
-| réponse avant expiration (5 s) → définition, pas de message | PASS (8,9 s) |
+| réponse avant expiration (5 s) → définition communautaire réellement rendue (terme sans fiche locale « asdfghjkl »), pas de message | PASS (7,5 s) |
 | état de recherche visible, puis 11 900 ms sans expiration | PASS |
 | expiration à 12 000 ms → « Recherche interrompue après 12 s » | PASS |
 | bouton « Réessayer » → nouvelle action, ancienne réponse ignorée | PASS (11,3 s) |
@@ -1388,7 +1389,7 @@ scénarios réussis sur 18.
 | quitter Atlas pendant la recherche : réponse tardive sans effet | PASS (10,8 s) |
 | changement de langue cible pendant la recherche : ancienne réponse ignorée | PASS (9,1 s) |
 
-**6/6 PASS** sur le SHA `3774b74`, reproduit **3 fois de suite**. Deux défauts réels ont été trouvés et
+**6/6 PASS** sur le SHA `3774b74` : trois exécutions consécutives après le correctif d'horloge, puis la version finale (assertion de contenu) repasse 6/6. Deux défauts réels ont été trouvés et
 corrigés par ce banc :
 
 1. la fixture délivrait la trame avec `server.send` (vers le backend), qui la
@@ -1455,13 +1456,13 @@ lesquelles un calcul dérivé changerait le comportement. Aucune n'est masquée.
 | `bun test` | 872 pass / 1 skip / 0 fail (59 fichiers) |
 | `npm ci` | 0 |
 | `bun install --frozen-lockfile` | 0 |
-| `npm audit --omit=dev` | 0 vulnérabilité |
+| `npm audit` (complet) | 0 vulnérabilité |
 | `bun audit` | 0 vulnérabilité (574 paquets) |
 | `bun run build` | 0 (16,8 s) |
 | Playwright Atlas hébergé | 3/3 PASS sur `3774b74` |
 | Playwright Shadow (`preview.e2e.ts`) | **bloqué** : connexion OTP refusée, clé Development absente |
 | `verify:preview` local | 15 PASS / 0 FAIL / 1 SKIP, code 3 (OTP) |
-| CI `verify` + `Responsive, mobile émulé et PWA` | **vertes** sur `c79ca7e` (même code applicatif) |
+| CI `verify` + `Responsive, mobile émulé et PWA` | **vertes** sur `25b93a1`, dernier commit de tests (même code applicatif `3774b74`) |
 | CI `preview-e2e` | **rouge** sur `3774b74` et `c79ca7e` : étape API code 3 (OTP) ; étape navigateur code 1, cause exacte non exposée par les logs publics — le même parcours échoue localement à l'OTP |
 
 Le skip unique est le même que les passes précédentes (worker ASR réel) ; il
