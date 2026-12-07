@@ -1,0 +1,320 @@
+# Mission finale Kɪ́LINGO — rapport de résolution coordonnée
+
+**Date :** 7 décembre 2026, 21 h UTC
+**Dépôt :** `cheik23/kilingo` — branche `work/p034-shadow-privacy`
+**Candidat de code de cette passe :** `a225d8a58f52c38afd170f8ba59ff720b3949e5d`
+**Candidat applicatif précédent :** `3774b74` (source identique à la Preview `5ed34dc`)
+**`main` :** `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368` — **non modifiée**
+**Décision : `NO-GO`.** Aucune PR, aucun merge, aucun déploiement Production,
+aucune écriture Convex Production, aucun DNS modifié.
+
+> Légende : **PASS** = exécuté et observé ; **FAIL** = exécuté et en échec ;
+> **BLOCKED** = dépendance externe absente ; **NOT TESTED** = aucune preuve.
+> Un test ignoré n'est jamais compté comme réussi.
+
+---
+
+## 1. État GitHub
+
+| Élément | Valeur |
+|---|---|
+| Dépôt | `cheik23/kilingo` (public) |
+| Branche de travail | `work/p034-shadow-privacy` |
+| HEAD local = distant | `a225d8a58f52c38afd170f8ba59ff720b3949e5d` |
+| `main` | `6693e6ad…` — inchangée, aucun commit de cette passe |
+| PR ouvertes | **0** (`GITHUB_LIST_PULL_REQUESTS`, état `all`) |
+| Worktree | propre, hors `artifacts/` non suivi (préexistant) |
+| Force push / reset | aucun |
+
+Derniers commits : `a225d8a` (code, cette passe), `5ed34dc`, `b2b2d57`,
+`25b93a1`, `3e91ab8`, `362c4fb`, `47cf417`, `c79ca7e`, `3774b74` (candidat
+applicatif), `24bc878`.
+
+## 2. HEAD et commit de code
+
+La chaîne d'identité est vérifiable sans supposition :
+
+| Maillon | Preuve |
+|---|---|
+| Code applicatif candidat précédent | `3774b74` — `git diff 3774b74..5ed34dc -- src public index.html vite.config.ts package.json vercel.json convex.config.ts convex.json eslint.config.js tsconfig*.json postcss.config.cjs components.json` : **vide** |
+| Preview qui l'a servi | `dpl_2EfWbswyzr2i6tKiDbv8gLay1vx4` (`gitSource.sha = 3774b74…`) |
+| Preview de la veille | `dpl_7PVcfpo6zf8bi57CAn4L8h5u5vqy`, `gitSource.sha = 5ed34dc…`, alias de branche |
+| Nouvelle Preview de cette passe | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, `gitSource.sha = a225d8a…`, **READY**, alias `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`, URL immuable `kilingo-om2qvlysj-g-c35c.vercel.app` |
+| Workflow `preview-e2e` | checkout du **même** SHA `a225d8a…` (logs étape 2) |
+
+La Preview `dpl_8oojZ…` est construite depuis Git (`source: "git"`, pas de CLI,
+pas de worktree sale) à partir de `a225d8a`, et c'est ce commit qui a été
+testé localement puis rejoué sur la Preview (§6, §7).
+
+## 3. Changements effectués
+
+Six fichiers applicatifs (`147 +`, `101 −`), aucun secret, aucune dépendance :
+
+| Fichier | Changement | Défaut réel corrigé |
+|---|---|---|
+| `src/components/learner/Atlas.tsx` | Les réponses du dictionnaire, des contenus et de la cascade dynamique sont **estampillées par la clé de leur requête** (terme corrigé, langue cible, tentative) et l'état affiché est **dérivé au rendu**. | La définition et les « Contenus liés » du terme **précédent** restaient affichés pendant le chargement du suivant ; `loading` n'arrivait qu'après un effet. |
+| `src/hooks/useThemeMode.ts` | Thème effectif dérivé ; l'heure n'est lue qu'à l'initialisation et dans le tick d'une minute. | `setTheme` dans un effet, à chaque application : rendu supplémentaire systématique. |
+| `src/hooks/useInstallPrompt.ts` | Lecture initiale paresseuse de `localStorage`/`matchMedia`. | Deux `setState` de synchronisation au montage. |
+| `src/components/three/HeroBackdrop.tsx` | `useSyncExternalStore` (serveur `false`, client `true`). | Rendu en cascade au montage. |
+| `src/components/learner/InviteView.tsx` | QR estampillé par son lien, `qrUrl` dérivé. | QR de l'ancien lien potentiellement affiché. |
+| `src/components/learner/ShareModal.tsx` | Résultat par ouverture, `loading` dérivé, reset dans le gestionnaire d'ouverture. | `loading` recopié par effet. |
+
+Lint : **55 → 47 erreurs** (28 `set-state-in-effect` + 19 `immutability`
+justifiées), **aucune règle désactivée, aucun `eslint-disable` ajouté**.
+Détail par site : [lint-triage-97bbf51.md](lint-triage-97bbf51.md).
+
+Documentation corrigée : ce rapport, le triage lint, et la phrase devenue
+fausse de [deploiement-production.md](deploiement-production.md) §3 (« le
+projet ne possède qu'un seul domaine » — `app.kilingo.com` est désormais
+attaché et vérifié).
+
+## 4. Pull Request
+
+**Aucune PR ouverte.** Les critères GO ne sont pas réunis (§20) et la mission
+interdit d'en ouvrir une « simplement parce qu'un corps de PR est prêt ».
+Aucun merge, aucun force push.
+
+## 5. CI
+
+| Run | SHA | Résultat | Preuve |
+|---|---|---|---|
+| `verify` #108 | `a225d8a` | **success** (les deux jobs) | workflow terminé à 21:07:50 UTC ; job `verify` : invariants, seeds, typecheck, 873 tests, build tous **success** (18 s de tests, 29 s de build) |
+| `preview-e2e` #77 | `a225d8a` | **failure** | étapes 1–7 **success** (secrets 4/4 présents), étape 8 **failure** (9 s), étape 9 **failure** (92 s), résumé success |
+| `preview-e2e` #76 | `5ed34dc` | **failure** | même signature : étapes 8 et 9 en échec |
+
+**Cause des deux échecs `preview-e2e`, établie par réexécution identique :**
+
+- Étape 8 (API) : `verify:preview` sort en **code 3** — 15 PASS / 0 FAIL /
+  1 SKIP, le SKIP étant `auth.otp` (« `FREEBUFF_EMAIL_OTP_API_KEY` absente »).
+- Étape 9 (navigateur) : la **même commande**, sur la **même Preview** et le
+  **même SHA**, donne **15 tests réussis / 1 échec** en 1,6 min ; l'unique
+  échec est le test de connexion OTP, avec le message réel du backend
+  (« Impossible d'envoyer le code. Réessaie dans un instant. »). Les 6
+  scénarios du minuteur Atlas et les 3 scénarios Atlas hébergés passent.
+- Limite honnête : le corps complet des logs du job CI n'est pas lisible avec
+  l'outil disponible (réponse tronquée à son début). L'attribution repose donc
+  sur la réexécution exacte, pas sur la fin du log CI. Aucune autre cause n'est
+  apparue dans cette réexécution.
+
+## 6. Tests
+
+| Test | Commande | Résultat |
+|---|---|---|
+| Typecheck | `npx tsc -b --noEmit` | **PASS** exit 0 |
+| Tests unitaires/intégration | `bun test` | **PASS** 872 pass / 1 skip / 0 fail (59 fichiers, 20,9 s) |
+| Tests Atlas ciblés | `bun test tests/atlas*.test.ts` | **PASS** 77 pass / 0 fail |
+| Build Production (endpoint Production seul) | `VITE_CONVEX_URL=https://formal-vulture-518.convex.cloud` (sans `.env.local`) | **PASS** exit 0, 11,9 s |
+| Hôtes du bundle Production | `grep` sur `dist/` | **PASS** 6 × `formal-vulture-518.convex.cloud`, **0** hôte Development, `happy-otter-123` = exemple du message d'erreur de `convex` |
+| Lint | `npx eslint .` | **FAIL assumé** 47 erreurs / 44 avertissements, toutes inventoriées |
+| Audit npm | `npm audit` | **PASS** 0 vulnérabilité |
+| Audit Bun | `bun audit` | **PASS** 0 vulnérabilité (574 paquets) |
+| `npm ci` | (passe précédente, non rejouée) | **PASS** 499 paquets — lockfile utilisé par Vercel (`vercel.json` : `installCommand: npm ci`) |
+
+Le seul test ignoré reste le worker ASR réel, dont la limite d'environnement
+est documentée (pas de faux succès). Aucun test simulé n'est présenté comme
+réel.
+
+## 7. État Preview
+
+| Élément | Valeur |
+|---|---|
+| Déploiement | `dpl_8oojZgbehtaNqFQFkemrUWgpsY7K`, **READY**, `readySubstate: STAGED` |
+| SHA construit | `a225d8a58f52c38afd170f8ba59ff720b3949e5d` |
+| Alias de branche | `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` (HTTP 200 avec bypass) |
+| Backend du bundle servi | `whimsical-kookabura-560.eu-west-1.convex.cloud` uniquement (aucun hôte Production) |
+| Recette API hébergée | **15 PASS / 0 FAIL / 1 SKIP**, exit 3 (OTP) |
+| Suite navigateur | **15 réussis / 1 échec** (OTP), 1,6 min |
+| Protection | SSO actif + bypass d'automatisation ; non désactivé |
+
+## 8. Vercel Production
+
+| Élément | Valeur observée |
+|---|---|
+| Déploiement actif | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, **READY / PROMOTED** |
+| Source | **CLI**, branche `pwapub`, commit `e9adc878…`, **`gitDirty: 1`** |
+| Lié à Git ? | non : aucun `gitSource` sur ce déploiement |
+| Bundle servi | `https://formal-vulture-518.convex.cloud` (seul hôte configuré ; `.convex.site` absent ; `happy-otter-123` = exemple de message d'erreur) |
+| Déploiement `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a`, READY, **non promu** sur `kilingo-ten` |
+
+La Production reste un artefact CLI non reproductible : elle ne peut pas être
+remplacée par un build Git tant que les critères GO ne sont pas remplis.
+
+## 9. Variables Vercel (noms seuls, aucune valeur)
+
+| Nom | Portée | Constat |
+|---|---|---|
+| `VITE_CONVEX_URL` | Production | présente, **chiffrée** ; valeur non déchiffrée ; le bundle servi confirme `formal-vulture-518` |
+| `VITE_CONVEX_URL` | Preview (générique) | présente, chiffrée (historique) |
+| `VITE_CONVEX_URL` | Preview (`work/p034-shadow-privacy`) | présente, clair : backend Development européen |
+| `ONNXRUNTIME_NODE_INSTALL_CUDA` | Preview (branche) | `skip` (runner sans GPU) |
+| `VITE_CONVEX_SITE_URL` | — | **absente** de Vercel (normal : dérivée de `VITE_CONVEX_URL` par `src/openverse/model.ts`) |
+
+Aucun doublon créé, aucune variable modifiée. **Ne jamais définir
+`VITE_CONVEX_SITE_URL` avec une valeur Development en Production** : si elle
+est un jour ajoutée, elle doit être `https://formal-vulture-518.convex.site`.
+
+## 10. OTP
+
+**BLOCKED.** Le backend Development répond correctement au refus d'un code
+invalide et à l'énumération de comptes, mais l'envoi échoue :
+
+- `verify:preview` → `SKIP auth.otp` : « variable
+  `FREEBUFF_EMAIL_OTP_API_KEY` absente (configuration externe) ».
+- Navigateur → « Impossible d'envoyer le code. Réessaie dans un instant. »
+- Aucun code n'a été fabriqué, aucun compte n'a été créé, aucune API de
+  substitution n'a été mise en place.
+
+## 11. Permissions Convex Development
+
+Déploiement : `whimsical-kookabura-560`.
+
+| Opération | Résultat |
+|---|---|
+| `npx convex dev --once` (déployer les fonctions) | **PASS** — « Convex functions ready » à 20:41:55 UTC |
+| `npx convex env list` | **refusé** : `deployment:env:view` |
+| `npx convex export --path` | **refusé** : `deployment:backups:create` |
+
+La clé disponible est une clé **Development** (`dev:whimsical-kookabura-560`).
+Elle permet de déployer les fonctions, pas de lire ni d'écrire les variables
+d'environnement. Backend Development inchangé : version
+`20261204T222512Z-949806f864d2`, 6 601 fiches, 30 langues.
+
+## 12. Permissions Convex Production
+
+Déploiement : `formal-vulture-518`. **Aucune clé Production disponible.**
+
+| Tentative | Résultat |
+|---|---|
+| `npx convex env list --prod` | « Ignoring `--prod`… using deployment from CONVEX_DEPLOY_KEY » puis refus `deployment:env:view` |
+| `npx convex export --prod --path …` | refus `deployment:backups:create`, aucun fichier créé |
+| `npx convex data --prod` | le drapeau est ignoré : les tables listées sont celles du **Development**, pas un inventaire Production |
+
+Aucun inventaire Production n'a donc été produit, et aucun nombre de fonctions
+Production n'est avancé ici.
+
+## 13. Sauvegarde
+
+**BLOCKED.** Aucune sauvegarde n'a pu être créée : la permission
+`deployment:backups:create` est refusée et aucun fichier d'export n'existe
+(`/tmp/prod-export.zip` absent). En conséquence, **aucune migration, aucun
+déploiement et aucune écriture Production ne sont permis.**
+
+## 14. Compatibilité backend
+
+**NOT VERIFIED / FAIL connu.** Le backend Production est plus ancien ; les
+sondes précédentes y ont constaté l'absence de `sessions.revokeAll`, requise
+par le frontend candidat (`src/hooks/use-auth.ts`). Sans accès
+`deployment:data:view`/function-spec Production, la comparaison complète
+fonctions/index/validations n'est pas possible. Le candidat n'est donc **pas
+déclaré compatible** avec l'état Production actuel.
+
+## 15. DNS
+
+`app.kilingo.com` **est attaché au projet Vercel** (`VERCEL_GET_PROJECT_DOMAINS`
+→ `verified: true`, `redirect: null`, `apexName: kilingo.com`), mais la
+configuration DNS reste **incorrecte** :
+
+| Contrôle | Valeur observée (7 décembre 2026, 21 h UTC) |
+|---|---|
+| `misconfigured` | **true** |
+| Enregistrements A de `app` | `15.223.21.1`, `52.60.72.148` (deux A, hors Vercel) |
+| CNAME de `app` | **aucun** (`resolveCname` → ENODATA) |
+| Serveurs de noms | `ns1/ns2/ns3.power-dns.com` (zone externe) |
+| CNAME recommandé (rang 1) | `9627a85bfb45314b.vercel-dns-017.com.` |
+| CNAME recommandé (rang 2) | `cname.vercel-dns.com.` |
+| IPv4 recommandée (rang 1) | `216.198.79.1`, `64.29.17.1` |
+| `kilingo.com` (apex) | domaines de l'équipe : `verified: true`, `serviceType: external` — A identiques, également cassé |
+
+Aucune modification DNS n'a été effectuée : la zone appartient au propriétaire
+et n'est pas pilotable depuis Vercel.
+
+## 16. TLS
+
+`https://app.kilingo.com/` et `https://kilingo.com/` échouent en `curl` 60 :
+
+```
+subject/issuer : C=GB, ST=Berkshire, L=Newbury, O=My Company Ltd  (auto-signé)
+notBefore 2009-07-09 · notAfter 2019-07-07 (expiré)
+Signature      : sha1WithRSAEncryption · Public-Key: 1024 bit
+```
+
+Ce n'est pas un certificat Vercel à renouveler : l'origine ne pointe pas vers
+Vercel. **Le domaine n'est pas opérationnel** et aucun certificat n'a été
+forcé.
+
+## 17. Rollback
+
+| Côté | Cible | État |
+|---|---|---|
+| Frontend | Re-promouvoir `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk` (Production actuelle) ; Preview de secours `dpl_7PVcfpo6zf8bi57CAn4L8h5u5vqy` | documenté, **non exécuté** |
+| Backend | Restaurer l'export Production (`npx convex import`) après sauvegarde vérifiée | **BLOCKED** : pas d'export possible |
+| Code | Revenir à `3774b74` (candidat précédent) sans force push | possible, non exécuté |
+
+Aucun rollback n'a été joué : il n'y a rien à annuler, aucune écriture n'a eu
+lieu.
+
+## 18. Blocages
+
+| # | Blocage | Preuve | Débloqué par |
+|---|---|---|---|
+| 1 | OTP Development | SKIP + refus navigateur | clé `FREEBUFF_EMAIL_OTP_API_KEY` sur `whimsical-kookabura-560` |
+| 2 | Permissions env Development | `deployment:env:view` refusé | clé Development avec `deployment:env:view`/`env:write` |
+| 3 | Accès Convex Production | aucune clé ; `backups:create` et `env:view` refusés | clé Production limitée à `formal-vulture-518` |
+| 4 | Sauvegarde Production | aucun export créé | permission `deployment:backups:create` |
+| 5 | Compatibilité backend Production | `sessions.revokeAll` absent (sondes antérieures) | déploiement Convex Production après sauvegarde |
+| 6 | DNS `app` | `misconfigured: true`, deux A AWS | modification de la zone chez power-dns |
+| 7 | TLS | certificat auto-signé 1024 bits expiré 2019 | correction DNS puis émission Vercel |
+| 8 | Production Vercel non reproductible | CLI, `pwapub`, `gitDirty: 1` | build Git depuis `main` validée |
+| 9 | Dette lint restante | 47 erreurs (28 + 19) | chantiers documentés, non masqués |
+
+## 19. Actions exactes du propriétaire
+
+1. **Convex Development** (`whimsical-kookabura-560`) — créer une clé limitée à
+   ce déploiement avec `deployment:env:view` et `deployment:env:write`, puis la
+   stocker dans **Settings → Project settings → Secrets** de Freebuff sous
+   `CONVEX_DEPLOY_KEY` (jamais dans le chat, jamais dans un fichier).
+2. **Convex Development → Environment Variables** — ajouter
+   `FREEBUFF_EMAIL_OTP_API_KEY` (valeur fournie par le fournisseur) et vérifier
+   `SITE_URL`. Si le fournisseur ne fournit pas de clé, contacter Freebuff pour
+   la solution officielle ; ne pas fabriquer d'API de remplacement.
+3. **Convex Production** (`formal-vulture-518`) — clé distincte avec
+   `deployment:backups:create`, `deployment:data:view`,
+   `deployment:env:view` et le droit de déployer, plus une autorisation écrite.
+   Sans elle, aucune sauvegarde, aucun inventaire, aucun déploiement.
+4. **DNS `app` uniquement** — dans la zone `kilingo.com` chez power-dns :
+   supprimer les deux A `15.223.21.1` et `52.60.72.148` de l'hôte `app`, créer
+   **un seul** CNAME `app` → `9627a85bfb45314b.vercel-dns-017.com.`
+   (alternative exclusive : A `216.198.79.1` + `64.29.17.1`), **ne pas**
+   toucher `@`, MX, SPF, DKIM, DMARC, TXT ni les nameservers. Ne pas mélanger
+   CNAME et A.
+5. **Vercel Production** — laisser `VITE_CONVEX_URL` (Production) sur
+   `formal-vulture-518` ; ne pas ajouter `VITE_CONVEX_SITE_URL` (elle est
+   dérivée), ou si elle est ajoutée, utiliser
+   `https://formal-vulture-518.convex.site`.
+6. **Compte de test Production** — décider de sa conservation ou de sa
+   suppression ; aucune suppression n'a été tentée.
+7. **Après 1 et 2** — relancer `preview-e2e` : les étapes API et navigateur
+   doivent toutes deux passer avant tout GO.
+
+## 20. Décision
+
+**NO-GO.** Critères GO non remplis à ce jour :
+
+| Critère | Statut |
+|---|---|
+| Code actuel identifié | **PASS** (`a225d8a`, Preview `dpl_8oojZ…`, CI liée au même SHA) |
+| CI applicative verte | **PASS** (`verify` #108, deux jobs) |
+| Tests obligatoires verts | **PASS** (872/1/0, build, audits à 0) |
+| Audits propres | **FAIL assumé** (47 erreurs lint inventoriées) |
+| Défauts lint réels traités | **PASS partiel** (8 sites, défauts de données réels corrigés ; dette restante nommée) |
+| OTP réellement fonctionnel sur le candidat | **BLOCKED** |
+| Parcours navigateur E2E complet | **FAIL** (1 test OTP ; 15/16 passent) |
+| Sauvegarde Production créée et vérifiée | **BLOCKED** |
+| Backend Production compatible | **FAIL** (`sessions.revokeAll` absent) |
+| Aucune donnée existante détruite | **PASS** (aucune écriture) |
+| Vercel peut publier depuis Git | **PASS** pour les Previews ; Production encore CLI |
+| Domaine HTTPS avec certificat valide | **FAIL** (auto-signé expiré) |
+| Rollback documenté et praticable | **PASS partiel** (frontend oui, backend bloqué) |
+
+Aucune publication, aucun merge, aucun déploiement Convex, aucune écriture de
+données, aucun DNS, aucun SSO, aucun secret n'a été modifié par cette passe.

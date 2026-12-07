@@ -90,3 +90,66 @@ Les numéros de ligne sont ceux du HEAD `97bbf51` (base de la mesure). Après le
 - `npm run typecheck` : exit 0
 - `bun test` : 872 pass / 1 skip / 0 fail (59 fichiers)
 - `npx eslint .` : 55 erreurs / 44 avertissements (contre 61/44 au HEAD)
+
+---
+
+# Passe finale — candidat `a225d8a` (7 décembre 2026, 21 h UTC)
+
+Mesure : **47 erreurs / 44 avertissements** (28 `set-state-in-effect` + 19
+`immutability`). Huit sites corrigés, **aucune règle désactivée, aucun
+`eslint-disable` ajouté, configuration inchangée**. `typecheck` exit 0,
+`bun test` 872 pass / 1 skip / 0 fail.
+
+## Les huit sites corrigés — et le défaut qu'ils révélaient
+
+| Site | Défaut réel | Correction |
+|---|---|---|
+| `Atlas.tsx` (3 sites) | La définition et les contenus du terme **précédent** restaient affichés pendant le chargement du suivant : `analysis` consommait `dict` encore rempli, et « Contenus liés » montrait les résultats de l'ancienne requête. Après un `timeout`, un `loading` recopié par effet pouvait aussi masquer l'état réel. | Chaque réponse est stockée avec la clé de sa requête (terme corrigé, langue cible, tentative) ; `dict`, `items`, `loadingDict`, `loadingContent` et `dyn` sont **dérivés au rendu**. Une réponse d'une autre clé ne peut plus s'afficher — y compris une réponse tardive. Vérifié par les 6 scénarios Playwright hébergés (recherches successives, réponse tardive, changement de langue, timeout, réessai). |
+| `HeroBackdrop.tsx` | Porte de montage écrite par un effet : un rendu supplémentaire en cascade au montage. | `useSyncExternalStore` (serveur `false`, client `true`) : aucun état écrit. |
+| `useThemeMode.ts` | `apply()` faisait un `setTheme` **dans un effet** et à chaque clic : rendu supplémentaire systématique, et l'heure était relue à chaque rendu. | Thème effectif **dérivé** de `mode` et d'un tick de minute (`setAutoTheme` uniquement dans le callback du minuteur) ; l'effet ne fait que muter le DOM. |
+| `useInstallPrompt.ts` | `localStorage` et `matchMedia` recopiés dans l'état par un effet au montage. | Lecture initiale paresseuse (`useState(readDismissed)`, `useState(isStandalone)`) ; l'effet ne garde que les abonnements. |
+| `InviteView.tsx` | Le QR de l'ancien lien pouvait rester affiché pendant la génération du nouveau. | Résultat estampillé `{ link, url }` et `qrUrl` dérivé. |
+| `ShareModal.tsx` | `loading` recopié par effet ; réouverture sans garantie de squelette. | Résultat `{ url }` par ouverture ; `loading` dérivé (`open && shot === null`) ; réinitialisation dans le gestionnaire d'ouverture. |
+
+## Les 19 `immutability` restants — justifiés ligne par ligne
+
+Tous sont des mutations **impératives Three.js** dans `useFrame` ou dans un
+effet de commit, sur des objets créés par `useMemo`/`useState` et **jamais lus
+par React pour rendre** : buffers GPU (`Float32Array`), `BufferGeometry`,
+`Object3D`, `Camera`.
+
+| Fichier:ligne | Objet muté | Pourquoi la mutation est nécessaire |
+|---|---|---|
+| `LevelUp3D.tsx:123` | `data.positions` (Float32Array) | Animation des particules : positions mises à jour par frame puis envoyées au GPU. |
+| `LevelUp3D.tsx:126` | `geometry.attributes.position.needsUpdate` | Sans ce drapeau, Three.js ne réuploade pas le buffer : l'animation est figée. |
+| `LevelUp3D.tsx:231` | objets `item.pos` / `item.rot` | Physique du confetti (gravité, rotation) calculée par frame. |
+| `LevelUp3D.tsx:248` | `item.vel.y` | Intégration de la vitesse ; aucune valeur React n'en dépend. |
+| `LootChest3D.tsx:114` | `scene.environment` | Affectation d'une texture d'environnement au commit ; c'est l'API Three.js, pas un état React. |
+| `LootChest3D.tsx:317` | caméra / matrices d'instance | Pilotage du coffre et des pièces par frame. |
+| `LootChest3D.tsx:327` | `camera.fov` + `updateProjectionMatrix()` | Effet de zoom à l'ouverture ; sans lui, pas d'animation. |
+| `LootChest3D.tsx:343/348/351` | positions, vitesses, rotations (Float32Array) | Réinitialisation de l'explosion à chaque ouverture. |
+| `LootChest3D.tsx:386` | `spins` (Float32Array) | Accumulation de la rotation des pièces par frame. |
+| `ParticleNetwork.tsx:107` | boucle d'animation | Déplacement et wrapping des particules. |
+| `ParticleNetwork.tsx:125/149/163` | positions/couleurs des points et lignes | Buffers GPU recalculés par frame (proximité des points). |
+| `ParticleNetwork.tsx:171/172` | `needsUpdate` des deux géométries | Upload GPU attendu. |
+| `Trophy3D.tsx:60/65` | positions du confetti + `needsUpdate` | Chute et recyclage des confettis par frame. |
+
+Ces sites ne peuvent pas satisfaire la règle sans supprimer l'animation ou
+masquer la mutation derrière un cast : ce serait un contournement, pas une
+correction. Ils restent donc signalés et assumés.
+
+## Les 28 `set-state-in-effect` restants — familles et raison de non-correction
+
+| Famille | Sites | Nature |
+|---|---|---|
+| Cycle de requête asynchrone (même classe que le défaut Atlas corrigé) | `BookDetail:81`, `ContentDetail:51`, `EpisodeList:40`, `MediaHubScreen:568`, `SearchBar:125`, `ShadowView:426`, `SubtitlePanel:272`, `MediaRoomView:709/723` | Reset/chargement d'une lecture distante. Le motif correct (état estampillé par la clé de requête) est identifié et appliqué à Atlas ; l'étendre à ces huit écrans demande une recette d'interface dédiée, absente aujourd'hui. **Dette réelle, non masquée.** |
+| Cycle de vie d'une modale ou d'un lecteur | `DailyChallengeModal:67`, `LastChanceModal:56`, `LootBoxModal:72`, `ShadowPlayers:419`, `TikTokEmbed:65`, `use-tiktok-player:35` | L'épreuve/le lecteur doit repartir de zéro à chaque ouverture ou changement de média. |
+| Initialisation depuis des données serveur | `FocusDialog:61`, `ShadowView:354`, `AIConversationRoom:1033`, `LastChanceModal:244`, `AchievementsView:215` | Valeur serveur copiée une fois, volontairement non écrasée ensuite. |
+| Nettoyage d'une opération asynchrone | `MediaRoomView:784`, `AchievementsView:178`, `AppShell:427` | Effet externe (mutation SRS, localStorage, stats) dont le résultat conditionne l'état. |
+| Timer / watchdog | `ShadowView:552` | Interval d'une seconde et remise à zéro synchronisée. |
+| Souscription externe | `carousel:96` | `onSelect(api)` immédiat puis `on`/`off` embla (la fuite `reInit` a déjà été corrigée). |
+| Registre de module | `MascotProvider:211` | `claimStage()` : un seul canvas WebGL monté ; registre hors React. |
+| Relance de session | `QuizRoom:391`, `Rayon:257` | `regen()`/`load()` relancés au changement de langue ou de filtres, dépendances volontairement restreintes. |
+
+Aucun de ces 28 sites n'a été neutralisé : ils restent visibles dans
+`npm run lint`, et la dette est nommée plutôt que cachée.

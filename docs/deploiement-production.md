@@ -64,7 +64,15 @@ Conséquences factuelles :
 
 ## 3. Domaine officiel
 
-Le projet Vercel ne possède qu'un seul domaine :
+> **Mise à jour du 7 décembre 2026, 21 h UTC.** Le constat ci-dessous était
+> exact lors de sa rédaction, mais `app.kilingo.com` **est désormais attaché au
+> projet** (`VERCEL_GET_PROJECT_DOMAINS` : `verified: true`, `redirect: null`,
+> `apexName: kilingo.com`). Les domaines du projet sont donc
+> `app.kilingo.com` **et** `kilingo-ten.vercel.app`. Le DNS, lui, n'a pas
+> bougé : l'origine reste incorrecte et le certificat reste invalide. Voir le
+> rapport final pour les valeurs actuelles et l'instruction exacte.
+
+Le projet Vercel ne possédait qu'un seul domaine à la rédaction :
 `kilingo-ten.vercel.app` (vérifié, `verified: true`).
 
 Pourtant `index.html` déclare comme canonique et Open Graph :
