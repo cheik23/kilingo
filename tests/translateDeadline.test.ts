@@ -25,9 +25,17 @@ const modules = {
 const realFetch = globalThis.fetch;
 
 function hangingFetch(): void {
-  globalThis.fetch = (() =>
+  // Respecte l'abandon : sans cela, le test ne prouverait rien du timeout.
+  globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
     new Promise<Response>((_, reject) => {
-      setTimeout(() => reject(new DOMException("aborted", "AbortError")), 5_000);
+      const fallback = setTimeout(
+        () => reject(new DOMException("aborted", "AbortError")),
+        10_000,
+      );
+      init?.signal?.addEventListener("abort", () => {
+        clearTimeout(fallback);
+        reject(new DOMException("aborted", "AbortError"));
+      });
     })) as unknown as typeof fetch;
 }
 
@@ -64,11 +72,13 @@ describe("translateRemote — budget d'échéance", () => {
       texts: ["zzqxwv"],
       target: "fr",
       preferLocal: false,
-      deadline: Date.now() + 400,
+      // 1,5 s : au-dessus de la porte d'entrée (500 ms), donc une requête
+      // part réellement et c'est l'abandon au budget qui rend la main.
+      deadline: Date.now() + 1_500,
     });
     const elapsed = Date.now() - started;
 
-    expect(elapsed).toBeLessThan(4_000);
+    expect(elapsed).toBeLessThan(3_000);
     expect(res.ok).toBe(false);
     expect(res.reason).toBeTruthy();
     expect(res.translations).toEqual(["zzqxwv"]);

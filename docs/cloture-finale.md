@@ -1062,11 +1062,13 @@ Production, aucune modification DNS.
 
 ## R. Remédiation finale après `742080a` — 7 décembre 2026, 13 h 50 UTC
 
-Trois commits sur `work/p034-shadow-privacy` :
+Cinq commits sur `work/p034-shadow-privacy` :
 
 - `808c6ad` — borne la cascade Atlas et supprime les attentes de 60 s ;
 - `8a6de12` — rendu déterministe, états dérivés retirés ;
-- `742080a` — répare la résolution `@ai-sdk/provider-utils` du lock npm.
+- `742080a` — répare la résolution `@ai-sdk/provider-utils` du lock npm ;
+- `49300fa` — consigne cette section §R ;
+- `a0dd2e4` — borne l'étage Urban Dictionary par la même échéance.
 
 Aucune règle de lint désactivée, aucun `eslint-disable` ajouté, aucune écriture
 sur le backend Convex Production, aucun enregistrement DNS modifié.
@@ -1086,6 +1088,13 @@ sur le backend Convex Production, aucun enregistrement DNS modifié.
 - Un seul propriétaire du calcul : `ovStudioEngine`, Groq et Qwen passent par
   `boundedTimeout` / `remainingMs` d'`atlasBudget` au lieu de réimplémenter le
   temps restant ; sous 1 s restante, Groq/Qwen n'ouvrent plus d'appel.
+  `qwenTranslate.ts` n'est pas dans la cascade vivante (Groq → local →
+  MyMemory) ; il est borné par le même helper au cas où il serait réactivé.
+- Trois planchers, chacun avec un rôle distinct : **700 ms** plancher d'une
+  requête unitaire (`boundedTimeout`), **900 ms** plancher d'un étage de la
+  cascade dynamique (il faut encore traduire ce que l'étage renvoie),
+  **500 ms** porte d'entrée de `translateRemote` (en dessous, aucun moteur
+  n'est appelé).
 - Un échec dû au budget n'est **jamais** mis en cache négatif : la règle des
   80 % du budget consommé distingue « pas de définition » de « budget épuisé »,
   et `origin: "timeout"` n'est pas cacheable. L'entrée « en vol » est retirée
@@ -1243,8 +1252,12 @@ n'a jamais été lancé.
 
 ### R.8 CI sur `742080a`
 
-- `verify` (run `47835189965`) : job `verify` **succès** à 13:53:14 UTC
-  (typecheck 13:52:23, tests unitaires 13:52:35, build 13:53:13).
+- `verify` (run `47835189965`, SHA `742080a`) : **les deux jobs en succès** —
+  `verify` (typecheck, tests, build) à 13:53:14, `Responsive, mobile émulé et
+  PWA` à 14:08:31 (16 min).
+- Run `47838789742` (SHA `a0dd2e4`, correctif Urban Dictionary) : job `verify`
+  **succès** à 14:12:23 (typecheck 14:11:26, tests 14:11:42, build 14:12:20) ;
+  job `Responsive, mobile émulé et PWA` encore `in_progress` à 14 h 17 UTC.
 - `preview-e2e` (run `47835459934`, déclenché par le déploiement Vercel) :
   étapes 8 et 9 en échec, cause unique documentée en R.5 (OTP absent).
   L'étape 9 est conçue pour « échouer si bloquée ».
@@ -1254,10 +1267,9 @@ n'a jamais été lancé.
   « Impossible d'envoyer le code » (clé OTP absente). Atlas 3/3, gardes 4/4,
   profils invités 2/2 sont verts. Atlas rejoué 3/3 après le redéploiement
   Development du correctif Urban Dictionary (R.2).
-- Job `Responsive, mobile émulé et PWA` (même run) : toujours `in_progress`
-  à 14 h 25 UTC, sans conclusion. La CI n'est donc **pas entièrement verte**
-  au moment de ce rapport ; seul le job `verify` (typecheck, tests, build)
-  est vert.
+- Conséquence honnête : la CI est **verte sur `742080a`** (les deux jobs),
+  et verte pour le job `verify` sur `a0dd2e4` ; le job responsive du dernier
+  SHA n'a pas encore de conclusion.
 
 ### R.9 Pull Request vers `main` : prête, non ouverte
 
@@ -1274,6 +1286,8 @@ fusion sera faite par le propriétaire après levée des blocages ci-dessous.
 - Atlas : cascade bornée (interface 12 s, action 9 s, local 8 s), plus aucune
   attente de 60 s, message honnête + « Réessayer », pas de cache négatif sur
   budget épuisé
+- Urban Dictionary : même échéance que la cascade (timeout min(8 s, restant),
+  aucun appel sous 700 ms), 4 tests convex-test dédiés
 - rendu déterministe : plus aucun `Math.random`/`Date.now()` au rendu
   (`stableRandom`, `useNow`), états dérivés calculés pendant le rendu
 - lockfiles : `@ai-sdk/openai-compatible` résout `provider-utils` 3.0.28 dans
