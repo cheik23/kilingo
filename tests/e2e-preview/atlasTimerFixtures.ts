@@ -78,11 +78,21 @@ export const test = base.extend<{ kit: TimerKit }>({
         return;
       }
       const server = route.connectToServer();
+      /* Requêtes dont la réponse d'action doit être retenue. Une réponse
+         étrangère (autre action de l'écran) traverse sans être retardée. */
+      const pending = new Set<number>();
+      const requestIdOf = (frame: string): number | null => {
+        const match = /"requestId":(\d+)/.exec(frame);
+        return match ? Number(match[1]) : null;
+      };
       const deliver = (frames: string[]): number => {
         let sent = 0;
         for (const frame of frames) {
           try {
-            server.send(frame);
+            // `route.send` = serveur → page. `server.send` renverrait la
+            // trame AU serveur, qui la rejette (FatalError) : la réponse ne
+            // doit jamais repartir vers le backend.
+            route.send(frame);
             sent += 1;
           } catch {
             // Socket fermé après une navigation : la trame n'a plus de
@@ -98,6 +108,8 @@ export const test = base.extend<{ kit: TimerKit }>({
         if (frame.includes("lookupDynamic")) {
           kit.actions.push(frame);
           kit.hold = true;
+          const id = requestIdOf(frame);
+          if (id !== null) pending.add(id);
         }
         server.send(frame);
       });
@@ -105,7 +117,17 @@ export const test = base.extend<{ kit: TimerKit }>({
         const frame = typeof message === "string" ? message : message.toString();
         kit.seen.push(frame.slice(0, 400));
         if (kit.seen.length > 200) kit.seen.shift();
-        if (kit.hold && frame.includes("ActionResponse")) {
+        const id = requestIdOf(frame);
+        if (
+          kit.hold &&
+          frame.includes("ActionResponse") &&
+          id !== null &&
+          pending.has(id)
+        ) {
+          // Une seule retenue par requête : la vraie réponse tardive du
+          // serveur, si elle arrive après notre délivrance, n'est plus
+          // confondue avec celle du test.
+          pending.delete(id);
           kit.held.push(frame);
           return;
         }

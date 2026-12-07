@@ -210,8 +210,9 @@ test("quitter Atlas pendant une recherche : réponse tardive sans effet", async 
   expect(kit.pageErrors).toEqual([]);
   await expect(page.getByTestId(DYNAMIC)).toHaveCount(0);
   await expect(page.getByTestId(TIMEOUT)).toHaveCount(0);
-
-  await page.goto("/app/atlas", { waitUntil: "domcontentloaded" });
+  // Retour arrière : Atlas se remonte, sans état fantôme de la requête quittée.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/atlas/, { timeout: 30_000 });
   await expect(page.getByRole("textbox", { name: "Recherche" })).toBeVisible({
     timeout: 30_000,
   });
