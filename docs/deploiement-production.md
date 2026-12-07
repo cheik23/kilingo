@@ -248,6 +248,13 @@ de ces étapes n'a été exécutée : la clé Production n'est pas disponible.
 2. Attendre que `verify` et `Responsive, mobile émulé et PWA` soient verts sur
    le commit de `main`.
 3. Déclencher le déploiement Production du commit exact ; relever `dpl_…`.
+   Mécanisme : le projet est lié à GitHub avec `link.productionBranch: main` ;
+   un push sur `main` construit la Production (prouvé par
+   `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a`, promu). En secours :
+   tableau de bord → *Deployments* → sélectionner le build `main` →
+   **Redeploy** (ou **Promote to Production** s'il est déjà prêt). Ne pas
+   utiliser `vercel --prod` depuis un worktree sale : c'est ainsi que la
+   Production actuelle (`gitDirty: 1`) a été créée.
 4. Vérifier `readyState: READY`, l'alias `kilingo-ten.vercel.app`, le SHA
    GitHub associé et l'absence de `gitDirty`.
 5. Vérifier le domaine officiel, les en-têtes, le bundle Convex et `/auth`.

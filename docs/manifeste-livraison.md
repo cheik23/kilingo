@@ -2,7 +2,7 @@
 
 **Base :** `main` = `6693e6ad2b26bd5b6fa0ab38b50c5c20d4410368`
 **Tête :** `work/p034-shadow-privacy` — code applicatif inchangé : `531b599884aedcd1522adc1d2fd4e22c5c8a769d`. Manifeste généré à `82cebf9` ; les commits de clôture ne modifient que le contenu de `docs/`, pas la liste des chemins.
-**Écart :** 117 commits d'avance, 0 de retard — 442 chemins modifiés, dont 264 ajoutés, 178 modifiés, **0 supprimé** — +87 500 / −3 856 lignes (hors documentation de cette passe).
+**Écart :** 119 commits d'avance et 0 de retard, mesurés **avant** le commit de clôture (celui-ci ne touche que `docs/`) — 442 chemins modifiés, dont 264 ajoutés, 178 modifiés, **0 supprimé** — +88 346 / −3 856 lignes.
 
 ## 1. Méthode et écart avec l'inspection GitHub
 
@@ -22,6 +22,8 @@ L'inspection GitHub annonçait « environ 300 chemins » : l'API de comparaison 
 | `(racine)` | 17 | 11 |
 
 Aucun chemin n'est supprimé par la branche : la livraison est **purement additive ou modificative**, aucun fichier de `main` ne disparaît.
+
+**Reproduction :** `git fetch origin main` puis `git diff --name-status origin/main...HEAD` ; classement par préfixe de chemin selon §2. Les compteurs et les totaux sont recalculés depuis ce diff, jamais saisis à la main.
 
 ## 2. Décision de livraison
 
@@ -590,14 +592,14 @@ Référencées **38 fois** par la documentation livrée (`docs/p034-shadow-refon
 
 ### Recherche de secrets (sans révéler aucune valeur)
 
-- Fichiers suivis contenant un JWT : **0**.
+- Fichiers suivis contenant une **clé réelle** : **0**. Un JWT **factice** existe dans `tests/convexSecurity.integration.test.ts` (il vérifie qu'il ne fuitte pas dans les messages) : ce n'est pas un secret.
 - Historique : 2 commits contiennent le fragment `eyJ2MiI6` (`4693586` ajout de `convex-daily-challenge-recovery.md`, `5493cf4` retrait). Fragment **tronqué** (`eyJ2MiI6…`, 11 caractères) : aucune clé complète.
 - 261 fichiers ajoutés scannés : 0 clé réelle ; 3 occurrences = un placeholder (`docs/deploiement-production.md`) et deux fausses valeurs de test (`tests/convexSecurity.integration.test.ts`).
 - `.env.local` ignoré (`.gitignore:1`) ; aucune valeur d'environnement suivie.
 
 ## 6. Plan de Pull Request (non exécuté)
 
-**État :** aucune PR ouverte ; `main` = `6693e6a`, branche = 117 commits / 442 chemins. Les critères GO ne sont pas réunis (§20 du rapport final), donc **aucune PR n'est ouverte maintenant**.
+**État :** aucune PR ouverte ; `main` = `6693e6a`, branche = 119 commits mesurés / 442 chemins. Les critères GO ne sont pas réunis (§20 du rapport final), donc **aucune PR n'est ouverte maintenant**.
 
 | Option | Contenu | Avantage | Inconvénient |
 |---|---|---|---|

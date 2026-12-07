@@ -102,7 +102,7 @@ inchangée, **47 erreurs / 44 avertissements**, 0 règle désactivée.
 Mesure : **47 erreurs / 44 avertissements** (28 `set-state-in-effect` + 19
 `immutability`). Huit sites corrigés, **aucune règle désactivée, aucun
 `eslint-disable` ajouté, configuration inchangée**. `typecheck` exit 0,
-`bun test` 872 pass / 1 skip / 0 fail.
+`bun test` 878 pass / 1 skip / 0 fail (60 fichiers).
 
 ## Les huit sites corrigés — et le défaut qu'ils révélaient
 
