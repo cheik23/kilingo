@@ -31,6 +31,10 @@ import {
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
 const MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get";
+/** URL MyMemory — surchargeable pour les tests à serveur HTTP local. */
+function myMemoryEndpoint(): string {
+  return env("MYMEMORY_URL") ?? MYMEMORY_ENDPOINT;
+}
 const MAX_CHUNK_BYTES = 20 * 1024 * 1024; // marge sous la limite serveur de 25 Mo
 
 type Segment = { start: number; end: number; text: string };
@@ -336,7 +340,7 @@ export const translateRemote = internalAction({
         indexes = [];
         return;
       }
-      const url = `${MYMEMORY_ENDPOINT}?q=${encodeURIComponent(batch.trim().slice(0, 480))}&langpair=${source}|${target}`;
+      const url = `${myMemoryEndpoint()}?q=${encodeURIComponent(batch.trim().slice(0, 480))}&langpair=${source}|${target}`;
       // Un réseau qui ne répond pas ne doit pas faire échouer l'action
       // entière : les lignes de ce lot gardent leur texte d'origine.
       let translated: string | undefined;

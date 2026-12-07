@@ -88,12 +88,18 @@ export const lookupDynamic = action({
       // Cache indisponible : on continue vers les étages.
     }
 
-    const result = await resolve(ctx, text, targetLang, deadline);
+    const { result, degraded } = await resolve(ctx, text, targetLang, deadline);
 
     // Écriture de cache best-effort (24 h) — jamais pour "urban" (définitions
     // vivantes) ni pour "timeout" (un ralentissement ne doit pas figer
-    // l'absence de réponse pendant 24 h).
-    if (result.origin !== "urban" && result.origin !== "timeout") {
+    // l'absence de réponse pendant 24 h), ni pour un "none" obtenu après une
+    // panne de fournisseur : une erreur réseau ne doit pas figer 24 h
+    // l'absence de définition.
+    if (
+      result.origin !== "urban" &&
+      result.origin !== "timeout" &&
+      !(result.origin === "none" && degraded)
+    ) {
       try {
         await ctx.runMutation(internal.lyricsCache.cachePutLyrics, {
           cacheKey,
@@ -255,11 +261,15 @@ function isLikelyEnglish(text: string): boolean {
   return letters >= 2;
 }
 
+/** Trace une panne externe, pour ne pas la mettre en cache comme un « rien ». */
+type Trace = { degraded: boolean };
+
 async function tryUrban(
   ctx: RunCtx,
   text: string,
   targetLang: string,
   deadline: number,
+  trace: Trace,
 ): Promise<LookupResult | null> {
   if (isExhausted(deadline, MIN_STAGE_MS)) return null;
   try {
@@ -267,6 +277,10 @@ async function tryUrban(
       word: text,
       deadline,
     });
+    if (hit?.failed) {
+      trace.degraded = true;
+      return null;
+    }
     if (!hit || !hit.definition.trim()) return null;
     const example = hit.example.trim() || undefined;
     // UD répond en anglais : traduction du sens ET de l'exemple vers la cible.
@@ -278,6 +292,9 @@ async function tryUrban(
         ? translateOne(ctx, example, targetLang, deadline)
         : Promise.resolve<string | null>(null),
     ]);
+    if (targetLang !== "en" && contentTr === null && !isExhausted(deadline, MIN_STAGE_MS)) {
+      trace.degraded = true;
+    }
     const exampleTr: string | undefined = exampleTrRaw ?? undefined;
     return {
       origin: "urban",
@@ -300,9 +317,12 @@ async function tryTranslate(
   text: string,
   targetLang: string,
   deadline: number,
+  trace: Trace,
 ): Promise<LookupResult | null> {
   const translation = await translateOne(ctx, text, targetLang, deadline);
   if (translation) return { origin: "translated", content: translation, meaningLang: undefined };
+  // Aucun moteur n'a répondu alors qu'il restait du temps : panne, pas « rien ».
+  if (!isExhausted(deadline, MIN_STAGE_MS)) trace.degraded = true;
   return null;
 }
 
@@ -311,14 +331,15 @@ async function resolve(
   text: string,
   targetLang: string,
   deadline: number,
-): Promise<LookupResult> {
+): Promise<{ result: LookupResult; degraded: boolean }> {
+  const trace: Trace = { degraded: false };
   // 1) Base locale d'abord — hit ⇒ réponse immédiate, sens déjà dans la
   //    cible quand la cascade couvre.
   const local = await tryLocal(ctx, text, targetLang, deadline);
-  if (local) return local;
+  if (local) return { result: local, degraded: trace.degraded };
 
   if (isExhausted(deadline, MIN_STAGE_MS)) {
-    return { origin: "timeout", content: "" };
+    return { result: { origin: "timeout", content: "" }, degraded: trace.degraded };
   }
 
   // 2) MOT SEUL anglais : Urban Dictionary avant la traduction — la
@@ -327,23 +348,23 @@ async function resolve(
   const words = text.split(/\s+/).filter(Boolean);
   const singleWord = words.length === 1;
   if (isLikelyEnglish(text) && singleWord) {
-    const urban = await tryUrban(ctx, text, targetLang, deadline);
-    if (urban) return urban;
+    const urban = await tryUrban(ctx, text, targetLang, deadline, trace);
+    if (urban) return { result: urban, degraded: trace.degraded };
   }
 
   if (isExhausted(deadline, MIN_STAGE_MS)) {
-    return { origin: "timeout", content: "" };
+    return { result: { origin: "timeout", content: "" }, degraded: trace.degraded };
   }
 
   // 3) Cascade de traduction existante (aucune duplication).
-  const translated = await tryTranslate(ctx, text, targetLang, deadline);
-  if (translated) return translated;
+  const translated = await tryTranslate(ctx, text, targetLang, deadline, trace);
+  if (translated) return { result: translated, degraded: trace.degraded };
 
   // Budget épuisé sans réponse : le dire, plutôt qu'un « rien trouvé »
   // trompeur (le terme n'a pas été réellement cherché jusqu'au bout).
   if (isExhausted(deadline, MIN_STAGE_MS)) {
-    return { origin: "timeout", content: "" };
+    return { result: { origin: "timeout", content: "" }, degraded: trace.degraded };
   }
 
-  return { origin: "none", content: "" };
+  return { result: { origin: "none", content: "" }, degraded: trace.degraded };
 }

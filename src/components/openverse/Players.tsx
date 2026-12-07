@@ -481,8 +481,8 @@ export function BookReader({
   onBookmark?: (label: string, position: number) => void;
   onTranslate?: (text: string) => Promise<string | null>;
 }) {
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<{ url: string; body: string } | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [page, setPage] = useState(() => Math.max(0, Math.floor(startAt / PAGE_SIZE)));
   const [fontSize, setFontSize] = useState(17);
   const [query, setQuery] = useState("");
@@ -490,32 +490,35 @@ export function BookReader({
   const [translated, setTranslated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const textUrl = proxied(content.textUrl);
+  /* Dérivés pendant le rendu : aucun texte du contenu précédent ne peut
+     s'afficher pendant le chargement du suivant, et l'erreur ne concerne que
+     l'URL courante. L'effet ne fait plus que la requête externe. */
+  const text =
+    content.body ?? (textUrl && loaded?.url === textUrl ? loaded.body : null);
+  const error =
+    !content.body && (!textUrl || failedUrl === textUrl)
+      ? "Indisponible pour le moment."
+      : null;
+
   useEffect(() => {
     // Un corps de texte déjà récupéré (article sous licence libre, corps de
     // flux) se lit sans appel réseau : la lecture ne dépend alors ni du
     // proxy ni de la disponibilité de la source.
-    if (content.body) {
-      setText(content.body);
-      setError(null);
-      return;
-    }
-    const url = proxied(content.textUrl);
-    if (!url) {
-      setError("Indisponible pour le moment.");
-      return;
-    }
+    if (content.body || !textUrl) return;
     let alive = true;
-    setText(null);
-    fetch(url)
+    fetch(textUrl)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((body) => {
-        if (alive) setText(body);
+        if (alive) setLoaded({ url: textUrl, body });
       })
-      .catch(() => alive && setError("Indisponible pour le moment."));
+      .catch(() => {
+        if (alive) setFailedUrl(textUrl);
+      });
     return () => {
       alive = false;
     };
-  }, [content.body, content.textUrl]);
+  }, [content.body, textUrl]);
 
   const pages = useMemo(() => {
     if (!text) return [];

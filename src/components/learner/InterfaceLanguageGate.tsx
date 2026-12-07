@@ -53,20 +53,23 @@ export function InterfaceLanguageGate() {
     user as { interfaceLanguage?: string } | null,
   );
 
-  const [open, setOpen] = useState(() => !hasChosenInterfaceLanguage());
+  const [openRequested, setOpenRequested] = useState(() => !hasChosenInterfaceLanguage());
   const [choice, setChoice] = useState<UiLang>(lang);
+  const [syncedLang, setSyncedLang] = useState<UiLang>(lang);
+  const [closedByProfile, setClosedByProfile] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Le choix courant suit la langue appliquée (profil ou local).
-  useEffect(() => {
+  /* Ajustements pendant le rendu (motif React documenté) : le choix courant
+     suit la langue appliquée, et un profil qui porte déjà une langue ferme la
+     porte définitivement pour cette session. Aucun état dérivé recopié par un
+     effet : la valeur affichée est calculée à chaque rendu. */
+  if (syncedLang !== lang) {
+    setSyncedLang(lang);
     setChoice(lang);
-  }, [lang]);
+  }
+  if (profileLang && !closedByProfile) setClosedByProfile(true);
 
-  // Un compte qui porte déjà une langue d'interface n'a pas besoin de la
-  // porte : on la referme dès que le profil est connu.
-  useEffect(() => {
-    if (profileLang) setOpen(false);
-  }, [profileLang]);
+  const open = openRequested && !closedByProfile;
 
   // Elle ne s'ouvre jamais pendant la restauration de session ni pour une
   // session déjà authentifiée : sur une première ouverture, un clic invité
@@ -80,7 +83,7 @@ export function InterfaceLanguageGate() {
     // « Plus tard » = choix explicite de garder la langue courante. Sans ce
     // marqueur, la modale reviendrait à chaque rechargement.
     persistInterfaceLanguageChoice(lang);
-    setOpen(false);
+    setOpenRequested(false);
   };
 
   const confirm = async () => {
@@ -90,7 +93,7 @@ export function InterfaceLanguageGate() {
     if (result.reason === "failed") {
       toast.error(t("common.uiLangChangeFailed"));
     }
-    setOpen(false);
+    setOpenRequested(false);
   };
 
   return (

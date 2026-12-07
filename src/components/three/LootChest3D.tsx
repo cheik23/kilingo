@@ -48,8 +48,8 @@ function useProceduralEnv(
   scene: THREE.Scene,
   gl: THREE.WebGLRenderer,
   colors: ThemeColors,
-): THREE.Texture | null {
-  return useMemo(() => {
+): void {
+  const texture = useMemo(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
     const envScene = new THREE.Scene();
 
@@ -104,9 +104,15 @@ function useProceduralEnv(
     envScene.clear();
     pmrem.dispose();
 
-    scene.environment = target.texture;
     return target.texture;
-  }, [scene, gl, colors.env, colors.suit, colors.accent]);
+  }, [gl, colors.env, colors.suit, colors.accent]);
+
+  /* Affectation à la scène dans un effet de commit : la génération PMREM est
+     un calcul mémoïsé, mais écrire sur l'objet Three.js est un effet
+     impératif — jamais une mutation faite pendant le rendu React. */
+  useEffect(() => {
+    scene.environment = texture;
+  }, [scene, texture]);
 }
 
 /* ── Le coffre ───────────────────────────────────────────────────────────

@@ -838,7 +838,7 @@ export function Atlas() {
   const flagOf = (lang: string) => LANGS.find((l) => l.code === lang)?.flag ?? uiLangMeta(lang as UiLang)?.flag ?? "🌐";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-atlas-dyn={dyn.status}>
       {/* ── En-tête du lieu « La Carte » + toggle Recherche ↔ Exploration ── */}
       <PlaceHeader
         place="atlas"
@@ -1077,7 +1077,10 @@ export function Atlas() {
                     {" "}{tx("Une définition communautaire a été écartée : elle ne correspond pas à «")}{" "}{analysis.corrected || query} {" "}{tx("». Aucun contenu hors sujet n'est affiché.")}{" "}</p>
                 )}
                 {dyn.status === "done" && dyn.content && !isReference && !dynRejected && (
-                  <div className="mt-5 rounded-xl border border-white/10 bg-noir p-4">
+                  <div
+                    data-testid="atlas-dynamic"
+                    className="mt-5 rounded-xl border border-white/10 bg-noir p-4"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[0.6875rem] text-ink-2">
                         <Globe className="size-3.5" />
@@ -1136,7 +1139,10 @@ export function Atlas() {
                 {/* Budget global épuisé : message honnête + nouvelle tentative.
                     Aucune définition partielle n'est affichée comme un sens. */}
                 {dyn.status === "timeout" && (
-                  <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3">
+                  <div
+                    data-testid="atlas-timeout"
+                    className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3"
+                  >
                     <p className="min-w-0 flex-1 text-sm text-amber-100">
                       {tx(
                         "Recherche interrompue après {seconds} s : les services externes n'ont pas répondu à temps. Aucune définition n'est inventée.",

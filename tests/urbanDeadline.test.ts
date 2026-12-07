@@ -94,7 +94,9 @@ describe("searchUrban — échéance de l'appelant", () => {
     });
     const elapsed = Date.now() - started;
 
-    expect(hit).toBeNull();
+    // Le connecteur distingue désormais une panne (`failed`) d'une absence
+    // de définition (`null`), pour ne pas cacher une erreur 24 h.
+    expect(hit?.failed).toBe(true);
     expect(calls).toBe(1);
     // 1,2 s de budget : la main doit revenir bien avant les 8 s du plafond.
     expect(elapsed).toBeLessThan(3_000);

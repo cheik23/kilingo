@@ -52,6 +52,11 @@ export function groqTranslateModels(env: TransEnv = process.env): string[] {
 }
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+/** URL Groq — surchargeable pour les tests à serveur HTTP local. */
+function groqChatUrl(): string {
+  const override = process.env.GROQ_CHAT_URL;
+  return override && override.trim().length > 0 ? override.trim() : GROQ_CHAT_URL;
+}
 const MYMEMORY_ENDPOINT = "https://api.mymemory.translated.net/get";
 
 /** Nom complet exigé par le prompt (les petits modèles suivent mieux). */
@@ -180,7 +185,7 @@ async function runGroqModel(input: {
     const batch = texts.slice(start, start + BATCH);
     const numbered = batch.map((t, i) => `${i + 1}. ${t}`).join("\n");
     try {
-      const res = await fetch(GROQ_CHAT_URL, {
+      const res = await fetch(groqChatUrl(), {
         method: "POST",
         headers: {
           Authorization: `Bearer ${key}`,

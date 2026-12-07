@@ -131,15 +131,23 @@ export function ContentDetail({
 
   const [starting, setStarting] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [targetLang, setTargetLang] = useState("fr");
+  const prefTranslationLang = prefs?.translationLang;
+  const [targetLang, setTargetLang] = useState(prefTranslationLang ?? "fr");
+  const [syncedPrefLang, setSyncedPrefLang] = useState<string | undefined>(
+    prefTranslationLang,
+  );
   const [note, setNote] = useState<string | null>(null);
   const [showText, setShowText] = useState(false);
   // Un épisode ouvert depuis la fiche remplace celle-ci et garde un retour.
   const [nested, setNested] = useState<Content | null>(null);
 
-  useEffect(() => {
-    if (prefs?.translationLang) setTargetLang(prefs.translationLang);
-  }, [prefs?.translationLang]);
+  /* Préférence chargée après le premier rendu : on ajuste l'état pendant le
+     rendu plutôt que dans un effet, donc aucun rendu intermédiaire avec
+     l'ancienne langue. Une préférence qui change ensuite reprend la main. */
+  if (prefTranslationLang && syncedPrefLang !== prefTranslationLang) {
+    setSyncedPrefLang(prefTranslationLang);
+    setTargetLang(prefTranslationLang);
+  }
 
   // La fiche affichée s'appuie sur l'état réellement stocké quand il existe :
   // une entrée de bibliothèque ne porte qu'un instantané partiel des droits.

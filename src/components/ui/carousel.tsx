@@ -99,6 +99,9 @@ function Carousel({
 
     return () => {
       api?.off("select", onSelect)
+      // `reInit` était enregistré sans jamais être retiré : chaque changement
+      // d'API laissait un abonnement sur l'ancienne instance embla.
+      api?.off("reInit", onSelect)
     }
   }, [api, onSelect])
 

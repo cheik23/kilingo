@@ -23,6 +23,11 @@ import { boundedTimeout } from "../../lib/atlasBudget";
 
 const QWEN_CHAT_URL =
   "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions";
+/** URL Qwen — surchargeable pour les tests à serveur HTTP local. */
+function qwenChatUrl(): string {
+  const override = process.env.QWEN_CHAT_URL;
+  return override && override.trim().length > 0 ? override.trim() : QWEN_CHAT_URL;
+}
 
 /** qwen-plus principal ; qwen-turbo absorbe une décommission/ saturation. */
 export const QWEN_MODELS = ["qwen-plus", "qwen-turbo"];
@@ -135,7 +140,7 @@ async function runQwenModel(input: {
     const batch = texts.slice(start, start + BATCH);
     const numbered = batch.map((t, i) => `${i + 1}. ${t}`).join("\n");
     try {
-      const res = await fetch(QWEN_CHAT_URL, {
+      const res = await fetch(qwenChatUrl(), {
         method: "POST",
         headers: {
           Authorization: `Bearer ${key}`,

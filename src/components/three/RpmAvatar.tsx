@@ -14,7 +14,7 @@
    qu'au premier affichage d'un avatar 3D.
    ═════════════════════════════════════════════════════════════════════ */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -78,6 +78,7 @@ export default function RpmAvatar({
   onError?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState(url);
   const reduced = useMemo(
     () =>
       typeof window !== "undefined" &&
@@ -85,9 +86,11 @@ export default function RpmAvatar({
     [],
   );
 
-  useEffect(() => {
+  // Nouvelle URL ⇒ nouvelle tentative. Ajustement pendant le rendu, sans effet.
+  if (failedUrl !== url) {
+    setFailedUrl(url);
     setFailed(false);
-  }, [url]);
+  }
 
   if (failed) {
     onError?.();

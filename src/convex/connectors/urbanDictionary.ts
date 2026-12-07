@@ -21,6 +21,13 @@ import { boundedTimeout } from "../../lib/atlasBudget";
 
 const MIN_THUMBS_UP = 10;
 const FETCH_TIMEOUT_MS = 8_000;
+const DEFAULT_UD_URL = "https://api.urbandictionary.com/v0/define";
+
+/** URL du connecteur — surchargeable pour les tests à serveur HTTP local. */
+function urbanEndpoint(): string {
+  const override = process.env.URBAN_DICTIONARY_URL;
+  return override && override.trim().length > 0 ? override.trim() : DEFAULT_UD_URL;
+}
 
 type UrbanPayload = {
   definition: string;
@@ -29,6 +36,8 @@ type UrbanPayload = {
   thumbsUp: number | null;
   /** null = votes indisponibles côté API (toutes entrées à 0). */
   thumbsDown: number | null;
+  /** Panne réseau/HTTP : distinct d'une absence de définition, jamais caché. */
+  failed?: boolean;
 };
 
 /** UD souligne le lexique avec des crochets : on rend le texte brut. */
@@ -74,7 +83,7 @@ function contentScore(e: { definition: string; example: string }): number {
 }
 
 async function fetchUrban(word: string, timeoutMs: number): Promise<UrbanPayload | null> {
-  const url = `https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(word)}`;
+  const url = `${urbanEndpoint()}?term=${encodeURIComponent(word)}`;
   const res = await fetch(url, {
     signal: AbortSignal.timeout(timeoutMs),
     headers: { Accept: "application/json" },
@@ -156,7 +165,9 @@ export const searchUrban = action({
       return hit;
     } catch (err) {
       console.warn("[urbanDictionary] échec silencieux:", err);
-      return null;
+      // Sentinelle de panne : `null` signifie « aucune définition », donc il
+      // ne doit pas être confondu avec une erreur réseau (et n'est pas caché).
+      return { definition: "", example: "", thumbsUp: null, thumbsDown: null, failed: true };
     }
   },
   returns: v.union(
@@ -166,6 +177,7 @@ export const searchUrban = action({
       example: v.string(),
       thumbsUp: v.union(v.number(), v.null()),
       thumbsDown: v.union(v.number(), v.null()),
+      failed: v.optional(v.boolean()),
     }),
   ),
 });

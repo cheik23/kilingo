@@ -38,7 +38,15 @@ export function YouTubeEmbed({
   }, [onTimeUpdate]);
 
   const [error, setError] = useState<string | null>(null);
+  const [errorVideoId, setErrorVideoId] = useState(videoId);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Nouvelle vidéo ⇒ l'erreur de la précédente disparaît. Ajustement pendant
+  // le rendu : aucun rendu intermédiaire avec l'ancienne erreur.
+  if (errorVideoId !== videoId) {
+    setErrorVideoId(videoId);
+    setError(null);
+  }
 
   const { hostRef } = useYouTubePlayer(videoId, {
     onTimeUpdate: (t) => cbRef.current?.(t),
@@ -50,11 +58,6 @@ export function YouTubeEmbed({
     onDuration,
     reloadKey,
   });
-
-  // A new video clears any previous error.
-  useEffect(() => {
-    setError(null);
-  }, [videoId]);
 
   if (!videoId) {
     return (
