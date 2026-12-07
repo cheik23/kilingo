@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { openGuest } from "./guestSession";
 
@@ -15,12 +15,17 @@ test.describe.configure({ mode: "serial" });
 
 // Micro synthétique pour exercer réellement Flow Check (aucun périphérique
 // physique n'existe dans la VM). Le score reste celui du moteur, pas un faux.
-test.beforeEach((_fixtures, testInfo) => {
+//
+// Le filtre de projet est posé dans chaque test plutôt qu'en `beforeEach` :
+// Playwright impose un motif de déstructuration comme premier paramètre de
+// `beforeEach`, ce que la règle `no-empty-pattern` refuse — et contourner
+// l'une ou l'autre reviendrait à désactiver un contrôle.
+function onlyWide(testInfo: TestInfo): void {
   test.skip(
     testInfo.project.name !== "w1280",
     "parcours Shadow exécuté une seule fois (pas sur les 11 largeurs)",
   );
-});
+}
 
 test.use({
   permissions: ["microphone"],
@@ -32,9 +37,11 @@ test.use({
   },
 });
 
-test("Shadow — import SRT du fixture, horodatage, traduction, expressions", async ({
-  page,
-}) => {
+test("Shadow — import SRT du fixture, horodatage, traduction, expressions", async (
+  { page },
+  testInfo,
+) => {
+  onlyWide(testInfo);
   test.setTimeout(300_000);
   const logs: string[] = [];
   page.on("console", (msg) => {
@@ -130,9 +137,11 @@ test("Shadow — import SRT du fixture, horodatage, traduction, expressions", as
   expect(activeTranslation.length).toBeGreaterThan(0);
 });
 
-test("Shadow — texte avec argot : expressions, fiche, Flow Check, Ma mémoire", async ({
-  page,
-}) => {
+test("Shadow — texte avec argot : expressions, fiche, Flow Check, Ma mémoire", async (
+  { page },
+  testInfo,
+) => {
+  onlyWide(testInfo);
   test.setTimeout(240_000);
   const logs: string[] = [];
   page.on("console", (msg) => {
@@ -229,9 +238,11 @@ test("Shadow — texte avec argot : expressions, fiche, Flow Check, Ma mémoire"
   expect(memoryVisible).toBe(true);
 });
 
-test("Shadow — WAV fixture 229 s : transcription navigateur réelle", async ({
-  page,
-}) => {
+test("Shadow — WAV fixture 229 s : transcription navigateur réelle", async (
+  { page },
+  testInfo,
+) => {
+  onlyWide(testInfo);
   test.setTimeout(360_000);
   const logs: string[] = [];
   page.on("console", (msg) => {
@@ -341,9 +352,11 @@ test("Shadow — WAV fixture 229 s : transcription navigateur réelle", async ({
   expect(segCount).toBeGreaterThan(0);
 });
 
-test("Shadow — voix anglaise réelle (11 s) : transcription, horodatage, traduction", async ({
-  page,
-}) => {
+test("Shadow — voix anglaise réelle (11 s) : transcription, horodatage, traduction", async (
+  { page },
+  testInfo,
+) => {
+  onlyWide(testInfo);
   test.setTimeout(180_000);
   const logs: string[] = [];
   page.on("console", (msg) => {
