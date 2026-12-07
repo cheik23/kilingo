@@ -14,6 +14,14 @@ export function ShareModal({ open, onOpenChange, generate, filename, userId }: {
   /* Aucune image tant que la génération de CETTE ouverture n'a pas rendu :
      `loading` est dérivé, l'effet ne fait qu'écrire le résultat asynchrone. */
   const [shot, setShot] = useState<{ url: string | null } | null>(null);
+  /* Réouverture — pilotée par ce composant OU par l'état du parent : on
+     repart du squelette. Ajustement pendant le rendu, pas d'effet, donc pas
+     de rendu en cascade. */
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setShot(null);
+  }
   const loading = open && shot === null;
   const image = shot?.url ?? null;
   const invite = inviteFriend(userId || "kilingo");
@@ -40,14 +48,7 @@ export function ShareModal({ open, onOpenChange, generate, filename, userId }: {
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        // Nouvelle ouverture = nouvelle image ; on repart du squelette.
-        if (next) setShot(null);
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] border-gold/25 bg-noir-2 text-ink sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-2xl"><Share2 className="size-5 text-gold" />{t("share.title")}</DialogTitle>

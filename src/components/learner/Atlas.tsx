@@ -33,6 +33,11 @@ import {
   ATLAS_SEARCH_BUDGET_MS,
 } from "@/lib/atlasBudget";
 import {
+  keyedPending,
+  keyedValue,
+  type KeyedAnswer,
+} from "@/lib/keyedAnswer";
+import {
   analyzeAtlasQuery,
   correctQuery,
   detectLanguage,
@@ -406,27 +411,20 @@ export function Atlas() {
          affichés pendant le chargement du nouveau ;
        · « loading » est vrai dès le premier rendu de la nouvelle requête,
          sans effet de réinitialisation ni rendu en cascade. */
-  const [dictAnswer, setDictAnswer] = useState<{
-    key: string;
-    entry: LocalizedEntry | null;
-  } | null>(null);
-  const [contentAnswer, setContentAnswer] = useState<{
-    key: string;
-    items: Content[];
-  } | null>(null);
+  const [dictAnswer, setDictAnswer] = useState<
+    KeyedAnswer<LocalizedEntry | null> | null
+  >(null);
+  const [contentAnswer, setContentAnswer] = useState<
+    KeyedAnswer<Content[]> | null
+  >(null);
   const [addingDyn, setAddingDyn] = useState(false);
 
   const dictKey = `${corrected}\u0000${lookupLang}\u0000${defLang}`;
   const searchable = query.length >= 2;
-  const dict: LocalizedEntry | null | undefined = !searchable
-    ? undefined
-    : dictAnswer?.key === dictKey
-      ? dictAnswer.entry
-      : undefined;
-  const loadingDict = searchable && dictAnswer?.key !== dictKey;
-  const items =
-    searchable && contentAnswer?.key === query ? contentAnswer.items : [];
-  const loadingContent = searchable && contentAnswer?.key !== query;
+  const dict = keyedValue(dictAnswer, dictKey, searchable);
+  const loadingDict = keyedPending(dictAnswer, dictKey, searchable);
+  const items = keyedValue(contentAnswer, query, searchable) ?? [];
+  const loadingContent = keyedPending(contentAnswer, query, searchable);
 
   const localRows = useQuery(
     api.slang.searchLocal,
@@ -546,10 +544,10 @@ export function Atlas() {
     let cancelled = false;
     resolveInLang(corrected, lookupLang, defLang)
       .then((entry) => {
-        if (!cancelled) setDictAnswer({ key, entry });
+        if (!cancelled) setDictAnswer({ key, value: entry });
       })
       .catch(() => {
-        if (!cancelled) setDictAnswer({ key, entry: null });
+        if (!cancelled) setDictAnswer({ key, value: null });
       });
     return () => {
       cancelled = true;
@@ -563,10 +561,10 @@ export function Atlas() {
     searchUniversal({ query, limit: 200 })
       .then((res) => {
         if (!cancelled)
-          setContentAnswer({ key, items: res.items as unknown as Content[] });
+          setContentAnswer({ key, value: res.items as unknown as Content[] });
       })
       .catch(() => {
-        if (!cancelled) setContentAnswer({ key, items: [] });
+        if (!cancelled) setContentAnswer({ key, value: [] });
       });
     return () => {
       cancelled = true;
