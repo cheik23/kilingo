@@ -71,7 +71,7 @@ async function waitHeld(
   await expect.poll(() => kit.held.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(count);
 }
 
-test("réponse avant expiration : état terminé, aucun message d'expiration", async ({
+test("réponse avant expiration : définition communautaire affichée, aucun message d'expiration", async ({
   page,
   kit,
 }) => {
@@ -83,7 +83,7 @@ test("réponse avant expiration : état terminé, aucun message d'expiration", a
   const frozen = Date.now() + 5_000;
   await page.clock.install();
   await page.clock.pauseAt(frozen);
-  await search(page, "flabbergasted");
+  await search(page, "asdfghjkl");
 
   await waitActions(kit, 1);
   await waitHeld(kit, 1);
@@ -94,6 +94,9 @@ test("réponse avant expiration : état terminé, aucun message d'expiration", a
   await page.clock.runFor(1);
 
   await expectDyn(page, "done");
+  const dynamic = page.getByTestId(DYNAMIC).first();
+  await expect(dynamic).toBeVisible({ timeout: 20_000 });
+  await expect(dynamic).toContainText("Définition communautaire");
   await expect(page.getByText(TIMEOUT_TEXT)).toHaveCount(0);
 });
 
