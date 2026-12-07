@@ -68,7 +68,7 @@ document.
 |---|---|
 | Dépôt | `cheik23/kilingo` |
 | Branche | `work/p034-shadow-privacy` |
-| HEAD poussé | `2bd2930` (+ le commit contenant ce rapport) |
+| HEAD poussé | `e0e729a` (dernier commit entièrement vérifié) + successeurs documentaires |
 | `main` | `6693e6a…` — non modifiée, aucune PR ouverte |
 | Worktree | propre hors `artifacts/` non versionné |
 
@@ -77,6 +77,7 @@ document.
 | `verify` (`f590bd0`) | **success** | run 47683842104 |
 | `verify` (`853d19a`, `1cfb67a`) | **cancelled** par la concurrence (push suivant) | — |
 | `verify` (`03298ff`) | **success** — job `verify` ✅ **et** job « Responsive, mobile émulé et PWA » ✅ | run 47746144849 (**312 exécutions** : 16 fichiers × 12 profils, 17 min) |
+| `verify` (`e0e729a`, HEAD livré) | **success** — les deux jobs ✅ | run 47749779248 |
 | `preview-e2e` (`853d19a`) | **failure** | run 47743715732 |
 | `preview-e2e` (`1cfb67a`) | **failure** | run 47744752643 |
 | `preview-e2e` (`85e2068`) | **failure** | run 47745157891 |
