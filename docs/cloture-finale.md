@@ -74,14 +74,16 @@ document.
 |---|---|---|
 | `verify` (`f590bd0`) | **success** | run 47683842104 |
 | `verify` (`853d19a`, `1cfb67a`) | **cancelled** par la concurrence (push suivant) | — |
-| `verify` (`85e2068`) | relancé à chaque push ; voir le run le plus récent sur HEAD | Actions → `verify` |
+| `verify` (`03298ff`) | **success** — job `verify` ✅ **et** job « Responsive, mobile émulé et PWA » ✅ | run 47746144849 (19 déclarations `tests/e2e-local`, 12 profils, 17 min) |
 | `preview-e2e` (`853d19a`) | **failure** | run 47743715732 |
 | `preview-e2e` (`1cfb67a`) | **failure** | run 47744752643 |
 | `preview-e2e` (`85e2068`) | **failure** | run 47745157891 |
 
 Les `preview-e2e` échouent toujours pour la **même** raison : les quatre
-secrets GitHub sont absents, l'étape navigateur est explicitement « BLOQUÉE ».
-Ce n'est pas un succès partiel et le workflow n'a pas été neutralisé.
+secrets GitHub sont absents. Dans ces runs, **deux** étapes échouent : l'étape
+8 (recette API) sort en code 3 sur le SKIP OTP, et l'étape 9 (navigateur) est
+explicitement « BLOQUÉE ». Ce n'est pas un succès partiel et le workflow n'a
+pas été neutralisé.
 
 ---
 
@@ -97,17 +99,21 @@ Ce n'est pas un succès partiel et le workflow n'a pas été neutralisé.
 | Audit npm | `npm audit` (lockfile) | **PASS** | **0 avis** |
 | Installation npm | `npm ci` (répertoire isolé) | **PASS** | 499 paquets, 16 s |
 | Recette API hébergée | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 contrôles : **15 PASS / 0 FAIL / 1 SKIP** |
-| Preview hébergée — navigateur | `bun run test:e2e:preview` | **6 PASS / 1 BLOQUÉ** | 7 tests ; seul l'OTP est bloqué |
+| Preview hébergée — navigateur | `bun run test:e2e:preview` | **6 PASS / 1 ÉCHEC (OTP, cause externe)** | 7 tests ; l'OTP s'arrête au refus du backend. La CI, elle, classe cette étape « BLOQUÉE » quand les secrets manquent : ce ne sont pas les mêmes libellés.
 
 Les **2 tests ignorés** sont les mêmes qu'avant : « worker ASR réel + word
 timestamps réels + traduction réelle » et « contrat pur : fuseSubtitles porte
 les mots du moteur SANS les fabriquer ». Ils ne sont pas comptés PASS.
 
-**Ce qui n'a pas été rejoué dans cette passe** (aucun changement de code
-applicatif ne les invalide, mais ils ne sont pas des preuves du jour) :
-parcours navigateur Shadow/Atlas hébergé, captures responsive 320–414 px,
-PWA hors ligne, campagne 21 routes × 15 langues. Les preuves correspondantes
-restent celles de `f590bd0`, avec l'arbre applicatif identique.
+**Rejoué par la CI sur le candidat :** le job « Responsive, mobile émulé et
+PWA » du run 47746144849 a réexécuté les **19 déclarations
+`tests/e2e-local` sur 12 profils** avec l'arbre de dépendances du candidat —
+**success**. Cela couvre les parcours locaux Shadow, mobile émulé et PWA hors
+ligne sur le nouvel arbre, et lève la réserve « non rejoué » de l'audit.
+
+**Restent non rejoués ce jour :** parcours Shadow/Atlas **hébergé**, captures
+320–414 px, campagne 21 routes × 15 langues, appareils physiques. Leurs
+preuves restent celles de `f590bd0`.
 
 ---
 
@@ -231,6 +237,12 @@ iOS/Android testé. Aucun test mobile n'a été rejoué ce jour.
 - Aucun avis n'a été masqué par `--ignore`, suppression de règle ou
   `continue-on-error`.
 
+**Sortie de ces overrides :** ils sont temporaires. À retirer dès que
+`convex` (`ws`), `@huggingface/transformers` (`sharp`),
+`onnxruntime-node` (`tar`), `@typescript-eslint` (`minimatch`) et
+`@vly-ai/integrations` (`zod`, `ai`) élargissent leurs plages. Après retrait,
+`bun audit` **et** `npm audit` doivent rester à 0.
+
 ### Autres contrôles
 
 - `dist/` : 65 fichiers, aucun secret (clé de déploiement, bypass, OTP, clé
@@ -240,8 +252,8 @@ iOS/Android testé. Aucun test mobile n'a été rejoué ce jour.
   **pas de CSP**, **pas de `X-Frame-Options`**, `Access-Control-Allow-Origin: *`
   sur le HTML public — risque ouvert, inchangé.
 - `lint` n'est pas dans `verify` ; exécuté localement il rapporte
-  367 problèmes (304 erreurs) préexistants dans le code, hors périmètre de
-  cette passe. Aucune règle n'a été désactivée.
+  367 problèmes (304 erreurs) observés, sans mesure de référence sur `f590bd0`,
+  hors périmètre de cette passe. Aucune règle n'a été désactivée.
 
 ---
 
@@ -293,7 +305,7 @@ pas un oubli de procédure : c'est une permission absente.
 | Installation | `npm ci` (lockfile exact) — build réussi |
 | Protection Preview | SSO actif, bypass d'automatisation pour les tests |
 
-Deux Previews successives (`853d19a`, `1cfb67a`, `85e2068`) ont été
+Trois Previews successives (`853d19a`, `1cfb67a`, `85e2068`) ont été
 construites **depuis Git**, sans CLI ni worktree sale : la chaîne de build est
 donc reproductible. La Production, elle, reste un artefact CLI du 24 octobre.
 
@@ -306,7 +318,7 @@ donc reproductible. La Production, elle, reste un artefact CLI du 24 octobre.
 | `http://app.kilingo.com/` | **HTTP 403** |
 | `https://kilingo-ten.vercel.app/` | **HTTP 200** |
 | Domaine dans le projet Vercel | seul `kilingo-ten.vercel.app` |
-| `index.html` | canonique + Open Graph codés en dur vers `app.kilingo.com` |
+| Références codées en dur | `index.html` lignes 29-31 (`canonical`, `hreflang=fr`, `hreflang=x-default`), 37 (`og:url`), 43 (`og:image`), 55 (`twitter:image`) — toutes vers `app.kilingo.com` ; une seule URL canonique pour 15 langues |
 
 Le domaine n'est donc **pas** opérationnel : ce n'est pas un simple
 renouvellement de certificat, c'est une origine qui ne pointe pas vers le
@@ -317,6 +329,18 @@ projet. Deux options, aucune réalisable sans accès propriétaire :
 2. ou changer canonique/OG/Twitter pour l'origine réellement servie.
 
 Aucun DNS n'a été modifié.
+
+**Changements exacts requis.**
+
+- Option 1 (domaine attaché) : aucune modification de code ; dans Vercel,
+  ajouter `app.kilingo.com` au projet, remplacer les deux A AWS par la cible
+  indiquée par Vercel, attendre l'émission du certificat, puis vérifier
+  `https://app.kilingo.com/` en 200 avec un certificat valide.
+- Option 2 (origine servie) : remplacer **toutes** les références, pas
+  seulement la canonique — `index.html` lignes 29, 30, 31, 37, 43 et 55 ;
+  `public/robots.txt` ligne 19 ; `public/sitemap.xml` lignes 13, 16 et 19.
+  Une seule canonique et un seul `hreflang` pour 15 langues reste un choix à
+  assumer (pas d'URL par langue).
 
 ---
 
@@ -362,6 +386,38 @@ Aucune de ces actions ne peut être remplacée par une simulation.
 
 ---
 
+## L bis. Pull Request préparée (non ouverte)
+
+Aucune PR n'a été ouverte : le critère GO n'est pas atteint, et `main` ne doit
+pas recevoir la branche avant levée des blocages. Le texte prêt à l'emploi :
+
+**Titre :** `Kɪ́LINGO — remédiation sécurité, sessions et Preview reproductible`
+
+**Corps :**
+
+```markdown
+## Résumé
+- dépendances : 79 avis bun + 6 avis npm → 0 ; lockfiles alignés ; `npm ci` valide
+- test invité hébergé : attente de la persistance serveur avant reload
+- Vercel : installation depuis `package-lock.json` (`npm ci`)
+- docs : faits corrigés (`sessions`, domaine, permissions de sauvegarde)
+
+## Preuves
+- typecheck, 835 tests, invariants, build Production : verts
+- Preview Git du commit, recette API 15 PASS / 0 FAIL / 1 SKIP (OTP)
+- Playwright 6 PASS ; parcours OTP bloqué par la clé Development absente
+
+## Non résolu (NO-GO)
+- backend Production plus ancien (`sessions.revokeAll` absent)
+- sauvegarde Production impossible avec les permissions disponibles
+- 4 secrets GitHub Actions absents
+- domaine `app.kilingo.com` non attaché, certificat expiré
+
+Ne pas merger avant levée de ces points.
+```
+
+---
+
 ## M. Matrice des 21 critères GO
 
 | # | Critère | Statut | Preuve / réserve |
@@ -380,7 +436,7 @@ Aucune de ces actions ne peut être remplacée par une simulation.
 | 12 | Preview automatisée sans désactiver SSO | **FAIL** | 4 secrets GitHub absents ; bypass local OK, SSO intact |
 | 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` réel ; Tory 3:49 NOT TESTED |
 | 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | désactivation/fallback testés Dev/Preview ; Production non inspectable |
-| 15 | Interfaces mobiles | **PASS (réserve)** | preuves du 6/12, Chromium 320–414 ; pas d'appareil physique |
+| 15 | Interfaces mobiles | **PASS (réserve)** | job CI responsive du run 47746144849 (19 déclarations, 12 profils) ; pas d'appareil physique |
 | 16 | Pas d'erreur bloquante au démarrage | **PASS** | Preview rendue, aucun crash |
 | 17 | Configuration Convex Production | **FAIL** | `sessions` absent ; env non inspectable ; 5 175 fiches |
 | 18 | Configuration Vercel Production | **FAIL** | Production CLI `gitDirty` du 24/10 ; domaine 403/TLS expiré |

@@ -1,10 +1,10 @@
 # ═══════════════════════════════════════════════════════════════════════
 # VÉRIFICATIONS D'INVARIANTS, TYPECHECK, TESTS ET BUILD — Bun 1.4.5
 #
-# Le gestionnaire de paquets de cette branche est Bun (`bun.lock`). Le
-# lockfile npm (`package-lock.json`) est historiquement désynchronisé
-# (Playwright absent) : `npm ci` échoue. L'installation se fait donc avec
-# `bun install --frozen-lockfile`, jamais en réécrivant les lockfiles.
+# Deux lockfiles sont versionnés et tenus à jour : `bun.lock` (CI et
+# développement, installé avec `--frozen-lockfile`) et `package-lock.json`
+# (Vercel, `npm ci`). Toute modification de dépendance doit mettre à jour les
+# deux, sinon les deux chaînes divergent.
 #
 # `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` : les runners n'ont pas de GPU et le
 # postinstall d'onnxruntime-node tenterait sinon de télécharger un artefact
