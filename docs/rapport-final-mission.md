@@ -88,7 +88,7 @@ Aucun merge, aucun force push.
 
 | Run | SHA | Résultat | Preuve |
 |---|---|---|---|
-| `verify` #108 | `a225d8a` | **success** (les deux jobs) | workflow terminé à 21:07:50 UTC ; job `verify` : invariants, seeds, typecheck, 873 tests, build tous **success** (18 s de tests, 29 s de build) |
+| `verify` #108 | `a225d8a` | **success** (les deux jobs) | workflow observé terminé vers 21:07:50 UTC ; job `verify` : invariants, seeds, typecheck, 873 tests, build tous **success** (21 s de tests, 29 s de build, horodatages du job) |
 | `preview-e2e` #77 | `a225d8a` | **failure** | étapes 1–7 **success** (secrets 4/4 présents), étape 8 **failure** (9 s), étape 9 **failure** (92 s), résumé success |
 | `preview-e2e` #76 | `5ed34dc` | **failure** | même signature : étapes 8 et 9 en échec |
 
@@ -141,6 +141,41 @@ réel.
 Les 6 scénarios du minuteur Atlas et les 3 scénarios Atlas hébergés font
 partie des 15 tests réussis sur la Preview `a225d8a`.
 
+### 6.2 Shadow / ASR — ce qui est prouvé, ce qui ne l'est pas
+
+Les preuves des passes précédentes sont **conservées, non rejouées** : import
+SRT (7 segments, seek 3:45, original + traduction), média `speech-en.wav`
+(11 s, transcription navigateur réelle, traduction, volume/mute,
+lecture/pause), expressions détectées.
+
+**Ce que ces preuves ne valident pas :** un bip, une tonalité ou un micro
+synthétique **ne valident pas une transcription vocale**. Le Flow Check a été
+exécuté avec un micro synthétique et a rendu 0 % : la prononciation humaine
+n'est **pas** validée.
+
+**NOT TESTED dans cette passe, et non revendiqué :**
+
+- média Tory Lanez 3:49 (fichier absent) ;
+- microphone humain réel et parole réelle en conditions de terrain ;
+- appareil physique iOS/Android (l'émulation CI n'en tient pas lieu) ;
+- worker ASR réel (le test reste explicitement ignoré, faute de
+  `workers/.venv`, `espeak-ng` et `ffmpeg`).
+
+Aucune transcription vocale réelle n'a été produite par cette passe.
+
+### 6.3 Réserves déclarées
+
+- `dict`/`items` (définition du terme précédent) : corrigé et vérifié par
+  revue, typecheck et e2e de la couche dynamique, mais **aucun test unitaire
+  dédié A→B** ; la réserve est reconnue, pas masquée.
+- `ShareModal` : le générateur est une fonction passée par le parent ; un
+  re-rendu du parent relance la génération (comportement antérieur au
+  candidat). Cette passe réduit les rendus (résultat par ouverture) mais ne
+  supprime pas la régénération ; non exercé au navigateur.
+- Chemin « terme présent en base » (aucun appel dynamique) : garanti par
+  `dynEligible` (`localRowsKey !== "empty"` → `idle`) et couvert par les
+  scénarios Atlas hébergés, sans assertion dédiée sur le nombre d'appels.
+
 ## 7. État Preview
 
 | Élément | Valeur |
@@ -159,7 +194,7 @@ partie des 15 tests réussis sur la Preview `a225d8a`.
 |---|---|
 | Déploiement actif | `dpl_2YyZsJymqhsT3jovHvoCGGTk6hTk`, **READY / PROMOTED** |
 | Source | **CLI**, branche `pwapub`, commit `e9adc878…`, **`gitDirty: 1`** |
-| Lié à Git ? | non : aucun `gitSource` sur ce déploiement |
+| Lié à Git ? | non : aucun `gitSource` sur ce déploiement ; le projet est lié à GitHub (`link.productionBranch: main`, `sourceless: true`, aucun deploy hook) — un push sur `main` **construirait**, mais la Production active n'en vient pas |
 | Bundle servi | `https://formal-vulture-518.convex.cloud` (seul hôte configuré ; `.convex.site` absent ; `happy-otter-123` = exemple de message d'erreur) |
 | Déploiement `main` | `dpl_765E7rFsbGFJ7FmzZL2BBjC8hKDs`, `main@6693e6a`, READY, **non promu** sur `kilingo-ten` |
 
@@ -190,6 +225,28 @@ invalide et à l'énumération de comptes, mais l'envoi échoue :
 - Navigateur → « Impossible d'envoyer le code. Réessaie dans un instant. »
 - Aucun code n'a été fabriqué, aucun compte n'a été créé, aucune API de
   substitution n'a été mise en place.
+
+### 10.1 Recette à rejouer après la clé (phase D, 16 vérifications)
+
+Dans cet ordre, sur `whimsical-kookabura-560` :
+
+1. lister les variables existantes et vérifier `SITE_URL` ;
+2. vérifier le provider OTP configuré côté Convex Auth ;
+3. poser `FREEBUFF_EMAIL_OTP_API_KEY` dans le coffre Convex (jamais dans le
+   chat) ;
+4. vérifier les fonctions d'authentification déployées ;
+5. redéployer Development **seulement si** nécessaire ;
+6. relancer `bun run verify:preview` (attendu : 16 PASS, exit 0) ;
+7. ouvrir `/auth` sur la Preview et demander un code depuis l'interface ;
+8. vérifier la **réception réelle** du code ;
+9. le valider ;
+10. vérifier la création du profil ;
+11. vérifier l'émission de la session ;
+12. recharger la page et vérifier la persistance ;
+13. se déconnecter ;
+14. vérifier que le refresh token est refusé après déconnexion ;
+15. vérifier l'isolation de deux comptes ;
+16. relancer `preview-e2e` et exiger **les deux** étapes vertes.
 
 ## 11. Permissions Convex Development
 
@@ -329,11 +386,18 @@ ni mot de passe mail.tm).
    `deployment:env:view` et le droit de déployer, plus une autorisation écrite.
    Sans elle, aucune sauvegarde, aucun inventaire, aucun déploiement.
 4. **DNS `app` uniquement** — dans la zone `kilingo.com` chez power-dns :
-   supprimer les deux A `15.223.21.1` et `52.60.72.148` de l'hôte `app`, créer
-   **un seul** CNAME `app` → `9627a85bfb45314b.vercel-dns-017.com.`
-   (alternative exclusive : A `216.198.79.1` + `64.29.17.1`), **ne pas**
-   toucher `@`, MX, SPF, DKIM, DMARC, TXT ni les nameservers. Ne pas mélanger
-   CNAME et A.
+   1. ouvrir la zone ;
+   2. repérer **uniquement** l'hôte `app` ;
+   3. vérifier les enregistrements A/CNAME existants de cet hôte (constaté :
+      A `15.223.21.1` et `52.60.72.148`, aucun CNAME) ;
+   4. supprimer les enregistrements conflictuels de `app` ;
+   5. créer **un seul** CNAME `app` → `9627a85bfb45314b.vercel-dns-017.com.`
+      (alternative exclusive : A `216.198.79.1` + `64.29.17.1`) ;
+   6. ne pas toucher `@`, MX, SPF, DKIM, DMARC, TXT ni les nameservers ;
+   7. enregistrer ;
+   8. attendre la propagation, puis vérifier `misconfigured`, HTTPS et le
+      certificat.
+   Ne pas mélanger CNAME et A.
 5. **Vercel Production** — laisser `VITE_CONVEX_URL` (Production) sur
    `formal-vulture-518` ; ne pas ajouter `VITE_CONVEX_SITE_URL` (elle est
    dérivée), ou si elle est ajoutée, utiliser
