@@ -1467,7 +1467,7 @@ lesquelles un calcul dérivé changerait le comportement. Aucune n'est masquée.
 
 Le skip unique est le même que les passes précédentes (worker ASR réel) ; il
 n'est pas transformé en PASS. La Preview correspond au code applicatif testé
-(`3774b74`) ; le SHA de tests `c79ca7e` ne modifie aucun fichier servi.
+(`3774b74`) ; le dernier SHA de tests `25b93a1` (docs `b2b2d57`) ne modifie aucun fichier servi.
 
 ### S.6 OTP Development — toujours bloqué
 
@@ -1506,7 +1506,7 @@ métadonnées et sitemap.
 | Critère GO | État |
 |---|---|
 | code exact testé | Oui pour l'application (`3774b74`, Preview `READY`) |
-| régressions absentes | Oui sur les suites locales ; CI `preview-e2e` rouge pour OTP |
+| régressions absentes | Oui sur les suites locales ; `preview-e2e` rouge (API : OTP ; navigateur : cause non exposée) |
 | lint problématique corrigé/justifié | Partiel : 55 erreurs classées, aucune désactivée |
 | délai Atlas 12 s testé | **Oui**, 6/6 navigateur réel, 3 exécutions consécutives (18/18) |
 | annulation des appels inutiles | Partielle : réponse ignorée prouvée, pas d'abort réseau (limite documentée) |
