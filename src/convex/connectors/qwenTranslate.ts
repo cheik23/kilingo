@@ -145,7 +145,8 @@ async function runQwenModel(input: {
             { role: "user", content: numbered },
           ],
         }),
-        signal: AbortSignal.timeout(Math.min(60_000, Math.max(5_000, remaining))),
+        // Plancher 1 s : ne jamais dépasser l'échéance de l'appelant.
+        signal: AbortSignal.timeout(Math.min(60_000, Math.max(1_000, remaining))),
       });
       if (!res.ok) {
         const body = (await res.text().catch(() => "")).slice(0, 160);

@@ -28,6 +28,13 @@ type BaseEntry = {
      2. Urban Dictionary (mot anglais isolé)         → origin "urban"
      3. cascade de traduction (translateRemote)      → origin "translated"
 
+   BUDGET GLOBAL (v5) : chaque étage reçoit l'échéance de la recherche et
+   la cascade de traduction est bornée par le temps restant. Un étage qui
+   n'a plus le temps de répondre n'est pas lancé ; le dépassement renvoie
+   `origin: "timeout"` — l'interface dit la vérité, ne cache rien et laisse
+   réessayer. Constat : sans échéance, le dernier étage Groq pouvait attendre
+   jusqu'à 60 s (AbortSignal.timeout(60_000)) sur un terme inconnu.
+
    CONTRAT UX (lot v2) : le contenu renvoyé est TOUJOURS dans la langue
    cible quand la cascade y parvient :
      - content      : définition traduite dans targetLang
@@ -39,14 +46,31 @@ type BaseEntry = {
    origin "urban" (définitions vivantes). Aucun étage ne crash.
    ═══════════════════════════════════════════════════════════════════════ */
 
+/** Budget par défaut d'une recherche Atlas (cf. src/lib/atlasBudget.ts). */
+const DEFAULT_BUDGET_MS = 9_000;
+const MAX_BUDGET_MS = 20_000;
+/** En dessous, un étage n'a plus le temps de rendre un résultat utile. */
+const MIN_STAGE_MS = 900;
+
+function left(deadline: number): number {
+  return Math.max(0, deadline - Date.now());
+}
+
 export const lookupDynamic = action({
   args: {
     text: v.string(),
     targetLang: v.string(), // code UI 2 lettres (fr, en, es, …)
+    /** Budget global de la recherche ; borné pour rester une bonne UX. */
+    budgetMs: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const text = args.text.trim().slice(0, 200);
     const targetLang = args.targetLang.trim().slice(0, 5) || "fr";
+    const budget = Math.min(
+      Math.max(args.budgetMs ?? DEFAULT_BUDGET_MS, 1_000),
+      MAX_BUDGET_MS,
+    );
+    const deadline = Date.now() + budget;
     if (!text) {
       return { origin: "empty", content: "", contentSrc: undefined, example: undefined, exampleTr: undefined, meaningLang: undefined };
     }
@@ -67,11 +91,12 @@ export const lookupDynamic = action({
       // Cache indisponible : on continue vers les étages.
     }
 
-    const result = await resolve(ctx, text, targetLang);
+    const result = await resolve(ctx, text, targetLang, deadline);
 
-    // Écriture de cache best-effort (24 h) — sauf origin "urban" : les
-    // définitions UD sont vivantes, on les réévalue à chaque recherche.
-    if (result.origin !== "urban") {
+    // Écriture de cache best-effort (24 h) — jamais pour "urban" (définitions
+    // vivantes) ni pour "timeout" (un ralentissement ne doit pas figer
+    // l'absence de réponse pendant 24 h).
+    if (result.origin !== "urban" && result.origin !== "timeout") {
       try {
         await ctx.runMutation(internal.lyricsCache.cachePutLyrics, {
           cacheKey,
@@ -121,12 +146,16 @@ async function translateOne(
   ctx: RunCtx,
   text: string,
   target: string,
+  deadline: number,
 ): Promise<string | null> {
+  // Plus assez de temps : ne pas lancer un appel qui ne pourra pas rendre.
+  if (left(deadline) < MIN_STAGE_MS) return null;
   try {
     const res = await ctx.runAction(internal.ovStudioEngine.translateRemote, {
       texts: [text],
       target,
       preferLocal: false, // Groq d'abord : meilleur rendu d'argot
+      deadline,
     });
     const out = res.translations?.[0]?.trim();
     return res.ok && out ? out : null;
@@ -150,6 +179,7 @@ async function tryLocal(
   ctx: RunCtx,
   text: string,
   targetLang: string,
+  deadline: number,
 ): Promise<LookupResult | null> {
   try {
     const hits = (await ctx.runQuery(api.slang.searchLocal, {
@@ -169,7 +199,12 @@ async function tryLocal(
     // b) Entrée importée d'UD sans exemple réel stocké : re-fetch du
     //    connecteur (cache 24 h) puis PATCH du context — les recherches
     //    suivantes affichent directement la vraie phrase.
-    if (!example && meaningLang === "en" && first.register === "internet") {
+    if (
+      !example &&
+      meaningLang === "en" &&
+      first.register === "internet" &&
+      left(deadline) > MIN_STAGE_MS * 3
+    ) {
       try {
         const hit = await ctx.runAction(api.connectors.urbanDictionary.searchUrban, {
           word: first.expression,
@@ -190,11 +225,11 @@ async function tryLocal(
     if (meaningLang === targetLang) {
       return { origin: "base", content: first.meaning, example, meaningLang };
     }
-    const translated = await translateOne(ctx, first.meaning, targetLang);
+    const translated = await translateOne(ctx, first.meaning, targetLang, deadline);
     if (translated) {
       let exampleTr: string | undefined;
       if (example) {
-        const tr = await translateOne(ctx, example, targetLang);
+        const tr = await translateOne(ctx, example, targetLang, deadline);
         if (tr) exampleTr = tr;
       }
       return {
@@ -227,6 +262,7 @@ async function tryUrban(
   ctx: RunCtx,
   text: string,
   targetLang: string,
+  deadline: number,
 ): Promise<LookupResult | null> {
   try {
     const hit = await ctx.runAction(api.connectors.urbanDictionary.searchUrban, {
@@ -237,10 +273,10 @@ async function tryUrban(
     // UD répond en anglais : traduction du sens ET de l'exemple vers la cible.
     const [contentTr, exampleTrRaw] = await Promise.all([
       targetLang !== "en"
-        ? translateOne(ctx, hit.definition, targetLang)
+        ? translateOne(ctx, hit.definition, targetLang, deadline)
         : Promise.resolve<string | null>(hit.definition.trim()),
       example && targetLang !== "en"
-        ? translateOne(ctx, example, targetLang)
+        ? translateOne(ctx, example, targetLang, deadline)
         : Promise.resolve<string | null>(null),
     ]);
     const exampleTr: string | undefined = exampleTrRaw ?? undefined;
@@ -264,17 +300,27 @@ async function tryTranslate(
   ctx: RunCtx,
   text: string,
   targetLang: string,
+  deadline: number,
 ): Promise<LookupResult | null> {
-  const translation = await translateOne(ctx, text, targetLang);
+  const translation = await translateOne(ctx, text, targetLang, deadline);
   if (translation) return { origin: "translated", content: translation, meaningLang: undefined };
   return null;
 }
 
-async function resolve(ctx: RunCtx, text: string, targetLang: string): Promise<LookupResult> {
+async function resolve(
+  ctx: RunCtx,
+  text: string,
+  targetLang: string,
+  deadline: number,
+): Promise<LookupResult> {
   // 1) Base locale d'abord — hit ⇒ réponse immédiate, sens déjà dans la
   //    cible quand la cascade couvre.
-  const local = await tryLocal(ctx, text, targetLang);
+  const local = await tryLocal(ctx, text, targetLang, deadline);
   if (local) return local;
+
+  if (left(deadline) < MIN_STAGE_MS) {
+    return { origin: "timeout", content: "" };
+  }
 
   // 2) MOT SEUL anglais : Urban Dictionary avant la traduction — la
   //    définition crowd-sourcée vaut mieux qu'une traduction littérale de
@@ -282,13 +328,23 @@ async function resolve(ctx: RunCtx, text: string, targetLang: string): Promise<L
   const words = text.split(/\s+/).filter(Boolean);
   const singleWord = words.length === 1;
   if (isLikelyEnglish(text) && singleWord) {
-    const urban = await tryUrban(ctx, text, targetLang);
+    const urban = await tryUrban(ctx, text, targetLang, deadline);
     if (urban) return urban;
   }
 
+  if (left(deadline) < MIN_STAGE_MS) {
+    return { origin: "timeout", content: "" };
+  }
+
   // 3) Cascade de traduction existante (aucune duplication).
-  const translated = await tryTranslate(ctx, text, targetLang);
+  const translated = await tryTranslate(ctx, text, targetLang, deadline);
   if (translated) return translated;
+
+  // Budget épuisé sans réponse : le dire, plutôt qu'un « rien trouvé »
+  // trompeur (le terme n'a pas été réellement cherché jusqu'au bout).
+  if (left(deadline) < MIN_STAGE_MS) {
+    return { origin: "timeout", content: "" };
+  }
 
   return { origin: "none", content: "" };
 }

@@ -233,6 +233,13 @@ export const translateRemote = internalAction({
     source: v.optional(v.string()),
     target: v.string(),
     preferLocal: v.optional(v.boolean()),
+    /**
+     * Échéance absolue (epoch ms) de l'appel. Fournie par les appelants
+     * interactifs (Atlas) : chaque étage reçoit le temps restant et aucun ne
+     * peut plus démarrer une requête de 60 s quand il ne reste que 2 s.
+     * Absente ⇒ comportement historique (aucune échéance imposée).
+     */
+    deadline: v.optional(v.number()),
   },
   handler: async (
     _ctx,
@@ -242,6 +249,26 @@ export const translateRemote = internalAction({
     const preferLocal = args.preferLocal ?? true;
     const source = args.source && args.source !== "auto" ? args.source.slice(0, 2) : "en";
     const target = args.target.slice(0, 2);
+    const deadline = args.deadline;
+    /** Temps restant ; Infinity quand l'appelant n'impose pas d'échéance. */
+    const left = () =>
+      deadline == null ? Number.POSITIVE_INFINITY : deadline - Date.now();
+    /** Délai d'une requête unitaire, jamais au-delà du budget restant. */
+    const budgeted = (capMs: number, floorMs = 700): number | null => {
+      if (deadline == null) return capMs;
+      const remaining = left();
+      if (remaining < floorMs) return null;
+      return Math.min(capMs, remaining);
+    };
+
+    if (deadline != null && left() < 500) {
+      return {
+        ok: false,
+        engine: "budget",
+        translations: args.texts,
+        reason: "Délai global dépassé avant la traduction.",
+      };
+    }
 
     /** Groq LLM (connectors/groqTranslate) — même clé que la transcription. */
     const tryGroq = async (): Promise<{
@@ -249,8 +276,10 @@ export const translateRemote = internalAction({
       engine: string;
       translations: string[];
     } | null> => {
+      if (deadline != null && left() < 700) return null;
       const groq = await translateWithGroq(args.texts, source, target, {
         env: process.env,
+        ...(deadline != null ? { deadline } : {}),
       });
       return groq ? { ok: true, engine: "groq_llm", translations: groq } : null;
     };
@@ -262,12 +291,14 @@ export const translateRemote = internalAction({
       if (groq) return groq;
     }
 
-    if (local) {
+    const localTimeout = local ? budgeted(8_000) : null;
+    if (local && localTimeout !== null) {
       try {
         const res = await fetch(local.replace(/\/+$/, "") + "/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ q: args.texts, source, target, format: "text" }),
+          signal: AbortSignal.timeout(localTimeout),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { translatedText?: unknown };
@@ -295,12 +326,30 @@ export const translateRemote = internalAction({
 
     const flush = async () => {
       if (!batch.trim()) return;
+      const timeout = budgeted(6_000);
+      if (timeout === null) {
+        // Plus le temps : les lignes restantes gardent leur texte d'origine.
+        for (const index of indexes) out[index] = args.texts[index];
+        batch = "";
+        indexes = [];
+        return;
+      }
       const url = `${MYMEMORY_ENDPOINT}?q=${encodeURIComponent(batch.trim().slice(0, 480))}&langpair=${source}|${target}`;
-      const res = await fetch(url, { headers: { "User-Agent": "OpenVerseMedia/0.1" } });
-      const data = res.ok
-        ? ((await res.json()) as { responseData?: { translatedText?: unknown } })
-        : undefined;
-      const translated = utf8(data?.responseData?.translatedText);
+      // Un réseau qui ne répond pas ne doit pas faire échouer l'action
+      // entière : les lignes de ce lot gardent leur texte d'origine.
+      let translated: string | undefined;
+      try {
+        const res = await fetch(url, {
+          headers: { "User-Agent": "OpenVerseMedia/0.1" },
+          signal: AbortSignal.timeout(timeout),
+        });
+        const data = res.ok
+          ? ((await res.json()) as { responseData?: { translatedText?: unknown } })
+          : undefined;
+        translated = utf8(data?.responseData?.translatedText);
+      } catch {
+        translated = undefined;
+      }
       for (const index of indexes) out[index] = translated ?? args.texts[index];
       batch = "";
       indexes = [];
@@ -309,6 +358,11 @@ export const translateRemote = internalAction({
     for (let i = 0; i < args.texts.length; i++) {
       const line = args.texts[i];
       if ((batch + " " + line).length > 420) await flush();
+      if (deadline != null && left() < 700) {
+        // Budget épuisé : on n'ouvre pas de nouvel appel.
+        out[i] = args.texts[i];
+        continue;
+      }
       batch += (batch ? "\n" : "") + line;
       indexes.push(i);
     }

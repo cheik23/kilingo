@@ -29,6 +29,10 @@ import { translateAtlasReason } from "@/lib/i18n.atlas";
 import { Card3D } from "@/components/fx/Card3D";
 import { normWord, resolveInLang, type LocalizedEntry } from "@/lib/dictionary";
 import {
+  ATLAS_DYNAMIC_BUDGET_MS,
+  ATLAS_SEARCH_BUDGET_MS,
+} from "@/lib/atlasBudget";
+import {
   analyzeAtlasQuery,
   correctQuery,
   detectLanguage,
@@ -338,6 +342,13 @@ export function Atlas() {
     query.length > 0 || params.get("mode") !== "explore" ? "search" : "explore";
 
   const [draft, setDraft] = useState(query);
+  /* Le champ suit la requête de l'URL (chip, retour historique) sans effet
+     ni rendu supplémentaire : ajustement d'état pendant le rendu. */
+  const [draftQuery, setDraftQuery] = useState(query);
+  if (draftQuery !== query) {
+    setDraftQuery(query);
+    setDraft(query);
+  }
   const setMode = useCallback(
     (m: "search" | "explore") => {
       const next = new URLSearchParams(params);
@@ -410,6 +421,8 @@ export function Atlas() {
      traduction et l'Urban Dictionary prennent alors le relais.          */
   const lookupDynamic = useAction(api.dynamicDict.lookupDynamic);
   const addDynamicCard = useMutation(api.dynamicMemory.addDynamicCard);
+  /** Incrémenté par « Réessayer » : relance la cascade pour le même terme. */
+  const [dynAttempt, setDynAttempt] = useState(0);
   const [dyn, setDyn] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -423,6 +436,9 @@ export function Atlas() {
         meaningLang?: string;
       }
     | { status: "error" }
+    /* Budget global épuisé : on le dit, on n'invente rien, on laisse
+       réessayer. Un résultat tardif est ignoré (l'écran a déjà répondu). */
+    | { status: "timeout" }
   >({ status: "idle" });
 
   useEffect(() => {
@@ -445,26 +461,45 @@ export function Atlas() {
     }
     let cancelled = false;
     setDyn({ status: "loading" });
-    lookupDynamic({ text: corrected, targetLang: defLang })
+    /* Borne GLOBALE côté interface : même si l'action ou le réseau reste
+       bloqué au-delà de son propre budget, l'écran répond dans les temps.
+       Le serveur reçoit un budget plus court (ATLAS_DYNAMIC_BUDGET_MS) pour
+       avoir le temps d'écrire son cache avant cette échéance-ci. */
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      cancelled = true;
+      setDyn({ status: "timeout" });
+    }, ATLAS_SEARCH_BUDGET_MS);
+    lookupDynamic({
+      text: corrected,
+      targetLang: defLang,
+      budgetMs: ATLAS_DYNAMIC_BUDGET_MS,
+    })
       .then((res) => {
-        if (!cancelled)
-          setDyn({
-            status: "done",
-            origin: res.origin,
-            content: res.content,
-            contentSrc: res.contentSrc,
-            example: res.example,
-            exampleTr: res.exampleTr,
-            meaningLang: res.meaningLang,
-          });
+        if (cancelled) return;
+        if (res.origin === "timeout") {
+          setDyn({ status: "timeout" });
+          return;
+        }
+        setDyn({
+          status: "done",
+          origin: res.origin,
+          content: res.content,
+          contentSrc: res.contentSrc,
+          example: res.example,
+          exampleTr: res.exampleTr,
+          meaningLang: res.meaningLang,
+        });
       })
       .catch(() => {
         if (!cancelled) setDyn({ status: "error" });
-      });
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [corrected, defLang, localRows, lookupDynamic, referencePreview]);
+  }, [corrected, defLang, localRows, lookupDynamic, referencePreview, dynAttempt]);
 
   const searchUniversal = useAction(api.ovSearch.searchUniversal);
 
@@ -472,10 +507,6 @@ export function Atlas() {
   const toggleContentFavorite = useMutation(api.ovLibrary.toggleFavorite);
 
   // Le terme est recherché à la fois dans la base et dans les sources.
-  useEffect(() => {
-    setDraft(query);
-  }, [query]);
-
   useEffect(() => {
     if (query.length < 2) {
       setDict(undefined);
@@ -689,7 +720,11 @@ export function Atlas() {
     LANGS.find((l) => l.code === defLang)?.label ??
     defLang;
 
-  const loading = (loadingDict || loadingContent) && !head;
+  /* Le diagnostic du MOT ne dépend plus de la recherche de contenus :
+     celle-ci a son propre squelette (section « Contenus liés ») et peut
+     arriver après. Sans cela, un terme inconnu attendait la fin des
+     connecteurs médias pour dire qu'il n'a pas de fiche. */
+  const loading = loadingDict && !head;
 
   /* Une définition communautaire anglaise ne peut pas expliquer une phrase
      française : on l'écarte au lieu de l'afficher comme un sens. */
@@ -1097,6 +1132,25 @@ export function Atlas() {
                 {dyn.status === "error" && (
                   <p className="mt-5 text-sm text-ink-3">
                     {" "}{tx("Recherche élargie indisponible pour «")}{" "}{query} {" "}{tx("» — réessaie plus tard.")}{" "}</p>
+                )}
+                {/* Budget global épuisé : message honnête + nouvelle tentative.
+                    Aucune définition partielle n'est affichée comme un sens. */}
+                {dyn.status === "timeout" && (
+                  <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3">
+                    <p className="min-w-0 flex-1 text-sm text-amber-100">
+                      {tx(
+                        "Recherche interrompue après {seconds} s : les services externes n'ont pas répondu à temps. Aucune définition n'est inventée.",
+                        { seconds: Math.round(ATLAS_SEARCH_BUDGET_MS / 1000) },
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDynAttempt((n) => n + 1)}
+                      className="shrink-0 rounded-lg border border-gold/40 px-3.5 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/10"
+                    >
+                      {tx("Réessayer")}
+                    </button>
+                  </div>
                 )}
 
                 {loading ? (
