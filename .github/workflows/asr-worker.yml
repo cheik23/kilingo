@@ -1,0 +1,96 @@
+# ═══════════════════════════════════════════════════════════════════════
+# WORKER ASR RÉEL — faster-whisper, dépendances système sur le runner
+#
+# Pourquoi un workflow séparé : le worker exige `espeak-ng`, `ffmpeg` et un
+# environnement Python avec `faster-whisper`. L'environnement de
+# développement cloud n'est pas root et ne peut pas installer ces paquets,
+# ce qui rendait `tests/pipeline.asr.test.ts` SKIP. Un runner
+# `ubuntu-latest` fournit apt, donc le test peut y tourner pour de vrai.
+#
+# Ce job n'exécute AUCUNE transcription simulée : il démarre le worker
+# FastAPI réel (`workers/whisper_worker.py`), génère un WAV connu avec
+# `espeak-ng`, l'envoie sur `/v1/audio/transcriptions` et vérifie le texte,
+# les segments et les timestamps de mots réels. Les assertions vivent dans
+# `tests/pipeline.asr.test.ts` — ce workflow ne fait que fournir
+# l'environnement.
+#
+# Aucun secret. Aucune donnée audio utilisateur : le WAV est synthétisé sur
+# le runner à partir d'une phrase de test.
+# ═══════════════════════════════════════════════════════════════════════
+name: asr-worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, work/p034-shadow-privacy]
+    paths:
+      - "workers/**"
+      - "tests/pipeline.asr.test.ts"
+      - ".github/workflows/asr-worker.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asr-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  asr-worker:
+    name: Worker ASR réel (faster-whisper + espeak-ng)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      # Modèle volontairement petit : le contrat testé (segments + mots
+      # horodatés) ne dépend pas de la taille du modèle.
+      WHISPER_MODEL: base
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun 1.4.5
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dépendances système du worker (espeak-ng, ffmpeg)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg
+          espeak-ng --version
+          ffmpeg -version | head -1
+
+      - name: Environnement Python du worker
+        run: |
+          python3 -m venv workers/.venv
+          workers/.venv/bin/pip install --quiet --upgrade pip
+          workers/.venv/bin/pip install --quiet -r workers/requirements.txt
+          workers/.venv/bin/python -c "import faster_whisper, fastapi, uvicorn; print('faster-whisper', faster_whisper.__version__)"
+
+      - name: Installer les dépendances JS (lockfile figé)
+        run: bun install --frozen-lockfile
+
+      - name: Pipeline réel AUDIO → TEXT → WORDS → SHADOW
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/asr-artifacts
+          bun test tests/pipeline.asr.test.ts 2>&1 | tee /tmp/asr-artifacts/pipeline-asr.log
+          cp /tmp/ln_pipeline.wav /tmp/asr-artifacts/ 2>/dev/null || true
+
+      - name: Publier la preuve (log + WAV de test)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asr-worker-proof
+          path: /tmp/asr-artifacts
+          if-no-files-found: warn
+          retention-days: 14

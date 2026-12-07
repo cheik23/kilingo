@@ -401,13 +401,18 @@ export function UploadedPlayer({
   // Callbacks stables : un parent qui recrée sa fonction ne doit pas
   // détacher/rebrancher l'horloge à chaque rendu.
   const onTimeRef = useRef(onTime);
-  onTimeRef.current = onTime;
   const onPlayingRef = useRef(onPlayingChange);
-  onPlayingRef.current = onPlayingChange;
   const onEndedRef = useRef(onEnded);
-  onEndedRef.current = onEnded;
   const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+  // Refs « dernière valeur » : l'écriture appartient à la phase de commit,
+  // pas au rendu (les lire/écrire pendant le rendu casse la compilation
+  // React Compiler et peut exposer une valeur à moitié appliquée).
+  useEffect(() => {
+    onTimeRef.current = onTime;
+    onPlayingRef.current = onPlayingChange;
+    onEndedRef.current = onEnded;
+    onErrorRef.current = onError;
+  });
 
   // Nouveau média = nouvel essai.
   useEffect(() => {
@@ -701,9 +706,11 @@ export function TextShadowPlayer({
   const [playing, setPlaying] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const clockRef = useRef(currentTime);
-  clockRef.current = currentTime;
   const durationRef = useRef(duration);
-  durationRef.current = duration;
+  useEffect(() => {
+    clockRef.current = currentTime;
+    durationRef.current = duration;
+  }, [currentTime, duration]);
 
   useEffect(() => {
     onPlayingChange?.(playing);

@@ -78,6 +78,15 @@ export function useInstallPrompt() {
    * si le navigateur ne sait pas installer — l'appelant affiche alors les
    * instructions manuelles.
    */
+  const dismiss = useCallback(() => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const install = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
     await deferredPrompt.prompt();
@@ -89,16 +98,7 @@ export function useInstallPrompt() {
       dismiss();
     }
     return outcome === "accepted";
-  }, [deferredPrompt]);
-
-  const dismiss = useCallback(() => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  }, [deferredPrompt, dismiss]);
 
   const reset = useCallback(() => {
     setDismissed(false);

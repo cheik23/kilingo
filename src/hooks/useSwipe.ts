@@ -33,7 +33,9 @@ export function useSwipe(onConfirm: (dir: SwipeDirection) => void) {
   const pointerId = useRef<number | null>(null);
   const exitTimer = useRef<number | null>(null);
   const confirmRef = useRef(onConfirm);
-  confirmRef.current = onConfirm;
+  useEffect(() => {
+    confirmRef.current = onConfirm;
+  }, [onConfirm]);
 
   const cleanup = useCallback(() => {
     pointerId.current = null;

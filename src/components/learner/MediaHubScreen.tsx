@@ -92,6 +92,9 @@ function SeriesPane({
   const [uploading, setUploading] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const pendingEpisode = useRef<string>("");
+  // Miroir d'affichage : le rendu ne lit jamais une ref (React Compiler
+  // interdit l'accès aux refs pendant le rendu).
+  const [pendingEpisodeLabel, setPendingEpisodeLabel] = useState("");
 
   const searchShows = useAction(api.mediaHub3.tvmazeSearch);
   const loadEpisodes = useAction(api.mediaHub3.tvmazeEpisodes);
@@ -258,12 +261,13 @@ function SeriesPane({
               <button
                 onClick={() => {
                   pendingEpisode.current = `${episodes.show} — S${e.season}E${e.number} ${e.name}`;
+                  setPendingEpisodeLabel(pendingEpisode.current);
                   fileRef.current?.click();
                 }}
                 disabled={uploading !== null}
                 className="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs text-gold hover:bg-gold/20 disabled:opacity-50"
               >
-                {uploading === pendingEpisode.current ? (
+                {uploading === pendingEpisodeLabel ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
                   tx("Analyser cet épisode")

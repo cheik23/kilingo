@@ -69,21 +69,6 @@ export function DailyChallengeModal({
     setPicked(null);
   }, [open, challenge?._id]);
 
-  useEffect(() => {
-    if (!open || phase !== "playing") return;
-    const deadline = Date.now() + remaining;
-    const id = window.setInterval(() => {
-      const left = Math.max(0, deadline - Date.now());
-      setRemaining(left);
-      if (left === 0 && !settled.current) {
-        void finish(false);
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-    // Le timer d'une partie est volontairement stable pour une seule question.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, phase]);
-
   const finish = useCallback(async (success: boolean) => {
     if (!challenge || settled.current) return;
     settled.current = true;
@@ -104,6 +89,21 @@ export function DailyChallengeModal({
       setBusy(false);
     }
   }, [challenge, complete, onCompleted, t]);
+
+  useEffect(() => {
+    if (!open || phase !== "playing") return;
+    const deadline = Date.now() + remaining;
+    const id = window.setInterval(() => {
+      const left = Math.max(0, deadline - Date.now());
+      setRemaining(left);
+      if (left === 0 && !settled.current) {
+        void finish(false);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+    // Le timer d'une partie est volontairement stable pour une seule question.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, phase]);
 
   if (!open || !challenge) return null;
   const urgent = remaining < 10_000;
