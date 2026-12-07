@@ -1059,3 +1059,235 @@ cache 24 h — limite produit documentée).
 
 **Décision : NO-GO.** Aucune fusion, aucune migration, aucun déploiement
 Production, aucune modification DNS.
+
+## R. Remédiation finale après `742080a` — 7 décembre 2026, 13 h 50 UTC
+
+Trois commits sur `work/p034-shadow-privacy` :
+
+- `808c6ad` — borne la cascade Atlas et supprime les attentes de 60 s ;
+- `8a6de12` — rendu déterministe, états dérivés retirés ;
+- `742080a` — répare la résolution `@ai-sdk/provider-utils` du lock npm.
+
+Aucune règle de lint désactivée, aucun `eslint-disable` ajouté, aucune écriture
+sur le backend Convex Production, aucun enregistrement DNS modifié.
+
+### R.1 Atlas : cascade bornée de bout en bout
+
+- Budgets dans `src/lib/atlasBudget.ts` : interface **12 s**, action Convex
+  `lookupDynamic` **9 s**, résolution locale **8 s**, plancher utile **700 ms**.
+- Chaque fetch de la cascade reçoit une échéance absolue (`deadlineFrom`) ;
+  `translateRemote` l'accepte aussi : Groq ne peut plus ouvrir un timeout de
+  60 s, les planchers Groq/Qwen passent de 5 s à 1 s, MyMemory est enveloppé
+  d'un `try/catch`.
+- Un échec dû au budget n'est **jamais** mis en cache négatif : la règle des
+  80 % du budget consommé distingue « pas de définition » de « budget épuisé »,
+  et `origin: "timeout"` n'est pas cacheable. L'entrée « en vol » est retirée
+  avant résolution (jeton `Symbol`), donc « Réessayer » relance une vraie
+  requête au lieu de recevoir le `null` précédent.
+- Interface : statut `timeout` distinct de `none`, message « Recherche
+  interrompue après 12 s » et bouton « Réessayer » ; `loading` ne reste plus
+  bloqué quand une définition statique est déjà affichée
+  (`loading = loadingDict && !head`).
+- 14 tests ajoutés (`tests/atlasBudget.test.ts` 11, `tests/translateDeadline.test.ts`
+  3) : cache froid = 1 requête, cache chaud = 0 requête, erreur réseau, 503,
+  budget 900 ms rendu en ~900 ms sans cache négatif, `translateRemote` borné,
+  service muet puis disponible.
+
+### R.2 Mesures Atlas après correctif
+
+Action `dynamicDict:lookupDynamic` appelée directement sur le backend
+Development (`whimsical-kookabura-560`, `budgetMs: 9000`), trois termes
+inconnus distincts, chacun appelé deux fois :
+
+| terme | cache froid | cache chaud |
+|---|---|---|
+| `atlas77331` | 4 048 ms | 169 ms |
+| `atlas13999` | 1 671 ms | 167 ms |
+| `atlas06610` | 1 660 ms | 164 ms |
+
+Avant correctif, le même parcours d'un terme inconnu mesurait **60,7 s** au
+premier appel (§Q.10) : le plafond de 9 s / 12 s n'est pas atteint avec les
+fournisseurs disponibles, mais il est vérifié par les tests à `fetch` simulé
+(service muet → sortie dans le budget, 900 ms demandés / ~900 ms observés).
+
+Preview hébergée : déploiement `dpl_BYKuEPQCKcy53m2nfEUa2cDosLu8` (SHA
+`742080a`) READY en 82 s, poussé sur l'alias de branche.
+`tests/e2e-preview/atlas-hosted.e2e.ts` : **3/3 PASS en 20,0 s** (corrige et
+explique, contextualise une expression, refuse honnêtement un terme inconnu).
+La ligne `[atlas] fallback honnête après 0.1s` correspond au terme inconnu
+déjà servi par le cache 24 h : ce n'est pas une mesure à froid, et elle n'est
+pas présentée comme telle.
+
+Limite honnête : le budget serveur n'a pas été observé pendant une panne
+réelle d'un fournisseur ; il est couvert par les tests unitaires à `fetch`
+simulé, pas par une panne provoquée sur le backend hébergé.
+
+### R.3 Lint : 141 → 61 erreurs, sans rien désactiver
+
+| règle | avant | après |
+|---|---|---|
+| `react-hooks/purity` | 59 | **0** |
+| `react-hooks/preserve-manual-memoization` | 3 | **0** |
+| `react-hooks/exhaustive-deps` | erreurs résiduelles | **0** |
+| `no-unused-vars` | erreurs résiduelles | **0** |
+| `react-hooks/set-state-in-effect` | — | **42** |
+| `react-hooks/immutability` | — | **19** |
+| **Total erreurs** | **141** | **61** |
+| `react-refresh/only-export-components` (avertissements) | 44 | 44 |
+
+Les 59 `purity` sont supprimés par deux primitives : `src/lib/stableRandom.ts`
+(PRNG déterministe à la place de `Math.random` décoratif) et `src/hooks/useNow.ts`
+(horloge partagée via `useSyncExternalStore` à la place de `Date.now()` au
+rendu). Trois défauts réels ont été corrigés dans `8a6de12`, pas contournés :
+`useLocalizedText` appliquait une traduction périmée après un changement de
+langue, le brouillon Atlas était recopié par effet, et
+`tests/subtitle-panel-harness.tsx` écrivait un global pendant le rendu.
+
+Répartition des 42 `set-state-in-effect` restants, par cause :
+
+| catégorie | nb | emplacements |
+|---|---|---|
+| Reset de l'état de requête avant une lecture asynchrone (l'état appartient à la requête, pas au rendu) | 21 | Atlas 3, ContentDetail 2, MediaRoomView 2, BookDetail, EpisodeList, InviteView, MediaHubScreen, QuizRoom, Rayon, SearchBar, ShadowPlayers, RpmAvatar, ShareModal, TikTokEmbed, YouTubeEmbed, `use-tiktok-player` |
+| Redémarrage volontaire d'une séquence à l'ouverture d'une modale ou au changement d'entrée | 13 | LastChanceModal 2, InterfaceLanguageGate 2, ShadowView 2, DailyChallengeModal, LootBoxModal, FocusDialog, AchievementsView, SubtitlePanel, MediaRoomView, Players |
+| Initialisation unique depuis `localStorage`/`sessionStorage`/URL/requête, gardée par un test | 8 | AchievementsView, AppShell, AIConversationRoom, MascotProvider, ShadowView, `useInstallPrompt`, `useThemeMode`, HeroBackdrop |
+
+Répartition des 19 `immutability` :
+
+| catégorie | nb | détail |
+|---|---|---|
+| Mutation de buffers GPU Three.js dans `useFrame` | 18 | LootChest3D 6, ParticleNetwork 6, LevelUp3D 4, Trophy3D 2 |
+| Affectation d'un objet scène Three.js construit en `useMemo` | 1 | LootChest3D `scene.environment = target.texture` |
+
+Règles sans pertinence pour ce dépôt, documentées mais **non désactivées** :
+
+- `react-hooks/immutability` : les 19 occurrences portent sur des objets
+  impératifs Three.js (buffers GPU, environnement de scène) jamais lus pendant
+  le rendu React ; les passer en state recréerait les buffers à chaque frame.
+  Seule exception traitée comme un vrai défaut : l'écriture d'un global au
+  rendu dans le harnais de test, corrigée.
+- `react-refresh/only-export-components` (44 avertissements, inchangés) :
+  ne concerne que le confort HMR de Vite, sans effet à l'exécution ni en
+  Production ; les fichiers mixtes exportent des primitives shadcn/ui.
+
+### R.4 Lockfiles : un seul arbre, zéro vulnérabilité
+
+`@ai-sdk/openai-compatible@1.0.42` exige exactement
+`@ai-sdk/provider-utils@3.0.28`, mais le lock npm installait 3.0.30 dans son
+sous-arbre : `npm ls` sortait en `ELSPROBLEMS`. L'override ciblé
+`"@ai-sdk/openai-compatible": { "@ai-sdk/provider-utils": "3.0.28" }` rétablit
+la version déclarée.
+
+- `@vly-ai/integrations` (plugin Vite `vlyPlugin` **et** module
+  `src/lib/vly-integrations.ts`) est le seul consommateur de cette chaîne ;
+  ce n'est pas le chemin d'apprentissage, mais le doublon pouvait exister dans
+  le bundle, donc le lock a été aligné au lieu d'être ignoré.
+- Résultat : `npm ls` sans `ELSPROBLEMS`, `npm ci` exit 0,
+  `bun install --frozen-lockfile` exit 0, `npm audit` **0** vulnérabilité,
+  `bun audit` **0** ; 3.0.28 sous `openai-compatible`, 3.0.30 sous
+  `ai`/`@ai-sdk/gateway`, dans les deux gestionnaires.
+
+### R.5 OTP Development : toujours bloqué, aucune inscription simulée
+
+`npx convex env list` sur `whimsical-kookabura-560` répond :
+
+> You do not have permission to perform this operation (deployment:env:view)
+
+Les permissions `deployment:env:view` et `deployment:env:write` manquent : il
+est impossible de lire ou de poser `SITE_URL` et
+`FREEBUFF_EMAIL_OTP_API_KEY`. Aucune inscription réelle n'a donc été tentée,
+et aucun PASS n'est déclaré.
+
+Rejeu local de la commande exacte de la CI
+(`PREVIEW_CI=1 bun run verify:preview`) : **15 PASS · 0 FAIL · 1 SKIP**, le
+SKIP étant `auth.otp` (« variable FREEBUFF_EMAIL_OTP_API_KEY absente »), avec
+sortie code 3 « Recette bloquée ». La CI `preview-e2e` est rouge pour cette
+seule raison externe (étapes 8 et 9), pas pour un échec applicatif.
+
+### R.6 Convex Production `formal-vulture-518` : intact
+
+La seule clé disponible est `dev:whimsical-kookabura-560`. Aucun accès à
+`formal-vulture-518`, donc aucune sauvegarde, aucun inventaire, aucune
+comparaison de schéma et **aucune écriture**. Le déploiement Development a été
+fait avec `npx convex dev --once --tail-logs disable` ; `npx convex deploy`
+n'a jamais été lancé.
+
+### R.7 Domaine `app.kilingo.com` : préparé, rien modifié
+
+- Rattaché au projet `kilingo`, `verified: true`, `misconfigured: true`.
+- A servis : `15.223.21.1` et `52.60.72.148` ; nameservers power-dns
+  (`external`), donc zone DNS non lisible par l'API Vercel.
+- Enregistrements exacts à poser (renvoyés par Vercel) : CNAME rang 1
+  `9627a85bfb45314b.vercel-dns-017.com.` ; ou A rang 1 `216.198.79.1` +
+  `64.29.17.1`, rang 2 `76.76.21.21` / `cname.vercel-dns.com.`.
+- `curl https://app.kilingo.com` échoue toujours en TLS
+  (`EE certificate key too weak`, `ssl_verify_result=66`).
+- **Aucun enregistrement n'a été modifié** : la zone appartient au
+  propriétaire et la modification exige son autorisation explicite.
+
+### R.8 CI sur `742080a`
+
+- `verify` (run `47835189965`) : job `verify` **succès** à 13:53:14 UTC
+  (typecheck 13:52:23, tests unitaires 13:52:35, build 13:53:13).
+- `preview-e2e` (run `47835459934`, déclenché par le déploiement Vercel) :
+  étapes 8 et 9 en échec, cause unique documentée en R.5 (OTP absent).
+  L'étape 9 est conçue pour « échouer si bloquée ».
+- Suite Preview complète rejouée localement sur l'alias du SHA `742080a` :
+  **9 passés / 1 échec** en 53,2 s ; l'unique échec est le parcours
+  `preview.e2e.ts` « connexion OTP », refusé par le backend avec
+  « Impossible d'envoyer le code » (clé OTP absente). Atlas 3/3, gardes 4/4,
+  profils invités 2/2 sont verts.
+- Job `Responsive, mobile émulé et PWA` : voir l'état au moment de la
+  rédaction ci-dessous ; le job `verify` (typecheck, tests, build) est vert.
+
+### R.9 Pull Request vers `main` : prête, non ouverte
+
+Les trois commits et cette section constituent la PR. Elle n'est **pas
+ouverte** et **pas fusionnée** : la décision reste NO-GO, et l'ouverture /
+fusion sera faite par le propriétaire après levée des blocages ci-dessous.
+
+**Titre :** `Kɪ́LINGO — budget Atlas, rendu déterministe et lockfiles alignés`
+
+**Corps :**
+
+```markdown
+## Résumé
+- Atlas : cascade bornée (interface 12 s, action 9 s, local 8 s), plus aucune
+  attente de 60 s, message honnête + « Réessayer », pas de cache négatif sur
+  budget épuisé
+- rendu déterministe : plus aucun `Math.random`/`Date.now()` au rendu
+  (`stableRandom`, `useNow`), états dérivés calculés pendant le rendu
+- lockfiles : `@ai-sdk/openai-compatible` résout `provider-utils` 3.0.28 dans
+  npm et Bun, `npm ls` sans ELSPROBLEMS
+- lint : 141 → 61 erreurs sans désactiver aucune règle, 42
+  `set-state-in-effect` et 19 `immutability` classés et documentés
+- docs : section §R (mesures, limites, blocages, décision NO-GO)
+
+## Preuves
+- typecheck 0 ; 850 tests passés / 1 skip ; build 0 ; `npm ci` 0 ;
+  `bun install --frozen-lockfile` 0 ; audits npm et bun à 0 vulnérabilité
+- Atlas hébergé (SHA `742080a`) : 3/3 PASS ; action directe 1,7–4,0 s à froid,
+  0,16 s à chaud ; suite Preview complète 9/10 (seul échec : OTP sans clé)
+- recette API : 15 PASS / 0 FAIL / 1 SKIP (clé OTP Development absente)
+
+## Blocages (NO-GO)
+- permissions Convex `deployment:env:*` absentes : OTP non testable
+- backend Production non sauvegardé ni inventorié, aucune clé fournie
+- `app.kilingo.com` : DNS non modifié, TLS invalide
+- 61 erreurs / 44 avertissements de lint assumés
+```
+
+### R.10 Décision
+
+Blocages restants, inchangés :
+
+1. OTP Development non exécutable (permissions Convex `deployment:env:*`) ;
+2. backend Convex Production ni sauvegardé, ni inventorié, ni accessible ;
+3. `app.kilingo.com` non résolu vers Vercel, certificat TLS invalide ;
+4. 61 erreurs et 44 avertissements de lint assumés et documentés ;
+5. budget serveur Atlas non observé pendant une panne réelle de fournisseur.
+
+Le blocage « refus Atlas de 60,7 s à froid » de §Q.10 est **levé** : mesure
+après correctif en R.2 (1,7 s à 4,0 s à froid, 0,16 s à chaud, plafond 12 s).
+
+**Décision : NO-GO.** Aucune fusion, aucune migration, aucun déploiement
+Production, aucune modification DNS.
