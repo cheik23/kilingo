@@ -49,9 +49,11 @@ transféré vers GitHub.
 
 ### État constaté le 7 décembre 2026
 
-- Les **quatre secrets ne sont toujours pas configurés** dans GitHub. Trois
-  Previews du candidat ont été construites depuis Git, et le workflow a échoué
-  à chaque fois avec l'étape navigateur explicitement « BLOQUÉE » :
+- Les **quatre secrets SONT configurés** : l'étape 7 « Vérifier la
+  disponibilité des secrets CI » est **success** sur chaque run, et l'étape 9
+  exécute réellement Playwright (32–37 s, contre 0 s pour une étape qui ne fait
+  qu'un `echo`). Trois Previews du candidat ont été construites depuis Git et
+  le workflow échoue sur le **seul parcours OTP** :
   [47743715732](https://github.com/cheik23/kilingo/actions/runs/47743715732)
   (`853d19a`),
   [47744752643](https://github.com/cheik23/kilingo/actions/runs/47744752643)
@@ -61,7 +63,7 @@ transféré vers GitHub.
 - En local, les quatre variables existent dans `.env.preview.e2e.local` et la
   recette hébergée a réellement tourné sur le candidat `85e2068` :
   `verify:preview` → **15 PASS, 0 FAIL, 1 SKIP** (OTP Development absent) ;
-  Playwright → **6 PASS, 1 BLOQUÉ** (garde-fous, invité persistant, deux
+  Playwright → **6 passed, 1 failed** (garde-fous, invité persistant, deux
   invités isolés ; seul le parcours OTP échoue, faute de clé).
 - Le SKIP `auth.otp` vient de `FREEBUFF_EMAIL_OTP_API_KEY`, absente du
   déploiement Development — pas du workflow.
@@ -71,8 +73,8 @@ transféré vers GitHub.
   reload. Vérifié **4/4** sur deux répétitions, puis sur la Preview finale.
 - La Preview est construite avec `npm ci` depuis `package-lock.json`
   (`vercel.json`), donc exactement depuis le lockfile versionné.
-- Ne pas désactiver le SSO et ne pas transformer l'étape en `continue-on-error`:
-  le rouge est honnête tant que les secrets manquent.
+- Ne pas désactiver le SSO et ne pas transformer l'étape en `continue-on-error` :
+  le rouge est honnête tant que la clé OTP manque.
 
 ## Activation (à faire une fois, avec autorisation)
 

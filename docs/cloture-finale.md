@@ -74,16 +74,19 @@ document.
 |---|---|---|
 | `verify` (`f590bd0`) | **success** | run 47683842104 |
 | `verify` (`853d19a`, `1cfb67a`) | **cancelled** par la concurrence (push suivant) | — |
-| `verify` (`03298ff`) | **success** — job `verify` ✅ **et** job « Responsive, mobile émulé et PWA » ✅ | run 47746144849 (19 déclarations `tests/e2e-local`, 12 profils, 17 min) |
+| `verify` (`03298ff`) | **success** — job `verify` ✅ **et** job « Responsive, mobile émulé et PWA » ✅ | run 47746144849 (**312 exécutions** : 16 fichiers × 12 profils, 17 min) |
 | `preview-e2e` (`853d19a`) | **failure** | run 47743715732 |
 | `preview-e2e` (`1cfb67a`) | **failure** | run 47744752643 |
 | `preview-e2e` (`85e2068`) | **failure** | run 47745157891 |
 
-Les `preview-e2e` échouent toujours pour la **même** raison : les quatre
-secrets GitHub sont absents. Dans ces runs, **deux** étapes échouent : l'étape
-8 (recette API) sort en code 3 sur le SKIP OTP, et l'étape 9 (navigateur) est
-explicitement « BLOQUÉE ». Ce n'est pas un succès partiel et le workflow n'a
-pas été neutralisé.
+Les `preview-e2e` échouent toujours pour la **même** raison, et ce n'est **pas**
+l'absence de secrets : l'étape 7 « Vérifier la disponibilité des secrets CI »
+est **success** (4/4 présents sur chaque run), et l'étape 9 exécute réellement
+Playwright (32–37 s, contre 0 s pour une étape qui ne fait qu'un `echo`). Les
+étapes 8 et 9 échouent sur le **même** point : la clé OTP absente du backend
+Development. L'étape 8 sort en code 3 sur le SKIP ; l'étape 9 lance la suite
+(6 tests passent) et échoue sur le seul test OTP. Le workflow n'a pas été
+neutralisé.
 
 ---
 
@@ -99,17 +102,17 @@ pas été neutralisé.
 | Audit npm | `npm audit` (lockfile) | **PASS** | **0 avis** |
 | Installation npm | `npm ci` (répertoire isolé) | **PASS** | 499 paquets, 16 s |
 | Recette API hébergée | `bun run verify:preview` | **BLOQUÉ** (exit 3) | 16 contrôles : **15 PASS / 0 FAIL / 1 SKIP** |
-| Preview hébergée — navigateur | `bun run test:e2e:preview` | **6 PASS / 1 ÉCHEC (OTP, cause externe)** | 7 tests ; l'OTP s'arrête au refus du backend. La CI, elle, classe cette étape « BLOQUÉE » quand les secrets manquent : ce ne sont pas les mêmes libellés.
+| Preview hébergée — navigateur | `bun run test:e2e:preview` | **6 PASS / 1 ÉCHEC (OTP, cause externe)** | 7 tests ; l'OTP s'arrête au refus du backend. En CI, l'étape s'exécute aussi (32 s) et échoue sur ce même test.
 
 Les **2 tests ignorés** sont les mêmes qu'avant : « worker ASR réel + word
 timestamps réels + traduction réelle » et « contrat pur : fuseSubtitles porte
 les mots du moteur SANS les fabriquer ». Ils ne sont pas comptés PASS.
 
 **Rejoué par la CI sur le candidat :** le job « Responsive, mobile émulé et
-PWA » du run 47746144849 a réexécuté les **19 déclarations
-`tests/e2e-local` sur 12 profils** avec l'arbre de dépendances du candidat —
-**success**. Cela couvre les parcours locaux Shadow, mobile émulé et PWA hors
-ligne sur le nouvel arbre, et lève la réserve « non rejoué » de l'audit.
+PWA » du run 47746144849 a réexécuté **312 tests** (16 fichiers `tests/e2e-local`
+× 12 profils) avec l'arbre de dépendances du candidat — **success**. Cela
+couvre les parcours locaux Shadow, mobile émulé et PWA hors ligne sur le
+nouvel arbre, et lève la réserve « non rejoué » de l'audit.
 
 **Restent non rejoués ce jour :** parcours Shadow/Atlas **hébergé**, captures
 320–414 px, campagne 21 routes × 15 langues, appareils physiques. Leurs
@@ -349,13 +352,15 @@ Aucun DNS n'a été modifié.
 | # | Blocage | Préuve | Action exacte | Qui |
 |---|---|---|---|---|
 | 1 | Backend Production plus ancien | `sessions.revokeAll` absent ; 5 175 vs 6 601 fiches | déployer Convex Production **après** sauvegarde vérifiée | propriétaire Convex |
-| 2 | OTP candidat non validable | SKIP `FREEBUFF_EMAIL_OTP_API_KEY` sur Development | poser la clé sur le déploiement Development | admin Convex |
+| 2 | OTP Development absent | SKIP `FREEBUFF_EMAIL_OTP_API_KEY` ; la CI `preview-e2e` échoue sur ce seul test | poser la clé sur le déploiement Development | admin Convex |
 | 3 | Sauvegarde impossible | `deployment:backups:create` refusé (clé Development) | fournir une clé Production avec backup + data view | propriétaire Convex |
-| 4 | CI Preview rouge | 4 secrets GitHub absents ; runs 47743715732, 47744752643, 47745157891 | ajouter les 4 secrets Actions, SSO intact | admin GitHub |
-| 5 | Production non reproductible | `dpl_2YyZ…`, `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée via Git | opérateur Vercel |
-| 6 | Domaine officiel cassé | DNS AWS, HTTP 403, certificat expiré auto-signé | attacher le domaine ou changer canonique/OG | propriétaire DNS/Vercel |
-| 7 | `main` non promue / PR non ouverte | GO non atteint par construction | ouvrir la PR après levée des blocages | propriétaire |
-| 8 | Compte de test Production | `ki***@euploading.com` + documents auth | décider conservation ou suppression habilitée | propriétaire |
+| 4 | Production non reproductible | `dpl_2YyZ…`, `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée via Git | opérateur Vercel |
+| 5 | Domaine officiel cassé | DNS AWS, HTTP 403, certificat expiré auto-signé | attacher le domaine ou changer canonique/OG | propriétaire DNS/Vercel |
+| 6 | `main` non promue / PR non ouverte | GO non atteint par construction | ouvrir la PR après levée des blocages | propriétaire |
+| 7 | Compte de test Production | `ki***@euploading.com` + documents auth | décider conservation ou suppression habilitée | propriétaire |
+
+Les **quatre secrets GitHub Actions sont présents** (étape 7 en succès) : ils
+ne sont pas un blocage. La CI n'est rouge qu'à cause de la clé OTP du point 2.
 
 Blocages **non bloquants** pour un GO technique mais à déclarer : Tory Lanez
 3:49 absent, Flow Check humain non validé, relecture native absente, appareils
@@ -365,9 +370,10 @@ physiques absents, intégrations payantes non testées, CSP/XFO absents.
 
 ## L. Actions utilisateur
 
-1. **GitHub → Settings → Secrets and variables → Actions** :
-   `VERCEL_AUTOMATION_BYPASS_SECRET`, `PREVIEW_TEST_EMAIL`, `MAILTM_ADDRESS`,
-   `MAILTM_PASSWORD`. Ne pas désactiver le SSO.
+1. **GitHub Actions** : rien à ajouter. Les quatre secrets
+   (`VERCEL_AUTOMATION_BYPASS_SECRET`, `PREVIEW_TEST_EMAIL`, `MAILTM_ADDRESS`,
+   `MAILTM_PASSWORD`) sont présents et validés par l'étape 7 du workflow ; ne
+   pas désactiver le SSO.
 2. **Convex Development → Environment Variables** :
    `FREEBUFF_EMAIL_OTP_API_KEY` (valeur fournie par le fournisseur, jamais
    dans le chat ni le dépôt) et `SITE_URL`.
@@ -405,12 +411,12 @@ pas recevoir la branche avant levée des blocages. Le texte prêt à l'emploi :
 ## Preuves
 - typecheck, 835 tests, invariants, build Production : verts
 - Preview Git du commit, recette API 15 PASS / 0 FAIL / 1 SKIP (OTP)
-- Playwright 6 PASS ; parcours OTP bloqué par la clé Development absente
+- Playwright 6 PASS ; parcours OTP en échec faute de clé Development
 
 ## Non résolu (NO-GO)
 - backend Production plus ancien (`sessions.revokeAll` absent)
 - sauvegarde Production impossible avec les permissions disponibles
-- 4 secrets GitHub Actions absents
+- clé OTP absente sur Development (les 4 secrets GitHub sont présents)
 - domaine `app.kilingo.com` non attaché, certificat expiré
 
 Ne pas merger avant levée de ces points.
@@ -432,16 +438,16 @@ Ne pas merger avant levée de ces points.
 | 8 | Profil et sessions | **FAIL** | candidat PASS (déconnexion, refresh refusé) ; `sessions` absent en Production |
 | 9 | Isolation des comptes | **PASS** | deux invités isolés |
 | 10 | OTP réel du candidat | **BLOCKED** | clé Development absente ; Production = ancien build |
-| 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; spec OTP non exécutée |
-| 12 | Preview automatisée sans désactiver SSO | **FAIL** | 4 secrets GitHub absents ; bypass local OK, SSO intact |
+| 11 | E2E hébergé | **BLOCKED** | API 15 PASS + navigateur 6 PASS ; test OTP exécuté et refusé par le backend (clé absente) |
+| 12 | Preview automatisée sans désactiver SSO | **FAIL** | workflow exécuté, SSO intact, 4/4 secrets présents ; échoue uniquement sur l'OTP (clé Development absente) |
 | 13 | Shadow sur vraie parole | **PASS (réserve)** | `speech-en.wav` réel ; Tory 3:49 NOT TESTED |
 | 14 | Fonctions essentielles sans intégrations | **PASS (réserve)** | désactivation/fallback testés Dev/Preview ; Production non inspectable |
-| 15 | Interfaces mobiles | **PASS (réserve)** | job CI responsive du run 47746144849 (19 déclarations, 12 profils) ; pas d'appareil physique |
+| 15 | Interfaces mobiles | **PASS (réserve)** | job CI responsive du run 47746144849 (**312 exécutions** : 16 fichiers × 12 profils) ; pas d'appareil physique |
 | 16 | Pas d'erreur bloquante au démarrage | **PASS** | Preview rendue, aucun crash |
 | 17 | Configuration Convex Production | **FAIL** | `sessions` absent ; env non inspectable ; 5 175 fiches |
 | 18 | Configuration Vercel Production | **FAIL** | Production CLI `gitDirty` du 24/10 ; domaine 403/TLS expiré |
 | 19 | Données protégées et sauvegarde vérifiée | **BLOCKED** | `deployment:backups:create` refusé |
-| 20 | Aucun secret manquant pour une fonction annoncée | **FAIL** | OTP Development + 4 secrets GitHub absents |
+| 20 | Aucun secret manquant pour une fonction annoncée | **FAIL** | clé OTP absente sur Development ; les 4 secrets GitHub sont présents |
 | 21 | Procédure de retour arrière identifiée | **PASS (non exécutée)** | cibles Vercel documentées ; rollback non joué |
 
 **Décision : NO-GO.** Huit critères ne sont pas PASS : 8, 10, 11, 12, 17, 18,
@@ -473,7 +479,7 @@ défaut de code connu** dans le périmètre testé.
 Il n'est **pas publiable en Production** : le backend Production est plus
 ancien (`sessions`), aucune sauvegarde vérifiée n'est possible avec les
 permissions disponibles, l'OTP du candidat n'a pas pu être exécuté, la CI
-hébergée reste bloquée par quatre secrets, la Production Vercel n'est pas
+hébergée reste rouge sur ce seul OTP, la Production Vercel n'est pas
 reproductible et le domaine officiel ne pointe pas vers le projet avec un
 certificat valide.
 

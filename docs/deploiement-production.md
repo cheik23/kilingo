@@ -58,7 +58,7 @@ Conséquences factuelles :
    commit `e9adc878…` : la version en ligne n'est pas reproductible depuis Git.
 3. Le déploiement de `main` existe mais n'est pas celui que sert le domaine.
 4. La Production a plus de six semaines : elle ne contient ni les corrections
-   i18n de la branche, ni les fonctions `sessions:*`.
+   i18n de la branche, ni `sessions.revokeAll`.
 
 ---
 
@@ -249,10 +249,9 @@ vérifiée dans un environnement isolé, jamais un écrasement à l'aveugle.
 
 | # | Blocage | Preuve | Action |
 |---|---|---|---|
-| 1 | Backend Production plus ancien que la branche | `sessions:*` → « Could not find public function » ; 5 175 vs 6 601 fiches | déployer Convex Production après sauvegarde vérifiée |
+| 1 | Backend Production plus ancien que la branche | `sessions.revokeAll` → « Could not find public function » ; 5 175 vs 6 601 fiches | déployer Convex Production après sauvegarde vérifiée |
 | 2 | Production non reproductible | `dpl_2YyZ…` du 24/10, branche `pwapub`, `gitDirty: 1` | reconstruire depuis `main` validée |
 | 3 | Domaine officiel cassé | `app.kilingo.com` → HTTP 403, HTTPS TLS invalide, absent du projet Vercel | attacher le domaine avec certificat valide ou corriger canonique/OG |
-| 4 | OTP absent sur Development | `verify:preview` : SKIP `FREEBUFF_EMAIL_OTP_API_KEY` | poser la clé sur le déploiement Development |
-| 5 | CI Preview rouge | 4 secrets GitHub absents (runs `47743715732`, `47744752643`, `47745157891`) | ajouter les secrets Actions, sans désactiver le SSO |
-| 6 | Sauvegarde Production non vérifiée | clé Production indisponible ; `deployment:backups:create` refusé sur la clé Development | export vérifié avant tout déploiement, avec une clé autorisée |
-| 7 | Compte de test + docs auth en Production | `users`, `authSessions`, `authRefreshTokens`, codes | décision propriétaire : conserver ou faire supprimer |
+| 4 | OTP absent sur Development | SKIP `FREEBUFF_EMAIL_OTP_API_KEY` ; la CI `preview-e2e` échoue sur ce seul test (les 4 secrets GitHub sont présents, étape 7 en succès) | poser la clé sur le déploiement Development |
+| 5 | Sauvegarde Production non vérifiée | clé Production indisponible ; `deployment:backups:create` refusé sur la clé Development | export vérifié avant tout déploiement, avec une clé autorisée |
+| 6 | Compte de test + docs auth en Production | `users`, `authSessions`, `authRefreshTokens`, codes | décision propriétaire : conserver ou faire supprimer |

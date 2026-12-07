@@ -82,7 +82,8 @@ Sur le candidat `85e2068`, la recette API a été rejouée : le contrôle OTP
 reste un **SKIP explicite**, avec le même motif. La clé Convex disponible
 (`dev:whimsical-kookabura-560`) n'autorise pas `deployment:env:view` : la
 variable ne peut pas être listée directement, seulement déduite du refus du
-backend. Aucun code OTP n'a été demandé, aucun compte candidat n'a été créé.
+backend. Aucun code n'a été émis et aucun compte candidat n'a été créé ; le
+navigateur a bien demandé un code, que le backend a refusé.
 
 ```console
 $ bun run verify:preview
