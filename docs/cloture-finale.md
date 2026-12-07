@@ -657,6 +657,9 @@ deux lockfiles résolvent la même version (`1.64.1` pour `@playwright/test`,
 `@playwright/test` est une dépendance de développement : la version livrée en
 Production n'est pas concernée.
 
+> **Mise à jour (§Q.2)** : les quatre divergences ci-dessous ont été alignées
+> lors de la passe suivante. Le paragraphe reste comme trace de l'état constaté.
+
 **Divergences restantes, documentées et non modifiées** (dépendances directes) :
 `axios` 1.20.0 (npm) / 1.22.0 (Bun), `framer-motion` 12.42.2 / 12.43.0,
 `zod` 4.6.6 / 4.6.7, `@zumer/snapdom` 3.2.0 / 3.6.0. Les figer relève d'une
@@ -805,3 +808,239 @@ lockfiles.
 
 **Décision : NO-GO.** Aucune publication, aucun merge, aucun déploiement
 Convex, aucune modification DNS, aucune donnée Production touchée.
+
+## Q. Préparation finale après `6b5419b` — 7 décembre 2026
+
+### Q.1 Verrouillage, commits et état CI
+
+| Élément | Valeur |
+|---|---|
+| HEAD au début de la passe | `b412814` (documentaire) |
+| Code applicatif au départ | **identique à `6b5419b`** — `git diff 6b5419b..HEAD -- src index.html public vercel.json package.json package-lock.json bun.lock` vide |
+| Commit technique 1 | `e0d5230` — lockfiles alignés, 10 fichiers `src/`, spec Atlas versionnée |
+| Commit technique 2 | `f6d1869` — overrides réduits au strict nécessaire |
+| Commit documentaire | celui qui porte cette section (`[skip ci]`) |
+| `main` | `6693e6a`, non touchée |
+| Force push | aucun ; deux pushes en avance rapide |
+
+État des workflows sur `f6d1869` :
+
+| Workflow | État | Lecture |
+|---|---|---|
+| `verify` (job du run 47821655061) | **success** à 12:37:04 | typecheck + 836 tests + build sur `f6d1869` |
+| Responsive/mobile/PWA (même run) | **en cours** à 13:01 (démarré 12:35:50) | aucun échec signalé à cette heure |
+| `preview-e2e` (run 47821921665) | **failure** — étapes 8 et 9 | cause unique mesurée : OTP Development absent (Q.7), pas une régression ; ce rouge existait déjà sur `6b5419b` |
+
+### Q.2 Dépendances : les quatre divergences sont alignées
+
+Vercel construit avec `npm ci` (`vercel.json`) alors que la CI teste avec
+`bun install --frozen-lockfile` : une divergence de lockfile faisait tester
+une arborescence et livrer une autre.
+
+| Paquet | npm avant | Bun avant | npm après | Bun après |
+|---|---|---|---|---|
+| `axios` | 1.20.0 | 1.22.0 | **1.22.0** | **1.22.0** |
+| `framer-motion` | 12.42.2 | 12.43.0 | **12.43.0** | **12.43.0** |
+| `zod` | 4.6.6 | 4.6.7 | **4.6.7** | **4.6.7** |
+| `@zumer/snapdom` | 3.2.0 | 3.6.0 | **3.6.0** | **3.6.0** |
+| `@playwright/test` | 1.64.1 | 1.64.1 | 1.64.1 | 1.64.1 |
+
+La cible retenue est l'arborescence **déjà testée par la CI** (Bun), pas la
+plus récente du registre : `framer-motion` reste en 12.43.0 alors que 15.0.1
+existe, et `@zumer/snapdom` en 3.6.0 alors que 3.10.0 existe. Aucune montée
+arbitraire n'a été faite.
+
+Mécanique exacte, mesurée : le simple alignement de `zod` en 4.6.7 a d'abord
+fait hoister par npm `@ai-sdk/provider-utils@3.0.48`, qui dépend d'`undici`
+(5.29.0) et `@fastify/busboy` (2.1.1) : **2 vulnérabilités modérées et 2
+hautes** sont apparues dans `npm audit`, alors que `bun audit` restait à zéro.
+Deux corrections limitées ont donc été ajoutées :
+
+- `zod` est **figé à `4.6.7`** dans `dependencies` (même convention que
+  Playwright), ce qui garde la version 4.6.6 dans le sous-arbre
+  `@vly-ai/integrations` via l'override existant ;
+- l'override `@vly-ai/integrations` est limité à `zod` 4.6.6, `ai` 5.0.222 et
+  `@ai-sdk/openai-compatible` 1.0.42. Le commit `f6d1869` a retiré les
+  overrides `@ai-sdk/gateway` et `@ai-sdk/provider-utils` : `ai@5.0.222`
+  épingle déjà la passerelle 2.0.121, et forcer `provider-utils` n'était pas
+  nécessaire.
+
+Seule différence résiduelle entre les deux arbres, lue dans les lockfiles :
+npm résout `@ai-sdk/provider-utils` **3.0.30** dans les trois sous-arbres de
+`@vly-ai/integrations` ; Bun garde **3.0.28** sous `@ai-sdk/openai-compatible`
+et 3.0.30 ailleurs. Les deux installations passent, les deux audits restent à
+zéro et le build Vercel est vert ; cette nuance est documentée, pas maquillée.
+
+Résultat vérifié :
+
+- `npm install --package-lock-only` puis `npm ci` → **exit 0** ;
+- `bun install --lockfile-only` puis `bun install --frozen-lockfile` → **exit 0** ;
+- versions réellement installées : `1.22.0`, `12.43.0`, `4.6.7`, `3.6.0`,
+  `1.64.1`, `zod` imbriqué `4.6.6` ;
+- `bun.lock` : **4 insertions, 1 suppression** (spec racine `zod` + overrides),
+  aucun autre paquet déplacé ; `package-lock.json` : 239 lignes, `undici` et
+  `@fastify/busboy` absents ;
+- `npm audit` : **0** ; `bun audit` : **0** (574 paquets) ;
+- sur cette arborescence : typecheck **0**, `bun test` **836 pass / 1 skip /
+  0 fail (192 518 assertions)**, `bun run build` **15,79 s** ;
+- Vercel a réellement installé et construit ce commit : déploiement
+  `dpl_3QoBfQB2mvT8guTzZD3z9kfBgnvY` **READY** en **88 s**, avec
+  `installCommand: npm ci` et `buildCommand: npm run build`.
+
+### Q.3 Lint : 142 → 141 erreurs, 58 → 44 avertissements
+
+Aucune règle désactivée, aucun `eslint-disable`, aucune sévérité abaissée.
+
+**`react-hooks/exhaustive-deps` : 14 → 0.** Chaque cas était traité :
+
+| Fichier | Défaut réel | Correction |
+|---|---|---|
+| `fx/interact.tsx` | ménage d'un `requestAnimationFrame` jamais planifié | ref morte supprimée |
+| `hooks/use-youtube-player.ts` | `hostRef.current` lu dans le ménage | hôte capturé au montage |
+| `learner/Atlas.tsx` | effet relançable sans `query.length` | dépendance ajoutée |
+| `learner/DailyChallengeModal.tsx` | `t` en dépendance inutile | retirée |
+| `learner/AIConversationRoom.tsx`, `AchievementsView.tsx`, `AvatarPicker.tsx`, `ShadowView.tsx` | `x ?? []` recréé à chaque rendu : `useMemo` ne mémorisait rien | expression déplacée dans le `useMemo`, dépendance sur la source |
+| `learner/ShadowView.tsx` | source du transcript absente ; `activeKind`/`t` absents ; garde du watchdog dépendant de l'objet `status` | dépendances ajoutées, booléen `pipelineActive` dérivé |
+| `media/MediaRoomView.tsx` | `tFromClientX` (dépend de `max`) hors dépendances ; `activeSeg`/`activeSegYt` absents | calcul intégré au gestionnaire, ids dérivés |
+
+**`react-hooks/purity` : 60 → 59.** `HomeView` appelait `Date.now()` à chaque
+rendu via `useState(Date.now())` ; l'initialiseur est désormais paresseux.
+Les 59 restants sont, vérification faite ligne à ligne : **54 appels
+`Math.random` déjà enfermés dans un `useMemo`** (décors 3D et confettis, donc
+stables entre rendus), 4 `Date.now()` d'affichage (`ProfileView`,
+`AnalyticsDashboard`, `QuizRoom`) et 1 `Math.random` dans `sidebar.tsx`, lui
+aussi dans un `useMemo`. Aucun n'est un défaut d'exécution ; les corriger
+imposerait une horloge/seed partagée dans des composants sans test visuel.
+
+**Reste, inventorié et justifié** : `set-state-in-effect` 59 (44 fichiers),
+`immutability` 20 (mutation d'objets three.js dans `useFrame` + 1 harnais),
+`preserve-manual-memoization` 3 (React Compiler n'est pas activé : aucun
+effet à l'exécution), `react-refresh/only-export-components` 44 avertissements
+(HMR). Le lint n'est **pas** déclaré propre.
+
+### Q.4 Atlas sur la Preview finale : 3 parcours verts
+
+`tests/e2e-preview/atlas-hosted.e2e.ts` (versionné, ignoré sans bypass Vercel),
+exécuté contre `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
+(alias du build `f6d1869`) et le backend Convex de Preview :
+
+| Parcours | Résultat | Preuves |
+|---|---|---|
+| `comment ça vas` | **PASS** 6,7 s | « Expression corrigée », « « Comment ça va ? » », « Fiche vérifiée », sens réel, explication contextuelle ; **aucune** occurrence de vodka/screwdriver/orange juice |
+| `spin the block` | **PASS** 6,3 s | badge « Sens dépendant du contexte », avertissement de conflit, explication contextuelle, **traduction naturelle EN→FR** « Refaire un tour dans le quartier » |
+| `zzqxwv` (inconnu) | **PASS** 66 s (refus affiché à 60,7 s) | « Je n'ai pas de fiche fiable pour « zzqxwv » », aucune fiche, aucun « Sens réel » |
+
+**Limite de latence, nommée** : le refus honnête d'un terme inconnu arrive
+après **60,7 s** sur un premier appel à froid (cascade externe, 6 s par
+requête, sans budget global). Le cache dictionnaire du backend est de 24 h
+(`src/convex/dynamicDict.ts`), donc une requête identique ultérieure est servie
+sans appel externe ; ce n'est pas un blocage de livraison mais une limite
+produit assumée. Interface en français uniquement, un invité par parcours.
+
+### Q.5 Shadow hébergé : SRT et voix rejoués sur le build final
+
+Les deux parcours ont été rejoués **uniquement parce que les effets React de
+`ShadowView`, `MediaRoomView` et `use-youtube-player` ont changé** depuis
+`6b5419b`. Spec temporaire non versionnée (supprimée après le rejeu) ; les
+assertions portaient sur des faits observables, pas sur des captures.
+
+| Parcours | Résultat | Preuves |
+|---|---|---|
+| SRT 229 s | **PASS 22,5 s** | 7 segments ; `Google gtx — 7/7 segments traduits` ; `0 échos (fr → es)` ; seek « La fin du média » → « El fin de los medios » ; premier segment « empezamos por el principio » |
+| Voix 11 s | **PASS 25,1 s** | `browser_whisper_local — 2 segments, 22 mots horodatés, audio 11.0 s` ; statut `processing` puis `completed` ; traduction `en → es` fournie par le moteur local du déploiement, **aucune requête distante**, 0,0 s ; 2 sous-titres finalisés, 0 expression d'argot |
+
+Sens de traduction réellement exercés : Atlas **EN→FR** (la cible FR par
+défaut n'affiche pas de traduction, donc la preuve vient d'une requête
+anglaise), Shadow SRT **FR→ES**, Shadow voix **EN→ES**. Le seul échec console
+toléré reste « Service worker : enregistrement impossible », déjà présent
+avant la passe.
+
+**Limites de précision, non maquillées** : voix de synthèse anglaise de 11 s,
+un locuteur, modèle Whisper `base` du navigateur ; 2 segments seulement. Les
+22 mots horodatés prouvent la chaîne audio → texte → mots → structures Shadow,
+pas la qualité sur plusieurs locuteurs, sur un accent marqué ou sur un média
+long. Le SRT de 229 s couvre 7 segments d'une seule vidéo.
+
+### Q.6 Worker ASR : preuve d'artefact rouverte
+
+Artefact `asr-worker-proof` du run **47810013030** (65 093 octets)
+téléchargé et inspecté :
+
+- `pipeline-asr.log` : `faster-whisper`, `lang=fr`,
+  `text="pour tout le monde, bienvenue dans le monde."`,
+  `1 segments, 8 mots horodatés`, `2 pass / 0 fail`, `45 expect() calls` ;
+- `ln_pipeline.wav` : RIFF/WAVE, **22 050 Hz, mono, 16 bits, 2,21 s** ;
+- assertions réellement exécutées par `tests/pipeline.asr.test.ts` :
+  `segments.length > 0`, `end >= start` par segment, `words.length > 0`,
+  `end >= start` par mot, `language === "fr"`, timestamps conservés à
+  l'identique dans `fuseSubtitles`, aucun champ `words` fabriqué ;
+- **traduction non prouvée** sur ce runner : LibreTranslate est absent, l'étape
+  est sautée avec sa raison.
+
+Précision de l'échantillon : une seule phrase synthétique (`espeak-ng`), modèle
+`base`, 1 segment, « Bonjour » reconnu « pour ». Cela prouve la chaîne
+audio → texte → mots horodatés → structures Shadow, pas la qualité sur voix
+humaine, sur plusieurs locuteurs ou sur un WAV long.
+
+### Q.7 OTP Development : blocage mesuré, pas supposé
+
+`npx convex env list` → `You do not have permission to perform this operation
+(deployment:env:view)`. Rien n'a été contourné. Permissions nécessaires sur le
+déploiement Development `whimsical-kookabura-560` : `deployment:env:view`
+**et** `deployment:env:write`. Ensuite seulement : lire `SITE_URL`, poser
+`FREEBUFF_EMAIL_OTP_API_KEY`, exécuter une inscription e-mail réelle, vérifier
+le code reçu, le profil, la session, la déconnexion et la révocation.
+
+Preuve ajoutée par cette passe : la recette API hébergée, rejouée localement
+avec les mêmes secrets de boîte que la CI, termine sur **15 PASS · 0 FAIL ·
+1 SKIP** et sort en **code 3 (bloqué)** avec la raison exacte :
+
+```
+Recette bloquée : Backend Development incomplet :
+variable FREEBUFF_EMAIL_OTP_API_KEY absente (configuration externe)
+```
+
+C'est aussi la cause unique du rouge `preview-e2e` sur `f6d1869` : l'étape 8
+sort en 3, et l'étape 9 (deux tests navigateur conditionnés à
+`PREVIEW_TEST_EMAIL`) échoue sur la même demande OTP. Ce rouge n'est **pas**
+une régression du candidat : sur le même build, backend (version
+`20261204T222512Z-949806f864d2`, 6601 fiches / 30 langues), bundle lié au bon
+hôte Convex, `/auth` 200, découverte, favoris, SRS, parcours, déconnexion,
+verrouillage des fonctions internes et quota Shadow passent tous. Aucun
+résultat de l'ancienne Production n'est transposé.
+
+### Q.8 Convex Production : aucune sauvegarde possible
+
+`formal-vulture-518` reste inaccessible avec la clé disponible
+(`CONVEX_DEPLOY_KEY` liée à un seul déploiement Development). Aucune
+sauvegarde, aucun inventaire de fonctions, aucune comparaison de schéma,
+aucune migration, aucun seed. Permissions à accorder :
+`deployment:backups:create` + `deployment:env:view`, puis autorisation
+explicite du propriétaire avant toute écriture.
+
+### Q.9 Vercel et domaine : rattachement fait, DNS et TLS non validés
+
+- `app.kilingo.com` est **rattaché au projet `kilingo`**
+  (`prj_6udD5OqPJkNHQaWDzAxg8qbryuZA`), `verified: true`.
+- `misconfigured: true` : les A servis sont `52.60.72.148` et `15.223.21.1`,
+  aucun CNAME ; nameservers `ns1/ns2/ns3.power-dns.com` (serviceType
+  `external`).
+- Enregistrements **exacts renvoyés par Vercel après rattachement** :
+  A rang 1 `216.198.79.1` + `64.29.17.1`, rang 2 `76.76.21.21` ;
+  CNAME rang 1 `9627a85bfb45314b.vercel-dns-017.com.`, rang 2
+  `cname.vercel-dns.com.`.
+- `curl https://app.kilingo.com` échoue toujours en TLS :
+  `EE certificate key too weak` (`ssl_verify_result=66`). **Aucun DNS n'a été
+  modifié** ; le domaine n'est pas déclaré opérationnel.
+
+### Q.10 Décision
+
+Toujours bloquants : OTP candidat non exécutable (permissions Convex : la
+recette hébergée sort en « bloqué »), sauvegarde Production inexistante,
+backend Production non inventorié, domaine officiel non résolu vers Vercel et
+certificat TLS invalide, Production Vercel non reproductible pour l'instant,
+141 erreurs et 44 avertissements de lint assumés, refus Atlas d'un terme
+inconnu après 60,7 s à froid (limite produit documentée).
+
+**Décision : NO-GO.** Aucune fusion, aucune migration, aucun déploiement
+Production, aucune modification DNS.
