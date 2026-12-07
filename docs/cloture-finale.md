@@ -1259,7 +1259,10 @@ n'a jamais été lancé.
   **succès** à 14:12:23 (typecheck 14:11:26, tests 14:11:42, build 14:12:20) ;
   job `Responsive, mobile émulé et PWA` **annulé** à 14:17:03 par le push
   suivant (concurrence), donc sans conclusion.
-- Run `47839978704` (SHA `d7a20b8`, tests + docs) : `in_progress` à 14 h 27 UTC.
+- Run `47839978704` (SHA `d7a20b8`, tests + docs) : **les deux jobs en
+  succès** — `verify` à 14:18:32, `Responsive, mobile émulé et PWA` à
+  14:35:05. Le commit final `01a1ce6` ne touche qu'un commentaire de
+  `qwenTranslate` et cette section, poussé en `[skip ci]`.
 - `preview-e2e` (run `47835459934`, déclenché par le déploiement Vercel) :
   étapes 8 et 9 en échec, cause unique documentée en R.5 (OTP absent).
   L'étape 9 est conçue pour « échouer si bloquée ».
@@ -1269,11 +1272,9 @@ n'a jamais été lancé.
   « Impossible d'envoyer le code » (clé OTP absente). Atlas 3/3, gardes 4/4,
   profils invités 2/2 sont verts. Atlas rejoué 3/3 après le redéploiement
   Development du correctif Urban Dictionary (R.2).
-- Conséquence honnête : la CI est **verte sur `742080a`** (les deux jobs,
-  responsive à 14:08:31) et verte pour `verify` sur `a0dd2e4` ; le job
-  responsive d'`a0dd2e4` a été annulé par concurrence, et le run du dernier
-  SHA n'était pas terminé à la rédaction. Aucun PASS n'est revendiqué pour
-  ces deux derniers cas.
+- Conséquence honnête : la CI est **verte sur `742080a` et sur `d7a20b8`**
+  (les deux jobs à chaque fois). Sur `a0dd2e4`, le job responsive a été annulé
+  par concurrence — aucun PASS n'est revendiqué pour ce run partiel.
 
 ### R.9 Pull Request vers `main` : prête, non ouverte
 
@@ -1308,6 +1309,8 @@ ci-dessous.
   Development du correctif UD ; action directe 1,7–4,0 s à froid, 0,16 s à
   chaud ; suite Preview complète 9/10 (seul échec : OTP sans clé)
 - recette API : 15 PASS / 0 FAIL / 1 SKIP (clé OTP Development absente)
+- CI `verify` + `Responsive, mobile émulé et PWA` : vertes sur `742080a` et
+  `d7a20b8`
 
 ## Blocages (NO-GO)
 - permissions Convex `deployment:env:*` absentes : OTP non testable
