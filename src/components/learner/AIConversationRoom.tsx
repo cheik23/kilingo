@@ -836,8 +836,11 @@ function Briefing({
   const playable = useMemo(() => {
     if (!pool) return null;
     const known = new Set(pool.map((p) => p.expression));
-    return objectives.filter((o) => known.has(o.expression)).length;
-  }, [pool, objectives]);
+    // La liste vient de la requête : la recopier dans une variable locale
+    // (`?? []`) créait un tableau neuf à chaque rendu, donc un useMemo qui
+    // ne mémorisait jamais rien.
+    return (conv?.objectives ?? []).filter((o) => known.has(o.expression)).length;
+  }, [pool, conv?.objectives]);
   const missions =
     playable === null ? MISSION_COUNT : Math.min(MISSION_COUNT, playable);
   const range =

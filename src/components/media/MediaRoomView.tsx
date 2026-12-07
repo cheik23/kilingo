@@ -84,18 +84,17 @@ function TimeWindowSelector({
 
   const pos = (t: number) => `${Math.min(100, Math.max(0, (t / max) * 100))}%`;
 
-  function tFromClientX(clientX: number): number {
-    const bar = barRef.current;
-    if (!bar) return 0;
-    const rect = bar.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    return ratio * max;
-  }
-
   useEffect(() => {
     if (!dragging) return;
     const move = (e: PointerEvent) => {
-      const t = tFromClientX(e.clientX);
+      /* Conversion calculée DANS le gestionnaire : la fonction locale
+         `tFromClientX` dépendait de `max` sans être déclarée dans les
+         dépendances de l'effet (fermeture périmée possible). */
+      const bar = barRef.current;
+      if (!bar) return;
+      const rect = bar.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const t = ratio * max;
       const cur = dragRef.current;
       if (cur === "t0") {
         onChange({ t0: Math.min(t, win.t1 - 1), t1: win.t1 });
@@ -746,18 +745,20 @@ export function MediaRoomView({
           (s) => ytClock >= s.start && ytClock < s.end,
         )
       : undefined;
+  const activeSegYtId = activeSegYt?.id;
+  const activeSegId = activeSeg?.id;
   useEffect(() => {
-    if (!activeSegYt || !listRef.current) return;
+    if (activeSegYtId === undefined || !listRef.current) return;
     document
-      .getElementById(`seg-${activeSegYt.id}`)
+      .getElementById(`seg-${activeSegYtId}`)
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [activeSegYt?.id]);
+  }, [activeSegYtId]);
   useEffect(() => {
-    if (!activeSeg || !listRef.current) return;
+    if (activeSegId === undefined || !listRef.current) return;
     document
-      .getElementById(`seg-${activeSeg.id}`)
+      .getElementById(`seg-${activeSegId}`)
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [activeSeg?.id]);
+  }, [activeSegId]);
 
   function handleRevise(seg: { id: number; originalText: string }) {
     const words = seg.originalText

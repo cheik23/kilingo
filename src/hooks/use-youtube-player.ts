@@ -276,6 +276,9 @@ export function useYouTubePlayer(
       }
     });
 
+    /* Capture de l'hôte au montage : lire `hostRef.current` dans le ménage
+       visait une ref qui peut avoir changé (et vidait le mauvais nœud). */
+    const host = hostRef.current;
     return () => {
       cancelled = true;
       clearTimeout(apiWatchdog);
@@ -286,7 +289,7 @@ export function useYouTubePlayer(
         // player already gone
       }
       playerRef.current = null;
-      if (hostRef.current) hostRef.current.replaceChildren();
+      host?.replaceChildren();
     };
   }, [videoId, options?.sampleMs, options?.reloadKey]);
 

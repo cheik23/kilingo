@@ -142,7 +142,10 @@ function Studio({ layout, onClose }: { layout: "desktop" | "mobile"; onClose: ()
   const [tab, setTab] = useState<CustomizationItem["type"]>("avatar");
   const [busy, setBusy] = useState<string | null>(null);
   const catalog = data?.catalog ?? [];
-  const filtered = useMemo(() => catalog.filter((item) => item.type === tab), [catalog, tab]);
+  const filtered = useMemo(
+    () => (data?.catalog ?? []).filter((item) => item.type === tab),
+    [data?.catalog, tab],
+  );
   const selected = {
     avatar: data?.selectedAvatar,
     hat: data?.selectedHat,

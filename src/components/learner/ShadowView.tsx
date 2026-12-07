@@ -441,7 +441,7 @@ export function ShadowView() {
     return () => {
       cancelled = true;
     };
-  }, [activeKind, stored?.platform, stored?.id]);
+  }, [activeKind, stored?.platform, stored?.id, status?.sourceUrl]);
 
   // Débuts de segments — partagés aux barres de transport pour les sauts.
   const segmentStarts = useMemo(
@@ -453,11 +453,10 @@ export function ShadowView() {
      rejeté un segment, on le dit. Afficher « aucun chevauchement anormal »
      après une réparation serait un mensonge. Calculé AVANT le retour anticipé
      de l'intake pour garder un ordre de hooks stable. */
-  const subtitleTimeline = status?.subtitles ?? [];
-  const timelineAudit = useMemo(
-    () => (subtitleTimeline.length === 0 ? null : auditTimeline(buildTimeline(subtitleTimeline))),
-    [subtitleTimeline],
-  );
+  const timelineAudit = useMemo(() => {
+    const segments = status?.subtitles ?? [];
+    return segments.length === 0 ? null : auditTimeline(buildTimeline(segments));
+  }, [status?.subtitles]);
   const timelineAdjusted = Boolean(
     timelineAudit &&
       (timelineAudit.dropped > 0 ||
@@ -539,23 +538,22 @@ export function ShadowView() {
         description: status.error ?? t("shadow.unknownError"),
       });
     }
-  }, [status]);
+  }, [activeKind, status, t]);
 
   // Stall watchdog: if the pipeline stays in pending/processing for 45s, offer
   // a manual kick (covers actions killed before writing any status change).
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const pipelineActive =
+    status?.status === "pending" || status?.status === "processing";
   useEffect(() => {
-    if (
-      !status ||
-      (status.status !== "pending" && status.status !== "processing")
-    ) {
+    if (!pipelineActive) {
       setElapsedSeconds(0);
       return;
     }
     setElapsedSeconds(0);
     const timer = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
-  }, [status?._id, status?.status]);
+  }, [pipelineActive, status?._id]);
   const pipelineStalled = elapsedSeconds >= 45;
 
   const handleKick = async () => {

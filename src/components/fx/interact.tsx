@@ -129,7 +129,6 @@ export function MagneticButton({
   const springY = useSpring(y, { stiffness: 150, damping: 20, mass: 0.3 });
   const [enabled, setEnabled] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
-  const raf = useRef(0);
 
   useEffect(() => {
     const update = () => setEnabled(canTilt());
@@ -161,7 +160,6 @@ export function MagneticButton({
     return () => {
       el.removeEventListener("mousemove", handleMove);
       el.removeEventListener("mouseleave", reset);
-      cancelAnimationFrame(raf.current);
     };
   }, [enabled, x, y]);
 

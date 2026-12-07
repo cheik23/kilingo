@@ -497,7 +497,7 @@ export function Atlas() {
     return () => {
       cancelled = true;
     };
-  }, [corrected, defLang, lookupLang]);
+  }, [corrected, defLang, lookupLang, query.length]);
 
   useEffect(() => {
     if (query.length < 2) {

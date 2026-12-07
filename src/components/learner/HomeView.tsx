@@ -46,7 +46,8 @@ export function HomeView({ onNavigate }: { onNavigate: (v: string) => void }) {
   const [burst, setBurst] = useState(0);
   const [dailyChallenge, setDailyChallenge] = useState<DailyChallenge | null>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
-  const [dailyClock, setDailyClock] = useState(Date.now());
+  // Initialiseur paresseux : `Date.now()` n'est plus rappelé à chaque rendu.
+  const [dailyClock, setDailyClock] = useState(() => Date.now());
   const dailyRequested = useRef(false);
   const getDailyChallenge = useAction(api.dailyChallenge.getOrGenerateDailyChallenge);
   const stats = useQuery(api.learning.myStats);

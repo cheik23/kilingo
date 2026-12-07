@@ -185,10 +185,10 @@ export function AchievementsView() {
   /** Filtre d'état (tous / débloqués / à débloquer) — la famille vient après. */
   const statusItems = useMemo(
     () =>
-      items.filter((item) =>
+      (data?.items ?? []).filter((item) =>
         status === "all" ? true : status === "unlocked" ? item.completed : !item.completed,
       ),
-    [items, status],
+    [data?.items, status],
   );
   const filtered = useMemo(
     () =>

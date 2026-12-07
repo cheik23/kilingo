@@ -59,7 +59,7 @@ export function DailyChallengeModal({
     utterance.lang = SPEECH_LANGUAGES[source.language] ?? "en-US";
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
-  }, [challenge, t]);
+  }, [challenge]);
 
   useEffect(() => {
     if (!open) return;
