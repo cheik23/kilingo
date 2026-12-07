@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { action } from "../_generated/server";
+import { boundedTimeout } from "../../lib/atlasBudget";
 
 /* ═══════════════════════════════════════════════════════════════════════
    TRADUCTION — Groq LLM → serveur local → MyMemory (clés côté serveur)
@@ -168,8 +169,14 @@ async function runGroqModel(input: {
   let okCount = 0;
 
   for (let start = 0; start < texts.length; start += BATCH) {
-    const remaining = opts.deadline != null ? opts.deadline - Date.now() : Infinity;
-    if (remaining <= 0) break;
+    // Même boundedTimeout que tous les étages : sous 1 s restante, on
+    // n'ouvre pas un appel qui ne pourrait pas rendre à temps.
+    const timeoutMs = boundedTimeout(
+      opts.deadline ?? Date.now() + 60_000,
+      60_000,
+      1_000,
+    );
+    if (timeoutMs === null) break;
     const batch = texts.slice(start, start + BATCH);
     const numbered = batch.map((t, i) => `${i + 1}. ${t}`).join("\n");
     try {
@@ -196,7 +203,7 @@ async function runGroqModel(input: {
         }),
         // Plancher 1 s : un plancher de 5 s dépassait l'échéance d'un appelant
         // qui ne disposait plus que de 2 s (Atlas borné).
-        signal: AbortSignal.timeout(Math.min(60_000, Math.max(1_000, remaining))),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         const body = (await res.text().catch(() => "")).slice(0, 160);

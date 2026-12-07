@@ -1079,6 +1079,13 @@ sur le backend Convex Production, aucun enregistrement DNS modifié.
   `translateRemote` l'accepte aussi : Groq ne peut plus ouvrir un timeout de
   60 s, les planchers Groq/Qwen passent de 5 s à 1 s, MyMemory est enveloppé
   d'un `try/catch`.
+- Urban Dictionary reçoit désormais la même échéance (`deadline` optionnel) :
+  timeout `min(8 s, temps restant)` et aucun appel sous le plancher de
+  700 ms. C'était le dernier étage encore capable de courir après l'échéance
+  (relevé par l'audit de cette passe).
+- Un seul propriétaire du calcul : `ovStudioEngine`, Groq et Qwen passent par
+  `boundedTimeout` / `remainingMs` d'`atlasBudget` au lieu de réimplémenter le
+  temps restant ; sous 1 s restante, Groq/Qwen n'ouvrent plus d'appel.
 - Un échec dû au budget n'est **jamais** mis en cache négatif : la règle des
   80 % du budget consommé distingue « pas de définition » de « budget épuisé »,
   et `origin: "timeout"` n'est pas cacheable. L'entrée « en vol » est retirée
@@ -1088,10 +1095,13 @@ sur le backend Convex Production, aucun enregistrement DNS modifié.
   interrompue après 12 s » et bouton « Réessayer » ; `loading` ne reste plus
   bloqué quand une définition statique est déjà affichée
   (`loading = loadingDict && !head`).
-- 14 tests ajoutés (`tests/atlasBudget.test.ts` 11, `tests/translateDeadline.test.ts`
-  3) : cache froid = 1 requête, cache chaud = 0 requête, erreur réseau, 503,
-  budget 900 ms rendu en ~900 ms sans cache négatif, `translateRemote` borné,
-  service muet puis disponible.
+- 18 tests ajoutés (`tests/atlasBudget.test.ts` 11, `tests/translateDeadline.test.ts`
+  3, `tests/urbanDeadline.test.ts` 4) : cache froid = 1 requête, cache chaud
+  = 0 requête, erreur réseau, 503, budget 900 ms rendu sous 1,8 s sans cache
+  négatif, `translateRemote` borné, Urban Dictionary borné (échéance dépassée
+  ⇒ zéro appel ; service muet ⇒ main rendue sans rien cacher ; service
+  disponible ⇒ définition + cache), `lookupDynamic` en `timeout` pour un
+  budget de 1 500 ms quand UD est muet.
 
 ### R.2 Mesures Atlas après correctif
 
@@ -1106,14 +1116,20 @@ inconnus distincts, chacun appelé deux fois :
 | `atlas06610` | 1 660 ms | 164 ms |
 
 Avant correctif, le même parcours d'un terme inconnu mesurait **60,7 s** au
-premier appel (§Q.10) : le plafond de 9 s / 12 s n'est pas atteint avec les
-fournisseurs disponibles, mais il est vérifié par les tests à `fetch` simulé
-(service muet → sortie dans le budget, 900 ms demandés / ~900 ms observés).
+premier appel (§Q.10). Les tests `convex-test` à `fetch` simulé prouvent
+l'arrêt dans le budget : `translateRemote` muet rend la main, Urban Dictionary
+muet rend la main à l'échéance (aucun appel sous le plancher, rien n'est mis
+en cache), `lookupDynamic` sort en `timeout` en ~1,5 s pour un budget de
+1 500 ms, et la résolution locale à budget 900 ms rend la main sous 1,8 s
+(assertion). L'enveloppe 9 s / 12 s est appliquée par le code ; aucun test ne
+pilote le minuteur de 12 s de l'interface — limite explicite.
 
 Preview hébergée : déploiement `dpl_BYKuEPQCKcy53m2nfEUa2cDosLu8` (SHA
 `742080a`) READY en 82 s, poussé sur l'alias de branche.
 `tests/e2e-preview/atlas-hosted.e2e.ts` : **3/3 PASS en 20,0 s** (corrige et
-explique, contextualise une expression, refuse honnêtement un terme inconnu).
+explique, contextualise une expression, refuse honnêtement un terme inconnu),
+puis **3/3 PASS en 20,2 s** après redéploiement du backend Development avec
+l'échéance Urban Dictionary (14:09:43).
 La ligne `[atlas] fallback honnête après 0.1s` correspond au terme inconnu
 déjà servi par le cache 24 h : ce n'est pas une mesure à froid, et elle n'est
 pas présentée comme telle.
@@ -1138,18 +1154,19 @@ simulé, pas par une panne provoquée sur le backend hébergé.
 Les 59 `purity` sont supprimés par deux primitives : `src/lib/stableRandom.ts`
 (PRNG déterministe à la place de `Math.random` décoratif) et `src/hooks/useNow.ts`
 (horloge partagée via `useSyncExternalStore` à la place de `Date.now()` au
-rendu). Trois défauts réels ont été corrigés dans `8a6de12`, pas contournés :
-`useLocalizedText` appliquait une traduction périmée après un changement de
-langue, le brouillon Atlas était recopié par effet, et
-`tests/subtitle-panel-harness.tsx` écrivait un global pendant le rendu.
+rendu). Trois défauts réels ont été corrigés, pas contournés : le brouillon
+Atlas recopié par effet (`808c6ad`), `useLocalizedText` qui appliquait une
+traduction périmée après un changement de langue et le harnais de test qui
+écrivait un global au rendu (`8a6de12`).
 
 Répartition des 42 `set-state-in-effect` restants, par cause :
 
 | catégorie | nb | emplacements |
 |---|---|---|
-| Reset de l'état de requête avant une lecture asynchrone (l'état appartient à la requête, pas au rendu) | 21 | Atlas 3, ContentDetail 2, MediaRoomView 2, BookDetail, EpisodeList, InviteView, MediaHubScreen, QuizRoom, Rayon, SearchBar, ShadowPlayers, RpmAvatar, ShareModal, TikTokEmbed, YouTubeEmbed, `use-tiktok-player` |
+| Reset de l'état de requête avant une lecture asynchrone (l'état appartient à la requête, pas au rendu) | 20 | Atlas 3, ContentDetail 2, MediaRoomView 2, BookDetail, EpisodeList, InviteView, MediaHubScreen, QuizRoom, Rayon, SearchBar, ShadowPlayers, RpmAvatar, ShareModal, TikTokEmbed, YouTubeEmbed, `use-tiktok-player` |
 | Redémarrage volontaire d'une séquence à l'ouverture d'une modale ou au changement d'entrée | 13 | LastChanceModal 2, InterfaceLanguageGate 2, ShadowView 2, DailyChallengeModal, LootBoxModal, FocusDialog, AchievementsView, SubtitlePanel, MediaRoomView, Players |
 | Initialisation unique depuis `localStorage`/`sessionStorage`/URL/requête, gardée par un test | 8 | AchievementsView, AppShell, AIConversationRoom, MascotProvider, ShadowView, `useInstallPrompt`, `useThemeMode`, HeroBackdrop |
+| Abonnement à un émetteur externe (embla) dont le callback pose du state | 1 | `ui/carousel.tsx:96` |
 
 Répartition des 19 `immutability` :
 
@@ -1235,9 +1252,12 @@ n'a jamais été lancé.
   **9 passés / 1 échec** en 53,2 s ; l'unique échec est le parcours
   `preview.e2e.ts` « connexion OTP », refusé par le backend avec
   « Impossible d'envoyer le code » (clé OTP absente). Atlas 3/3, gardes 4/4,
-  profils invités 2/2 sont verts.
-- Job `Responsive, mobile émulé et PWA` : voir l'état au moment de la
-  rédaction ci-dessous ; le job `verify` (typecheck, tests, build) est vert.
+  profils invités 2/2 sont verts. Atlas rejoué 3/3 après le redéploiement
+  Development du correctif Urban Dictionary (R.2).
+- Job `Responsive, mobile émulé et PWA` (même run) : toujours `in_progress`
+  à 14 h 25 UTC, sans conclusion. La CI n'est donc **pas entièrement verte**
+  au moment de ce rapport ; seul le job `verify` (typecheck, tests, build)
+  est vert.
 
 ### R.9 Pull Request vers `main` : prête, non ouverte
 
@@ -1263,7 +1283,7 @@ fusion sera faite par le propriétaire après levée des blocages ci-dessous.
 - docs : section §R (mesures, limites, blocages, décision NO-GO)
 
 ## Preuves
-- typecheck 0 ; 850 tests passés / 1 skip ; build 0 ; `npm ci` 0 ;
+- typecheck 0 ; 854 tests passés / 1 skip ; build 0 ; `npm ci` 0 ;
   `bun install --frozen-lockfile` 0 ; audits npm et bun à 0 vulnérabilité
 - Atlas hébergé (SHA `742080a`) : 3/3 PASS ; action directe 1,7–4,0 s à froid,
   0,16 s à chaud ; suite Preview complète 9/10 (seul échec : OTP sans clé)

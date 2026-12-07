@@ -3,6 +3,7 @@ import { action, internalMutation } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import type { GenericActionCtx } from "convex/server";
 import type { DataModel } from "./_generated/dataModel";
+import { isExhausted } from "../lib/atlasBudget";
 
 type RunCtx = GenericActionCtx<DataModel>;
 
@@ -51,10 +52,6 @@ const DEFAULT_BUDGET_MS = 9_000;
 const MAX_BUDGET_MS = 20_000;
 /** En dessous, un étage n'a plus le temps de rendre un résultat utile. */
 const MIN_STAGE_MS = 900;
-
-function left(deadline: number): number {
-  return Math.max(0, deadline - Date.now());
-}
 
 export const lookupDynamic = action({
   args: {
@@ -148,8 +145,7 @@ async function translateOne(
   target: string,
   deadline: number,
 ): Promise<string | null> {
-  // Plus assez de temps : ne pas lancer un appel qui ne pourra pas rendre.
-  if (left(deadline) < MIN_STAGE_MS) return null;
+  if (isExhausted(deadline, MIN_STAGE_MS)) return null;
   try {
     const res = await ctx.runAction(internal.ovStudioEngine.translateRemote, {
       texts: [text],
@@ -203,11 +199,12 @@ async function tryLocal(
       !example &&
       meaningLang === "en" &&
       first.register === "internet" &&
-      left(deadline) > MIN_STAGE_MS * 3
+      !isExhausted(deadline, MIN_STAGE_MS * 3)
     ) {
       try {
         const hit = await ctx.runAction(api.connectors.urbanDictionary.searchUrban, {
           word: first.expression,
+          deadline,
         });
         const ex = hit?.example?.trim();
         if (ex && looksLikeSentence(ex)) {
@@ -264,9 +261,11 @@ async function tryUrban(
   targetLang: string,
   deadline: number,
 ): Promise<LookupResult | null> {
+  if (isExhausted(deadline, MIN_STAGE_MS)) return null;
   try {
     const hit = await ctx.runAction(api.connectors.urbanDictionary.searchUrban, {
       word: text,
+      deadline,
     });
     if (!hit || !hit.definition.trim()) return null;
     const example = hit.example.trim() || undefined;
@@ -318,7 +317,7 @@ async function resolve(
   const local = await tryLocal(ctx, text, targetLang, deadline);
   if (local) return local;
 
-  if (left(deadline) < MIN_STAGE_MS) {
+  if (isExhausted(deadline, MIN_STAGE_MS)) {
     return { origin: "timeout", content: "" };
   }
 
@@ -332,7 +331,7 @@ async function resolve(
     if (urban) return urban;
   }
 
-  if (left(deadline) < MIN_STAGE_MS) {
+  if (isExhausted(deadline, MIN_STAGE_MS)) {
     return { origin: "timeout", content: "" };
   }
 
@@ -342,7 +341,7 @@ async function resolve(
 
   // Budget épuisé sans réponse : le dire, plutôt qu'un « rien trouvé »
   // trompeur (le terme n'a pas été réellement cherché jusqu'au bout).
-  if (left(deadline) < MIN_STAGE_MS) {
+  if (isExhausted(deadline, MIN_STAGE_MS)) {
     return { origin: "timeout", content: "" };
   }
 

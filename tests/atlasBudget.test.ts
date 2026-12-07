@@ -198,7 +198,9 @@ describe("resolveWord — budget global respecté", () => {
     const elapsed = Date.now() - started;
 
     expect(entry).toBeNull();
-    expect(elapsed).toBeLessThan(2_500);
+    // Budget 900 ms + marge : la preuve porte sur l'arrêt au budget, pas sur
+    // un simple « ça finit un jour ».
+    expect(elapsed).toBeLessThan(1_800);
 
     // Le budget a coupé : l'absence de réponse NE DOIT PAS être mémorisée.
     mockFetch(() =>

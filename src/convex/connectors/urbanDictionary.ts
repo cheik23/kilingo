@@ -3,12 +3,13 @@
 import { v } from "convex/values";
 import { action } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { boundedTimeout } from "../../lib/atlasBudget";
 
 /* ═══════════════════════════════════════════════════════════════════════
    CONNECTEUR URBAN DICTIONARY — définitions crowd-sourcées pour les mots
    HORS base locale. Appel CÔTE SERVEUR (aucun CORS navigateur), cache 24 h
-   dans ovSourceCache (clé « ud:v2:{word} »), timeout 8 s — tout échec ⇒
-   null silencieux (jamais de crash).
+   dans ovSourceCache (clé « ud:v2:{word} »), timeout 8 s borné par
+   l'échéance de l'appelant — tout échec ⇒ null silencieux (jamais de crash).
 
    FILTRE QUALITÉ ADAPTATIF (2026) : l'API publique a retiré les votes
    (thumbs_up / thumbs_down renvoient 0 pour TOUTES les entrées). Quand des
@@ -72,10 +73,10 @@ function contentScore(e: { definition: string; example: string }): number {
   return (e.example ? 100 : 0) + len;
 }
 
-async function fetchUrban(word: string): Promise<UrbanPayload | null> {
+async function fetchUrban(word: string, timeoutMs: number): Promise<UrbanPayload | null> {
   const url = `https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(word)}`;
   const res = await fetch(url, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -112,7 +113,11 @@ async function fetchUrban(word: string): Promise<UrbanPayload | null> {
 }
 
 export const searchUrban = action({
-  args: { word: v.string() },
+  args: {
+    word: v.string(),
+    /** Échéance absolue (epoch ms) de la recherche appelante. */
+    deadline: v.optional(v.number()),
+  },
   handler: async (ctx, args): Promise<UrbanPayload | null> => {
     const word = args.word.trim().slice(0, 80);
     if (!word) return null;
@@ -130,8 +135,16 @@ export const searchUrban = action({
     }
 
     // 2) Appel réseau protégé — échec ⇒ null + warn (jamais de crash).
+    //    L'échéance de l'appelant borne le timeout ; s'il ne reste pas de
+    //    quoi répondre utilement, aucun appel n'est lancé (et rien n'est
+    //    caché : un abandon au budget n'est pas une absence de définition).
+    const timeoutMs = boundedTimeout(
+      args.deadline ?? Date.now() + FETCH_TIMEOUT_MS,
+      FETCH_TIMEOUT_MS,
+    );
+    if (timeoutMs === null) return null;
     try {
-      const hit = await fetchUrban(word);
+      const hit = await fetchUrban(word, timeoutMs);
       try {
         await ctx.runMutation(internal.lyricsCache.cachePutLyrics, {
           cacheKey,

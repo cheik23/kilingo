@@ -2,6 +2,11 @@ import { internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { translateWithGroq } from "./connectors/groqTranslate";
 import { assertAudioSourceUrl, fetchAudioSource } from "./mediaUrlPolicy";
+import {
+  boundedTimeout,
+  MIN_USEFUL_REQUEST_MS,
+  remainingMs,
+} from "../lib/atlasBudget";
 
 /* ═══════════════════════════════════════════════════════════════════════
    OPENVERSE MEDIA — MOTEURS LOCAUX D'ABORD
@@ -250,16 +255,13 @@ export const translateRemote = internalAction({
     const source = args.source && args.source !== "auto" ? args.source.slice(0, 2) : "en";
     const target = args.target.slice(0, 2);
     const deadline = args.deadline;
-    /** Temps restant ; Infinity quand l'appelant n'impose pas d'échéance. */
-    const left = () =>
-      deadline == null ? Number.POSITIVE_INFINITY : deadline - Date.now();
+    /** Échéance effective ; « infinie » quand l'appelant n'en impose pas. */
+    const deadlineAt = deadline ?? Number.POSITIVE_INFINITY;
+    /** Temps restant — même calcul que tous les étages (src/lib/atlasBudget). */
+    const left = () => remainingMs(deadlineAt);
     /** Délai d'une requête unitaire, jamais au-delà du budget restant. */
-    const budgeted = (capMs: number, floorMs = 700): number | null => {
-      if (deadline == null) return capMs;
-      const remaining = left();
-      if (remaining < floorMs) return null;
-      return Math.min(capMs, remaining);
-    };
+    const budgeted = (capMs: number, floorMs = MIN_USEFUL_REQUEST_MS) =>
+      boundedTimeout(deadlineAt, capMs, floorMs);
 
     if (deadline != null && left() < 500) {
       return {
@@ -276,7 +278,7 @@ export const translateRemote = internalAction({
       engine: string;
       translations: string[];
     } | null> => {
-      if (deadline != null && left() < 700) return null;
+      if (deadline != null && left() < MIN_USEFUL_REQUEST_MS) return null;
       const groq = await translateWithGroq(args.texts, source, target, {
         env: process.env,
         ...(deadline != null ? { deadline } : {}),
@@ -358,7 +360,7 @@ export const translateRemote = internalAction({
     for (let i = 0; i < args.texts.length; i++) {
       const line = args.texts[i];
       if ((batch + " " + line).length > 420) await flush();
-      if (deadline != null && left() < 700) {
+      if (deadline != null && left() < MIN_USEFUL_REQUEST_MS) {
         // Budget épuisé : on n'ouvre pas de nouvel appel.
         out[i] = args.texts[i];
         continue;
