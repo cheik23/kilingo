@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { canRender3D, supportsReducedMotion } from "@/lib/perf";
+import { stableRandom } from "@/lib/stableRandom";
 
 /* ═══════════════════════════════════════════════════════════════════════
    GELER LE STREAK — CRISTAUX DE GLACE (v2)
@@ -104,13 +105,15 @@ function ColdBreath() {
   const { geometry, material, speeds } = useMemo(() => {
     const base = new Float32Array(BREATH * 3);
     const speeds = new Float32Array(BREATH);
+    // Décor déterministe (cf. stableRandom) : rendu idempotent.
+    const random = stableRandom("freeze-crystals:breath");
     for (let i = 0; i < BREATH; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = Math.random() * 0.45;
+      const angle = random() * Math.PI * 2;
+      const radius = random() * 0.45;
       base[i * 3] = Math.cos(angle) * radius;
-      base[i * 3 + 1] = Math.random() * 1.2;
+      base[i * 3 + 1] = random() * 1.2;
       base[i * 3 + 2] = Math.sin(angle) * radius;
-      speeds[i] = 0.4 + Math.random() * 0.5;
+      speeds[i] = 0.4 + random() * 0.5;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));

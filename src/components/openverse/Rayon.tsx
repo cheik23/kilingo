@@ -207,12 +207,15 @@ export function Rayon({
 
   const browseLive = useAction(api.ovSearch.browseLive);
   const searchUniversal = useAction(api.ovSearch.searchUniversal);
-  // Filtre « Nouveautés » : figé au montage (et au re-basculement) pour que
-  // la requête Convex reste stable — jamais `Date.now()` à chaque rendu.
-  const newerThan = useMemo(
-    () => (newOnly ? Date.now() - NEW_WINDOW_MS : undefined),
-    [newOnly],
-  );
+  // Filtre « Nouveautés » : la fenêtre est figée À L'ACTIVATION (gestionnaire
+  // de clic), pas à chaque rendu — la requête Convex reste stable et le rendu
+  // n'appelle plus `Date.now()`.
+  const [newerThan, setNewerThan] = useState<number | undefined>(undefined);
+  const toggleNewOnly = () => {
+    const next = !newOnly;
+    setNewOnly(next);
+    setNewerThan(next ? Date.now() - NEW_WINDOW_MS : undefined);
+  };
 
   // Repli hors ligne : le catalogue déjà indexé s'affiche même si aucune
   // source externe ne répond (Convex reste réactif et gratuit à lire).
@@ -340,7 +343,7 @@ export function Rayon({
             {tx(s.label)}
           </Chip>
         ))}
-        <Chip active={newOnly} onClick={() => setNewOnly((v) => !v)} title={tx("Contenus publiés il y a moins de 12 mois")}>
+        <Chip active={newOnly} onClick={toggleNewOnly} title={tx("Contenus publiés il y a moins de 12 mois")}>
           {" "}{tx("✨ Moins d'un an")}{" "}</Chip>
         {kinds.includes("video") && (
           <Chip active={shortsOnly} onClick={() => setShortsOnly((v) => !v)} title={tx("Les moins de 4 minutes")}>

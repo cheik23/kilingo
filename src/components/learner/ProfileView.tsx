@@ -1,5 +1,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
+
+import { useNow } from "@/hooks/useNow";
 import { api } from "@/convex/_generated/api";
 import {
   LANGUAGES,
@@ -55,6 +57,9 @@ const BADGES = [
 ];
 
 export function ProfileView() {
+  // Horloge partagée : « à revoir / J+n » reste juste sans lire l'heure
+  // pendant le rendu (rendu idempotent).
+  const now = useNow();
   const { t } = useI18n();
   const stats = useQuery(api.learning.myStats);
   const deck = useQuery(api.learning.myDeck);
@@ -601,9 +606,9 @@ export function ProfileView() {
                   </span>
                   <span>
                     {" "}{tx("répét.")}{" "}{card.repetitions} ·{" "}
-                    {card.nextReview <= Date.now()
+                    {card.nextReview <= now
                       ? tx("à revoir")
-                      : `J+${Math.ceil((card.nextReview - Date.now()) / 86_400_000)}`}
+                      : `J+${Math.ceil((card.nextReview - now) / 86_400_000)}`}
                   </span>
                 </div>
               </div>

@@ -365,7 +365,9 @@ function QuizGame({
   const [answers, setAnswers] = useState<
     { questionId: string; choice: number }[]
   >([]);
-  const startedAt = useRef(Date.now());
+  // Horodatage posé à la RÉCEPTION du quiz (dans `regen`), jamais pendant le
+  // rendu : un `useRef(Date.now())` rendait le rendu non idempotent.
+  const startedAt = useRef(0);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const regen = () => {

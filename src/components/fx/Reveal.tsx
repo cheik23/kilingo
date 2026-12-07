@@ -20,21 +20,17 @@ export function Reveal({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
+  /* Visible d'emblée si l'animation est impossible (reduced-motion,
+     pas d'IntersectionObserver, hors navigateur) : décision prise à
+     l'initialisation, pas de setState synchrone dans l'effet. */
+  const [shown, setShown] = useState(() => {
+    if (typeof window === "undefined") return true;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    return typeof IntersectionObserver === "undefined";
+  });
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      setShown(true);
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(true);
-      return;
-    }
-    if (typeof IntersectionObserver === "undefined") {
-      setShown(true);
-      return;
-    }
+    if (shown) return;
     const node = ref.current;
     if (!node) return;
     const observer = new IntersectionObserver(
@@ -48,7 +44,7 @@ export function Reveal({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [shown]);
 
   return (
     <motion.div

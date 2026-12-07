@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { LanguageProvider } from "../src/lib/i18n";
 import { SubtitlePanel } from "../src/components/learner/SubtitlePanel";
@@ -35,11 +35,18 @@ declare global {
   }
 }
 
+// Initialisation UNE fois au chargement du module : une écriture de global
+// pendant le rendu React était un effet de bord non idempotent.
+window.__lastSeek ??= null;
+
 function App() {
   const [paused, setPaused] = useState(true);
   const [time, setTime] = useState(6);
-  window.__panel = { time, paused };
-  window.__lastSeek ??= null;
+  // Le harness expose son état aux tests : c'est un effet (synchronisation
+  // avec un observateur externe), pas du rendu.
+  useEffect(() => {
+    window.__panel = { time, paused };
+  }, [time, paused]);
 
   return (
     <LanguageProvider>

@@ -53,23 +53,26 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   const raf = useRef(0);
 
   useEffect(() => {
-    if (reduced) {
-      setDisplay(value);
-      return;
-    }
+    // Mouvement réduit : la valeur finale est rendue directement.
+    if (reduced) return;
     const from = 0;
     const start = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / 500);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(from + (value - from) * eased));
+      const next = t < 1 ? Math.round(from + (value - from) * eased) : value;
+      setDisplay(next);
       if (t < 1) raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
   }, [value, reduced]);
 
-  return <span className={cn("tabular-nums", className)}>{display}</span>;
+  return (
+    <span className={cn("tabular-nums", className)}>
+      {reduced ? value : display}
+    </span>
+  );
 }
 
 /* ── Section A : header héro ────────────────────────────────────────── */

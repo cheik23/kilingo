@@ -36,15 +36,18 @@ export function SearchBox({
   const [value, setValue] = useState(initial);
   const [debounced, setDebounced] = useState(initial);
   const [focused, setFocused] = useState(false);
+  /* Le champ suit la valeur initiale fournie par le parent (navigation,
+     remise à zéro) sans effet ni rendu supplémentaire. */
+  const [initialFor, setInitialFor] = useState(initial);
+  if (initialFor !== initial) {
+    setInitialFor(initial);
+    setValue(initial);
+  }
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(value.trim()), 220);
     return () => clearTimeout(id);
   }, [value]);
-
-  useEffect(() => {
-    setValue(initial);
-  }, [initial]);
 
   const suggestions = useQuery(api.ovSearch.suggest, { q: debounced });
   const open = focused && (debounced.length >= 2 || (suggestions?.recent.length ?? 0) > 0);

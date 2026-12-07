@@ -386,11 +386,9 @@ function DifficultyStars({ level }: { level: string }) {
 
 export function AIConversationRoom() {
   const { t } = useI18n();
-  const [language, setLanguage] = useState<UiLang>("fr");
-
-  useEffect(() => {
-    setLanguage(loadDefLang());
-  }, []);
+  // Langue de définition lue à l'initialisation : plus de premier rendu en
+  // « fr » ni de setState synchrone dans un effet.
+  const [language] = useState<UiLang>(loadDefLang);
 
   const [screen, setScreen] = useState<
     "pick" | "briefing" | "chat" | "results"
@@ -1143,7 +1141,9 @@ function ChatRoom({
     checkAchievements,
     missions,
     outcomes,
-    conv?.xpEarned,
+    // Dépendance à l'objet entier : React Compiler infère `conv` (et non une
+    // propriété), une dépendance plus étroite empêchait la mémorisation.
+    conv,
   ]);
 
   /**

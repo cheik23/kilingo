@@ -186,14 +186,13 @@ export function MagneticButton({
  */
 export function CursorGlow() {
   const ref = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
+  // Décision prise une fois, au montage : aucun setState synchrone en effet.
+  const [enabled] = useState(() => {
+    if (typeof window === "undefined") return false;
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (coarse || reduced) return;
-    setEnabled(true);
-  }, []);
+    return !coarse && !reduced;
+  });
 
   useEffect(() => {
     if (!enabled) return;

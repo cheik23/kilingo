@@ -378,6 +378,13 @@ function AppShellInner() {
   // Le thème global est initialisé par ThemeRuntime à la racine.
   const [soundMuted, setSoundMuted] = useState(soundEngine.isMuted());
   const [navOpen, setNavOpen] = useState(false);
+  /* Referme le tiroir mobile à chaque navigation, sans effet ni rendu
+     supplémentaire : ajustement d'état pendant le rendu (motif React). */
+  const [navPath, setNavPath] = useState(pathname);
+  if (navPath !== pathname) {
+    setNavPath(pathname);
+    setNavOpen(false);
+  }
   const [focusOpen, setFocusOpen] = useState(false);
   const myLanguages = useQuery(api.learning.myLanguages);
   // Le rôle vient du backend : l'interface ne fait que s'y conformer.
@@ -396,11 +403,6 @@ function AppShellInner() {
     const id = setInterval(() => setXpTick((n) => n + 1), 30_000);
     return () => clearInterval(id);
   }, [doubleXp?.active]);
-
-  // Referme le tiroir mobile après chaque navigation.
-  useEffect(() => {
-    setNavOpen(false);
-  }, [pathname]);
 
   // MOD 1 — C : au premier chargement, si la dernière activité date de
   // plus de 24 h, le modal « Dernière chance » prend la main (une seule

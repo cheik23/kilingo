@@ -28,15 +28,17 @@ export function StartupGuard({ children }: { children: ReactNode }) {
   const connection = useConvexConnectionState();
   const [timedOut, setTimedOut] = useState(false);
 
+  /* Un minuteur PAR épisode de chargement : tant que `isLoading` est vrai,
+     l'alerte peut se déclencher ; dès qu'il passe à faux, le minuteur est
+     annulé ET l'alerte retombe (pas de faux négatif si la connexion a
+     simplement été lente). Plus d'état à resynchroniser après coup. */
   useEffect(() => {
+    if (!isLoading) return;
     const id = window.setTimeout(() => setTimedOut(true), AUTH_BOOT_TIMEOUT_MS);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  // Une session restaurée annule l'alerte : pas de faux négatif si la
-  // connexion a simplement été lente.
-  useEffect(() => {
-    if (!isLoading) setTimedOut(false);
+    return () => {
+      window.clearTimeout(id);
+      setTimedOut(false);
+    };
   }, [isLoading]);
 
   if (timedOut && isLoading) {

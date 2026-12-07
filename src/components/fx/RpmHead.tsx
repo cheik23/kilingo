@@ -39,30 +39,28 @@ export function RpmHead({
   className?: string;
   alt?: string;
 }) {
-  const [src, setSrc] = useState<string | null>(null);
+  /* `src` est DÉRIVÉ : une source n'est valable que pour l'URL qui l'a
+     produite. Changer d'URL ne peut donc plus afficher brièvement l'ancien
+     portrait, et l'effet n'écrit que la source réellement chargée. */
+  const [loaded, setLoaded] = useState<{ url: string; src: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const ref = useRef<HTMLSpanElement | null>(null);
+  const src = url && loaded?.url === url ? loaded.src : null;
+  const failedForUrl = failed && failedUrl === url;
 
   useEffect(() => {
-    if (!url) {
-      setSrc(null);
-      return;
-    }
-    setFailed(false);
+    if (!url) return;
     const el = ref.current;
-    if (!el) {
-      setSrc(headRenderUrl(url));
-      return;
-    }
-    if (!("IntersectionObserver" in window)) {
-      setSrc(headRenderUrl(url));
+    if (!el || !("IntersectionObserver" in window)) {
+      setLoaded({ url, src: headRenderUrl(url) });
       return;
     }
     // Chargement paresseux : seuls les portraits visibles partent en réseau.
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setSrc(headRenderUrl(url));
+          setLoaded({ url, src: headRenderUrl(url) });
           io.disconnect();
         }
       },
@@ -72,7 +70,7 @@ export function RpmHead({
     return () => io.disconnect();
   }, [url]);
 
-  if (!url || failed || !src) {
+  if (!url || failedForUrl || !src) {
     return <MascotSprite state="idle" className={className} />;
   }
 
@@ -87,7 +85,10 @@ export function RpmHead({
         loading="lazy"
         decoding="async"
         className="size-full object-cover"
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true);
+          setFailedUrl(url);
+        }}
       />
     </span>
   );

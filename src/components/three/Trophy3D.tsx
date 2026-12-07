@@ -17,6 +17,7 @@ import { canRender3D, supportsReducedMotion } from "@/lib/perf";
    ═══════════════════════════════════════════════════════════════════════ */
 
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { stableRandom } from "@/lib/stableRandom";
 
 const CONFETTI = 100;
 
@@ -28,12 +29,14 @@ function Confetti() {
     const colors = new Float32Array(CONFETTI * 3);
     const speeds = new Float32Array(CONFETTI);
     const color = new THREE.Color();
+    // Décor déterministe : le rendu reste idempotent (cf. stableRandom).
+    const random = stableRandom("trophy:confetti");
     for (let i = 0; i < CONFETTI; i++) {
-      positions[i * 3] = (Math.random() * 2 - 1) * 2.6;
-      positions[i * 3 + 1] = 2 + Math.random() * 3;
-      positions[i * 3 + 2] = (Math.random() * 2 - 1) * 1.2;
-      speeds[i] = 0.9 + Math.random() * 1.4;
-      color.set(Math.random() < 0.3 ? OLIVE : GOLD);
+      positions[i * 3] = (random() * 2 - 1) * 2.6;
+      positions[i * 3 + 1] = 2 + random() * 3;
+      positions[i * 3 + 2] = (random() * 2 - 1) * 1.2;
+      speeds[i] = 0.9 + random() * 1.4;
+      color.set(random() < 0.3 ? OLIVE : GOLD);
       colors[i * 3] = color.r;
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
@@ -139,14 +142,15 @@ function OrbitSparkles() {
   const { geometry, material, base, phase } = useMemo(() => {
     const base = new Float32Array(COUNT * 3);
     const phase = new Float32Array(COUNT);
+    const random = stableRandom("trophy:ring");
     for (let i = 0; i < COUNT; i++) {
       const angle = (i / COUNT) * Math.PI * 2;
       // Deux couronnes : une proche du calice, une plus large et basse.
-      const radius = i % 2 === 0 ? 0.72 + Math.random() * 0.18 : 1.15 + Math.random() * 0.25;
+      const radius = i % 2 === 0 ? 0.72 + random() * 0.18 : 1.15 + random() * 0.25;
       base[i * 3] = Math.cos(angle) * radius;
-      base[i * 3 + 1] = (i % 2 === 0 ? 0.3 : -0.35) + Math.random() * 0.2;
+      base[i * 3 + 1] = (i % 2 === 0 ? 0.3 : -0.35) + random() * 0.2;
       base[i * 3 + 2] = Math.sin(angle) * radius;
-      phase[i] = Math.random() * Math.PI * 2;
+      phase[i] = random() * Math.PI * 2;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));

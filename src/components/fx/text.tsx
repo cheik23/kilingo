@@ -14,15 +14,14 @@ const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&@$§*+=/\\<>";
 export function useScramble(text: string, durationMs = 600): string {
   const [display, setDisplay] = useState(text);
   const frame = useRef(0);
+  /* Mouvement réduit : le rendu affiche le texte final directement, sans
+     setState synchrone dans l'effet (état et rendu restent cohérents). */
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setDisplay(text);
-      return;
-    }
+    if (reduced) return;
 
     const total = text.length;
     let raf = 0;
@@ -52,9 +51,9 @@ export function useScramble(text: string, durationMs = 600): string {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [text, durationMs]);
+  }, [text, durationMs, reduced]);
 
-  return display;
+  return reduced ? text : display;
 }
 
 /** Section heading with a one-shot decode/scramble reveal on mount. */

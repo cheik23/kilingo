@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { canRender3D } from "@/lib/perf";
 import { useThemeColors, type ThemeColors } from "@/hooks/useThemeColors";
+import { stableRandom } from "@/lib/stableRandom";
 
 /* ═══════════════════════════════════════════════════════════════════════
    COFFRE DE LOOT — SÉQUENCE CINÉMA (v2)
@@ -282,15 +283,17 @@ function Coins({ phaseRef }: { phaseRef: React.RefObject<number> }) {
     const velocities = new Float32Array(COINS * 3);
     const spins = new Float32Array(COINS * 3);
     const spinRates = new Float32Array(COINS * 3);
+    // Décor déterministe (cf. stableRandom) : rendu idempotent.
+    const random = stableRandom("loot:coins");
     for (let i = 0; i < COINS; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.1 + Math.random() * 2.4;
+      const angle = random() * Math.PI * 2;
+      const speed = 1.1 + random() * 2.4;
       velocities[i * 3] = Math.cos(angle) * speed;
-      velocities[i * 3 + 1] = 2.4 + Math.random() * 2.6;
+      velocities[i * 3 + 1] = 2.4 + random() * 2.6;
       velocities[i * 3 + 2] = Math.sin(angle) * speed;
-      spinRates[i * 3] = (Math.random() * 2 - 1) * 14;
-      spinRates[i * 3 + 1] = (Math.random() * 2 - 1) * 14;
-      spinRates[i * 3 + 2] = (Math.random() * 2 - 1) * 14;
+      spinRates[i * 3] = (random() * 2 - 1) * 14;
+      spinRates[i * 3 + 1] = (random() * 2 - 1) * 14;
+      spinRates[i * 3 + 2] = (random() * 2 - 1) * 14;
     }
     return { geometry, material, positions, velocities, spins, spinRates };
   }, [GOLD, GOLD_DEEP]);
@@ -407,11 +410,12 @@ function Radiance({ phaseRef }: { phaseRef: React.RefObject<number> }) {
     const count = 40;
     const geometry = new THREE.BufferGeometry();
     const base = new Float32Array(count * 3);
+    const random = stableRandom("loot:sparks");
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = 0.6 + Math.random() * 1.5;
+      const angle = random() * Math.PI * 2;
+      const radius = 0.6 + random() * 1.5;
       base[i * 3] = Math.cos(angle) * radius;
-      base[i * 3 + 1] = Math.random() * 1.6;
+      base[i * 3 + 1] = random() * 1.6;
       base[i * 3 + 2] = Math.sin(angle) * radius;
     }
     geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));

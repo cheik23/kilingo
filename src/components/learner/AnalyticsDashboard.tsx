@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
+
+import { useNow } from "@/hooks/useNow";
 import { Link } from "react-router";
 import {
   Bar,
@@ -177,9 +179,12 @@ const GOAL_LANGS = [
 
 function GoalCard({ goal, onArchive }: { goal: Goal; onArchive: (id: Id<"goals">) => void }) {
   const { name, flag } = langLabel(goal.language);
+  // Horloge partagée : le compte à rebours se met à jour sans appeler
+  // `Date.now()` pendant le rendu (rendu idempotent, mémorisable).
+  const now = useNow();
   const pct = goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : 0;
   const daysLeft = goal.deadline
-    ? Math.max(0, Math.ceil((goal.deadline - Date.now()) / 86_400_000))
+    ? Math.max(0, Math.ceil((goal.deadline - now) / 86_400_000))
     : null;
   return (
     <div className="ln-card p-4">

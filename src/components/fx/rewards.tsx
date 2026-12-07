@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { stableRandom } from "@/lib/stableRandom";
+
 /* ═══════════════════════════════════════════════════════════════════
    Micro-rewards — gold particle bursts and rolling counters.
    Transform/opacity only; particles are removed after their animation.
@@ -93,32 +95,32 @@ export function CountUp({
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [display, setDisplay] = useState(value);
-  const from = useRef(value);
+  /** Valeur réellement affichée : point de départ de la prochaine animation. */
+  const shownValue = useRef(value);
   const raf = useRef(0);
 
   useEffect(() => {
-    if (reduced || value === display) {
-      setDisplay(value);
-      return;
-    }
+    // Mouvement réduit : la valeur finale est rendue directement.
+    if (reduced) return;
+    const startValue = shownValue.current;
+    if (startValue === value) return;
     const start = performance.now();
-    const startValue = from.current;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(startValue + (value - startValue) * eased));
+      const next = t < 1 ? Math.round(startValue + (value - startValue) * eased) : value;
+      shownValue.current = next;
+      setDisplay(next);
       if (t < 1) raf.current = requestAnimationFrame(tick);
-      else from.current = value;
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, duration, reduced]);
 
   return (
     <span className={`tabular-nums ${className}`}>
       {prefix}
-      {display.toLocaleString("fr-FR")}
+      {(reduced ? value : display).toLocaleString("fr-FR")}
       {suffix}
     </span>
   );
@@ -142,16 +144,19 @@ export function Confetti({
 
   const parts = useMemo(() => {
     if (reduced) return [];
+    // Tirage DÉTERMINISTE (graine = nombre de pièces) : le rendu reste pur
+    // et la gerbe ne se réorganise pas à chaque rendu du parent.
+    const random = stableRandom(`confetti:${pieces}`);
     return Array.from({ length: pieces }, (_, i) => {
       const gold = i % 3 !== 0;
       return {
-        left: Math.random() * 100, // % de la largeur
-        delay: Math.random() * 0.5, // s
-        duration: 1.6 + Math.random() * 1.4, // s
-        drift: -60 + Math.random() * 120, // px
-        spin: 180 + Math.random() * 540, // deg
-        size: 5 + Math.random() * 6, // px
-        ratio: Math.random() > 0.5 ? 1 : 0.45, // carré ou confetti
+        left: random() * 100, // % de la largeur
+        delay: random() * 0.5, // s
+        duration: 1.6 + random() * 1.4, // s
+        drift: -60 + random() * 120, // px
+        spin: 180 + random() * 540, // deg
+        size: 5 + random() * 6, // px
+        ratio: random() > 0.5 ? 1 : 0.45, // carré ou confetti
         color: gold ? "var(--gold-primary)" : "#f7f3e8",
       };
     });
@@ -201,34 +206,32 @@ export function RollingCounter({
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [display, setDisplay] = useState(value);
-  const from = useRef(value);
+  /** Valeur réellement affichée : point de départ de la prochaine animation. */
+  const shownValue = useRef(value);
   const raf = useRef(0);
 
   useEffect(() => {
-    if (reduced || value === display) {
-      setDisplay(value);
-      return;
-    }
+    if (reduced) return;
+    const startValue = shownValue.current;
+    if (startValue === value) return;
     const start = performance.now();
-    const startValue = from.current;
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / 400);
       const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
-      setDisplay(Math.round(startValue + (value - startValue) * eased));
+      const next = t < 1 ? Math.round(startValue + (value - startValue) * eased) : value;
+      shownValue.current = next;
+      setDisplay(next);
       if (t < 1) raf.current = requestAnimationFrame(tick);
-      else from.current = value;
     };
 
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-    // `display` intentionally excluded — the animation drives it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, reduced]);
 
   return (
     <span className={`tabular-nums ${className}`}>
-      {display}
+      {reduced ? value : display}
       {suffix}
     </span>
   );

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+
+import { stableRandom } from "@/lib/stableRandom";
 
 /**
  * Cinematic "Noir & Or" ambience, mounted once at the app root:
@@ -60,27 +62,31 @@ type Ember = {
 
 function useEmbers(count = 20): Ember[] {
   return useMemo<Ember[]>(() => {
+    // Tirage DÉTERMINISTE : même décor à chaque rendu et à chaque montage.
+    // Un `Math.random()` ici rendait le rendu non idempotent (braises qui
+    // sautent à chaque re-rendu du parent, mémoire de React Compiler perdue).
+    const random = stableRandom("noir-ambience:embers");
     return Array.from({ length: count }, () => ({
-      left: `${Math.random() * 100}%`,
-      size: 2 + Math.random() * 2, // 2–4 px
-      opacity: 0.25 + Math.random() * 0.55,
-      duration: 14 + Math.random() * 18, // 14–32 s to cross the screen
-      delay: -Math.random() * 30, // negative → already mid-flight on mount
-      drift: (Math.random() - 0.5) * 120, // horizontal sway in px
+      left: `${random() * 100}%`,
+      size: 2 + random() * 2, // 2–4 px
+      opacity: 0.25 + random() * 0.55,
+      duration: 14 + random() * 18, // 14–32 s to cross the screen
+      delay: -random() * 30, // negative → already mid-flight on mount
+      drift: (random() - 0.5) * 120, // horizontal sway in px
     }));
   }, [count]);
 }
 
 export function NoirAmbience() {
-  const [enabled, setEnabled] = useState(false);
-  const embers = useEmbers(20);
-
-  // Only activate on fine pointers without reduced motion — decorative only.
-  useEffect(() => {
+  // Décision prise une fois, au montage (initialiseur paresseux) : pas de
+  // setState synchrone dans un effet, pas de premier rendu inutile.
+  const [enabled] = useState(() => {
+    if (typeof window === "undefined") return false;
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!coarse && !reduced) setEnabled(true);
-  }, []);
+    return !coarse && !reduced;
+  });
+  const embers = useEmbers(20);
 
   if (!enabled) return null;
 

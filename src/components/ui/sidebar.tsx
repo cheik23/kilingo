@@ -606,10 +606,9 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean
 }) {
-  // Random width between 50 to 90%.
-  const width = React.useMemo(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`
-  }, [])
+  // Largeur déterministe : un `Math.random()` pendant le rendu rendait le
+  // squelette différent à chaque rendu (et impossible à mémoriser).
+  const width = showIcon ? "76%" : "64%"
 
   return (
     <div

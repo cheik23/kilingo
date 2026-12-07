@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { canRender3D, supportsReducedMotion } from "@/lib/perf";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { stableRandom } from "@/lib/stableRandom";
 
 /* ═══════════════════════════════════════════════════════════════════════
    NIVEAU — SCÈNE 3D (MODULE 4)
@@ -89,14 +90,16 @@ function AscendingMotes() {
     const colors = new Float32Array(MOTES * 3);
     const speeds = new Float32Array(MOTES);
     const color = new THREE.Color();
+    // Décor déterministe (cf. stableRandom) : rendu idempotent.
+    const random = stableRandom("levelup:motes");
     for (let i = 0; i < MOTES; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = 0.4 + Math.random() * 1.5;
+      const angle = random() * Math.PI * 2;
+      const radius = 0.4 + random() * 1.5;
       positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = Math.random() * 3;
+      positions[i * 3 + 1] = random() * 3;
       positions[i * 3 + 2] = Math.sin(angle) * radius;
-      speeds[i] = 0.5 + Math.random() * 0.6;
-      color.set(Math.random() < 0.25 ? OLIVE : GOLD);
+      speeds[i] = 0.5 + random() * 0.6;
+      color.set(random() < 0.25 ? OLIVE : GOLD);
       colors[i * 3] = color.r;
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
@@ -199,24 +202,25 @@ function Confetti() {
       pos: THREE.Vector3; vel: THREE.Vector3; rot: THREE.Euler;
       rate: THREE.Vector3; color: THREE.Color; delay: number;
     }[];
+    const random = stableRandom("levelup:confetti");
     for (let i = 0; i < CONFETTI; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.2 + Math.random() * 2.2;
+      const angle = random() * Math.PI * 2;
+      const speed = 1.2 + random() * 2.2;
       items.push({
         pos: new THREE.Vector3(0, -0.4, 0),
         vel: new THREE.Vector3(
           Math.cos(angle) * speed,
-          2.2 + Math.random() * 2.4,
+          2.2 + random() * 2.4,
           Math.sin(angle) * speed,
         ),
-        rot: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+        rot: new THREE.Euler(random() * 6, random() * 6, random() * 6),
         rate: new THREE.Vector3(
-          (Math.random() * 2 - 1) * 12,
-          (Math.random() * 2 - 1) * 12,
-          (Math.random() * 2 - 1) * 12,
+          (random() * 2 - 1) * 12,
+          (random() * 2 - 1) * 12,
+          (random() * 2 - 1) * 12,
         ),
-        color: new THREE.Color(Math.random() < 0.28 ? OLIVE : GOLD),
-        delay: Math.random() * 0.35,
+        color: new THREE.Color(random() < 0.28 ? OLIVE : GOLD),
+        delay: random() * 0.35,
       });
     }
     return { geometry, material, state: items };

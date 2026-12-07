@@ -219,7 +219,13 @@ export function SearchBar() {
   const showPanel = showHistory || (showResults && (rows.length > 0 || loading));
 
   const [activeIdx, setActiveIdx] = useState(0);
-  useEffect(() => setActiveIdx(0), [queryText]);
+  /* La sélection clavier repart de zéro à chaque nouvelle saisie, sans effet
+     ni rendu supplémentaire : ajustement d'état pendant le rendu. */
+  const [activeFor, setActiveFor] = useState(queryText);
+  if (activeFor !== queryText) {
+    setActiveFor(queryText);
+    setActiveIdx(0);
+  }
 
   const pushHistory = (term: string) => {
     const next = [term, ...history.filter((h) => h !== term)].slice(

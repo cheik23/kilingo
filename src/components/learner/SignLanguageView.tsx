@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { stableShuffle } from "@/lib/stableRandom";
 import {
   AlertTriangle,
   Check,
@@ -351,17 +352,24 @@ function SignQuiz({ signs, t }: { signs: Sign[]; t: (k: string) => string }) {
     const pool = signs.filter((s) => key(s) !== answerKey);
     const sameTheme = pool.filter((s) => s.theme === answer.theme);
     const others = [...sameTheme, ...pool.filter((s) => s.theme !== answer.theme)];
-    const picked = [...others]
-      .sort(() => Math.random() - 0.5)
-      .filter((s, _i, arr) => arr.findIndex((o) => key(o) === key(s)) === _i)
-      .slice(0, 3)
-      .map((s) => s.gloss);
+    // Mélange DÉTERMINISTE (graine = signe + position) : les propositions ne
+    // se réordonnent plus à chaque rendu, et le rendu reste idempotent.
+    const seed = `${answer.id}:${index}:${signs.length}`;
+    const picked: string[] = [];
+    const taken = new Set<string>([answerKey]);
+    for (const s of stableShuffle(others, `${seed}:others`)) {
+      const gloss = key(s);
+      if (taken.has(gloss)) continue;
+      taken.add(gloss);
+      picked.push(s.gloss);
+      if (picked.length === 3) break;
+    }
     // La bonne réponse FAIT PARTIE des propositions. Elle en était
     // absente : le QCM proposait trois distracteurs et la bonne réponse
     // n'était nulle part — donc aucune réponse n'était jamais juste, et
     // le joueur ne pouvait ni gagner d'XP ni progresser.
-    const options = [answer.gloss, ...picked];
-    return { answer, options: options.sort(() => Math.random() - 0.5) };
+    const options = stableShuffle([answer.gloss, ...picked], `${seed}:options`);
+    return { answer, options };
   }, [signs, index]);
 
   if (!round) {

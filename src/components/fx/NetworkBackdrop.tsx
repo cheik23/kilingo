@@ -46,7 +46,11 @@ export function NetworkBackdrop({ className = "" }: { className?: string }) {
   const reduced = supportsReducedMotion();
 
   const [ready, setReady] = useState(false);
-  const [visible, setVisible] = useState(true);
+  // État initial lu une fois (onglet déjà en arrière-plan au montage) :
+  // l'effet ci-dessous ne fait plus que s'abonner, sans setState synchrone.
+  const [visible, setVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden,
+  );
   const hostRef = useRef<HTMLDivElement | null>(null);
 
   // 1. Chargement différé : jamais avant le premier peint.
@@ -61,7 +65,6 @@ export function NetworkBackdrop({ className = "" }: { className?: string }) {
     if (!ready) return;
     const onVisibility = () => setVisible(!document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
-    setVisible(!document.hidden);
 
     const node = hostRef.current;
     let observer: IntersectionObserver | null = null;

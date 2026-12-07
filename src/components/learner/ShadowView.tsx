@@ -364,7 +364,9 @@ export function ShadowView() {
     if (!detected) return null;
     const base = detected.adapter.resolve(detected.url);
     return { platform: detected.adapter.key, id: base.id, mode: base.mode };
-  }, [status?.sourceUrl]);
+    // `status` entier : React Compiler infère l'objet, une dépendance
+    // réduite à `status?.sourceUrl` cassait la mémorisation.
+  }, [status]);
   const ytVideoId = stored?.platform === "youtube" ? stored.id : null;
   const tiktokPostId =
     stored?.platform === "tiktok" && stored.mode === "EMBED_ALLOWED"
@@ -389,7 +391,7 @@ export function ShadowView() {
     return base.mode === "DIRECT_STREAM" && base.playableUrl
       ? base.playableUrl
       : null;
-  }, [status?.sourceUrl, status?.mediaUrl, status?.mediaType, ytVideoId, tiktokPostId, dailymotionId]);
+  }, [status, ytVideoId, tiktokPostId, dailymotionId]);
   // État de lecture TikTok (messages postMessage du lecteur officiel).
   const tt = useTikTokPlayer(tiktokPostId ?? null);
   // Familles de lecture : YouTube embed, TikTok officiel, Dailymotion
