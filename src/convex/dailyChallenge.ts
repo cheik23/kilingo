@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, mutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { applyAward, addGemsInternal, dayKey, ensureStats } from "./gamification";
+import type { Id } from "./_generated/dataModel";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const typeValidator = v.union(v.literal("quiz"), v.literal("mcq"), v.literal("listen"));
@@ -23,13 +24,13 @@ const resultValidator = v.object({
   completedAt: v.union(v.number(), v.null()),
 });
 
-type VocabularyEntry = { _id: any; expression: string; meaning: string };
+type VocabularyEntry = { _id: Id<"slangExpressions">; expression: string; meaning: string };
 type Vocabulary = { language: string; count: number; entries: VocabularyEntry[] };
 type DailyResult = {
-  _id: any;
+  _id: Id<"dailyChallenges">;
   dayKey: string;
   type: "quiz" | "mcq" | "listen";
-  payload: { slangId: any; question: string; options: string[]; answerIndex: number; language: string; expression: string };
+  payload: { slangId: Id<"slangExpressions">; question: string; options: string[]; answerIndex: number; language: string; expression: string };
   expiresAt: number;
   completedAt: number | null;
 };

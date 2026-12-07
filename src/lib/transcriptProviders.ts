@@ -1,4 +1,3 @@
-import type { TranscriptMediaInfo } from "./transcript";
 import {
   registerTranscriptProvider,
   transcriptProviders,

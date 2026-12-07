@@ -6,7 +6,10 @@ import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier/flat";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  // `dist` est un artefact de build ; `src/convex/_generated` est réécrit par
+  // la CLI Convex à chaque `convex dev` / `convex deploy` — jamais édité à la
+  // main, donc ses directives de lint n'ont pas à être maintenues ici.
+  { ignores: ["dist", "src/convex/_generated"] },
   {
     extends: [
       js.configs.recommended,
@@ -43,7 +46,12 @@ export default tseslint.config(
   // placée APRÈS le bloc général, limitée à ce fichier et à cette seule
   // règle.
   {
-    files: ["tests/fixtures/slangSeedEnrichmentTl.before-pilot.ts"],
+    files: [
+      "tests/fixtures/slangSeedEnrichmentTl.before-pilot.ts",
+      // Copie octet pour octet du même snapshot (`audit-quality-shield/lot-pilote/avant/`) :
+      // archive historique, mêmes raisons, ne doit pas être retouchée.
+      "audit-quality-shield/lot-pilote/avant/slangSeedEnrichmentTl.ts",
+    ],
     rules: { "no-useless-escape": "off" },
   },
 );

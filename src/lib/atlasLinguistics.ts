@@ -558,7 +558,7 @@ function applyFrenchAccents(surface: string): { text: string; changed: boolean }
     .split(/(\s+)/)
     .map((token) => {
       if (!token || /^\s+$/.test(token)) return token;
-      const match = /^([«"'(\[]*)([\p{L}'-]+)([.,!?;:…»"')\]]*)$/u.exec(token);
+      const match = /^([«"'([]*)([\p{L}'-]+)([.,!?;:…»"')\]]*)$/u.exec(token);
       if (!match) return token;
       const [, open, core, close] = match;
       const lower = core.toLowerCase();
@@ -577,7 +577,7 @@ function applyEnglishContractions(surface: string): { text: string; changed: boo
     .split(/(\s+)/)
     .map((token) => {
       if (!token || /^\s+$/.test(token)) return token;
-      const match = /^([«"'(\[]*)([\p{L}'-]+)([.,!?;:…»"')\]]*)$/u.exec(token);
+      const match = /^([«"'([]*)([\p{L}'-]+)([.,!?;:…»"')\]]*)$/u.exec(token);
       if (!match) return token;
       const [, open, core, close] = match;
       const lower = core.toLowerCase();

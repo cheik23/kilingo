@@ -1,9 +1,8 @@
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   BookOpen,
-  ExternalLink,
   Headphones,
   Loader2,
   Pause,
@@ -198,7 +197,6 @@ export function BooksTab({
   const searchOl = useAction(api.mediaHub3.openLibrarySearch);
   const searchGb = useAction(api.mediaHub3.gutenbergSearch);
   const fetchText = useAction(api.mediaHub3.gutenbergText);
-  const gbEmbed = useAction(api.mediaHub3.googleBooksEmbed);
   const searchGoogleBooks = useAction(api.connectors.googleBooksCatalog.googleBooksSearch);
   const createMedia = useMutation(api.media.createHubMedia);
   const analyzeSegments = useAction(api.mediaHub2.analyzeHubSegments);

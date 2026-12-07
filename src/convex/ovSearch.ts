@@ -1,5 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type { GenericActionCtx } from "convex/server";
+import type { DataModel } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v, type Infer } from "convex/values";
@@ -19,10 +20,8 @@ import { feedHits } from "./connectors/rss";
 import { seriesEpisodes as tvmazeEpisodes } from "./connectors/tvmaze";
 import {
   freshnessScore,
-  playability,
   type ConnectorSpec,
   type RawHit,
-  type SearchOpts,
   type SortKey,
 } from "./connectors/types";
 
@@ -289,7 +288,7 @@ function cacheKeyFor(mode: "search" | "browse", query: string, kinds: string, re
   return `${mode}|${query.toLowerCase()}|${kinds}|${rest}`;
 }
 
-async function readCache(ctx: GenericActionCtx<any>, cacheKey: string): Promise<unknown[] | null> {
+async function readCache(ctx: GenericActionCtx<DataModel>, cacheKey: string): Promise<unknown[] | null> {
   const cached = await ctx.runQuery(internal.ovSearch.cacheGet, { cacheKey });
   if (!cached) return null;
   try {
@@ -299,7 +298,7 @@ async function readCache(ctx: GenericActionCtx<any>, cacheKey: string): Promise<
   }
 }
 
-async function writeCache(ctx: GenericActionCtx<any>, cacheKey: string, hits: readonly unknown[]): Promise<void> {
+async function writeCache(ctx: GenericActionCtx<DataModel>, cacheKey: string, hits: readonly unknown[]): Promise<void> {
   try {
     let payload = "";
     for (const hit of hits) {
@@ -406,7 +405,7 @@ export const searchUniversal = action({
       `${args.sort ?? "relevant"}|${args.lang ?? ""}|${args.country ?? ""}|${args.newerThan ?? ""}`,
     );
     const cached = args.cache === false ? null : ((await readCache(ctx, cacheKey)) as ContentDraft[] | null);
-    let failures: { source: string; error: string }[] = [];
+    const failures: { source: string; error: string }[] = [];
     let groups: ContentDraft[][] = [];
     let totalRaw = 0;
     if (cached?.length) {
@@ -515,7 +514,7 @@ export const browseLive = action({
       `${sort}|${args.country ?? ""}|${args.lang ?? ""}|${args.newerThan ?? ""}`,
     );
     const cached = args.cache === false ? null : ((await readCache(ctx, cacheKey)) as ContentDraft[] | null);
-    let failures: { source: string; error: string }[] = [];
+    const failures: { source: string; error: string }[] = [];
     let groups: ContentDraft[][] = [];
     let sources: string[] = [];
     if (cached?.length) {
@@ -692,13 +691,6 @@ export const facets = query({
 });
 
 /* ── Expansion : épisodes d'une série, d'un podcast, d'un flux ──────── */
-
-const feedMetaValidator = v.object({
-  title: v.optional(v.string()),
-  author: v.optional(v.string()),
-  image: v.optional(v.string()),
-  description: v.optional(v.string()),
-});
 
 /** Épisodes d'une série (TVmaze) — la fiche reste interne. */
 export const listSeriesEpisodes = action({

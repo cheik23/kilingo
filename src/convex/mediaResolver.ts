@@ -490,7 +490,7 @@ const DIRECT_MEDIA_EXT =
 const direct: PlatformAdapter = {
   key: "direct",
   label: PLATFORM_LABELS.direct,
-  canHandle: (_h) => false, // reconnu par l'extension, pas le hostname — voir detectPlatform
+  canHandle: () => false, // reconnu par l'extension, pas le hostname — voir detectPlatform
   normalize: (u) => u.toString(),
   resolve: (u) => {
     const ext = u.pathname.match(DIRECT_MEDIA_EXT)?.[1]?.toLowerCase();
@@ -558,7 +558,7 @@ export function normalizeUrl(raw: string): URL | null {
   // n'est PAS http(s) (file:, ftp:, javascript:, data:…) est rejetée
   // immédiatement — sans ce garde, « file:///etc/passwd » était re-parse
   // en pseudo-https (host « file ») au lieu d'être refusée.
-  if (/^[a-z][a-z0-9+.\-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
     return null;
   }
   try {

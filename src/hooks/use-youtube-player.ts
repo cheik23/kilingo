@@ -244,7 +244,8 @@ export function useYouTubePlayer(
               playingCbRef.current?.(isPlaying);
               // Recale l'UI sur le temps réel à chaque changement d'état
               // (pause, reprise, fin, mise en mémoire).
-              playerRef.current && callbackRef.current?.(playerRef.current.getCurrentTime());
+              const currentTime = playerRef.current?.getCurrentTime();
+              if (currentTime !== undefined) callbackRef.current?.(currentTime);
               const duration = playerRef.current?.getDuration() ?? 0;
               if (duration > 0) durationCbRef.current?.(duration);
               if (

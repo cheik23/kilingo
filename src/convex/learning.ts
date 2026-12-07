@@ -62,56 +62,6 @@ const ratingValidator = v.union(
   v.literal("easy"),
 );
 
-/** Shape of a joined slang row (public fields only, never leaks rows). */
-const slangPublicValidator = v.object({
-  _id: v.id("slangExpressions"),
-  _creationTime: v.number(),
-  // Table union includes "fr" (translation-target rows are filtered before
-  // the join, but the static type must match the table).
-  language: v.union(
-    v.literal("en"),
-    v.literal("zh"),
-    v.literal("es"),
-    v.literal("ar"),
-    v.literal("ru"),
-    v.literal("fr"),
-  ),
-  expression: v.string(),
-  literal: v.optional(v.string()),
-  meaning: v.string(),
-  context: v.string(),
-  register: v.string(),
-  region: v.string(),
-  popularity: v.number(),
-  mediaRefs: v.optional(v.array(v.string())),
-  // Fiche à faire relire par un natif — recopiée depuis slangExpressions pour
-  // que la file de révision puisse porter le même avertissement que la
-  // Découverte. Absente (undefined) pour tout le contenu déjà validé.
-  validated: v.optional(v.boolean()),
-  // Contenu adulte — même recopie, même raison : la révision doit pouvoir
-  // prévenir l'apprenant qui retombe sur « goonen ».
-  isAdult: v.optional(v.boolean()),
-});
-
-/** Card fields exposed to the client. */
-const srsCardValidator = v.object({
-  _id: v.id("srsCards"),
-  _creationTime: v.number(),
-  language: languageValidator,
-  slangId: v.id("slangExpressions"),
-  easeFactor: v.number(),
-  intervalDays: v.number(),
-  repetitions: v.number(),
-  nextReview: v.number(),
-  lastReview: v.optional(v.number()),
-  createdAt: v.number(),
-  status: v.optional(v.string()),
-  due: v.optional(v.union(v.number(), v.null())),
-  consecutiveFails: v.optional(v.number()),
-  lastRating: v.optional(v.union(v.string(), v.null())),
-  firstSeenAt: v.optional(v.number()),
-});
-
 /* ═══════════════════════════════════════════════════════════════════════
    MODULE A — PLAFOND DE LANGUES ACTIVES
 

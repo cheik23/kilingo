@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
-import { LANGUAGES, levelFromXp } from "@/convex/languages";
+import { LANGUAGES } from "@/convex/languages";
 import type { LanguageCode } from "@/convex/languages";
 import { useAuth } from "@/hooks/use-auth";
 import { LibraryView } from "@/components/openverse/views";
@@ -68,7 +68,6 @@ function ProfileStrip({ onCustomize }: { onCustomize: () => void }) {
   const { lang, t } = useI18n();
   const overview = useQuery(api.stats.overview);
   const myLanguages = useQuery(api.learning.myLanguages);
-  const favorites = useQuery(api.favorites.mySlangFavorites, {});
   const customization = useQuery(api.customization.getMyCustomization, { lang });
   const achievements = useQuery(api.achievements.getMyAchievements, { lang });
   const gamification = useQuery(api.gamification.getUserStats);
@@ -85,7 +84,6 @@ function ProfileStrip({ onCustomize }: { onCustomize: () => void }) {
   // section « Forge ton look », plus bas.
 
   const focus = (myLanguages?.activeFocus ?? []) as LanguageCode[];
-  const initials = (user?.name ?? user?.email ?? "LN").trim().charAt(0).toUpperCase();
 
   const chips = focus
     .map((code) => LANGUAGES.find((l) => l.code === code))

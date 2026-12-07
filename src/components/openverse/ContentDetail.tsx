@@ -100,15 +100,6 @@ function ReadableMatch({ content }: { content: Content }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3 border-b border-white/5 py-2 last:border-0">
-      <span className="w-36 shrink-0 font-mono text-[0.625rem] uppercase tracking-widest text-ink-3">{label}</span>
-      <span className="min-w-0 flex-1 text-sm text-ink-2">{children}</span>
-    </div>
-  );
-}
-
 export function ContentDetail({
   content,
   onClose,

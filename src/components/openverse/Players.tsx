@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BookmarkPlus,
@@ -15,7 +15,6 @@ import {
   VolumeX,
 } from "lucide-react";
 import {
-  KIND_META,
   decisionOf,
   fmtClock,
   proxied,
@@ -203,7 +202,6 @@ export function VideoPlayer({
   return (
     <div ref={shell} className="overflow-hidden rounded-2xl border border-white/10 bg-black">
       <div className="relative aspect-video bg-black">
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
           ref={ref}
           src={src}
@@ -309,8 +307,6 @@ export function AudioPlayer({
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
   const [showLyrics, setShowLyrics] = useState(true);
-  const cue = useCue(segments, time);
-
   // Même raison que pour la vidéo : lecture directe, sans proxy.
   const src = content.streamUrl ?? content.previewUrl;
   const translated = useMemo(() => {

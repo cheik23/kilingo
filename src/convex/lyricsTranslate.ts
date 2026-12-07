@@ -15,8 +15,6 @@ import { internal } from "./_generated/api";
    d'exception.
    ═══════════════════════════════════════════════════════════════════════ */
 
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Traduit les lignes de paroles dans la langue UI courante.
  * `lyricsId` : identité stable du titre (URL officielle ou artiste+titre)

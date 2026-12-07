@@ -183,7 +183,7 @@ export function Rayon({
 }) {
   const [sort, setSort] = useState<SortKey>("new");
   const [newOnly, setNewOnly] = useState(false);
-  const [country, setCountry] = useState("");
+  const [country] = useState("");
   const [lang, setLang] = useState(language ?? "");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Content[]>([]);
@@ -222,7 +222,6 @@ export function Rayon({
     sort: sort === "new" ? "new" : "popular",
     newerThan,
   });
-  const facets = useQuery(api.ovSearch.facets);
   const favorites = useQuery(api.ovLibrary.favoriteKeys);
   const toggleFavorite = useMutation(api.ovLibrary.toggleFavorite);
 

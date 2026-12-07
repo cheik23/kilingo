@@ -83,25 +83,6 @@ type ScenarioView = {
   objectives: string[];
 };
 
-type ConversationView = {
-  _id: string;
-  characterId: string;
-  scenarioId: string;
-  language: string;
-  messages: {
-    role: "user" | "assistant";
-    content: string;
-    timestamp: number;
-    corrections?: { wrong: string; right: string; note?: string }[];
-  }[];
-  objectives: { expression: string; done: boolean }[];
-  freeMode: boolean;
-  expressionsUsed: string[];
-  xpEarned: number;
-  status: string;
-  qualityAvg: number;
-};
-
 type EndResult = {
   objectivesDone: number;
   objectivesTotal: number;

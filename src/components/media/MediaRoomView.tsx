@@ -216,7 +216,7 @@ function MediaPlayer({
   playerRef: React.RefObject<HTMLAudioElement | null>;
 }) {
   const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress] = useState(0);
   const [broken, setBroken] = useState(false);
   // A4 — previewUrl validée avant toute affectation au DOM (<audio> avec une
   // src vide déclenche « no supported source » = dialogue Runtime error).
@@ -294,26 +294,6 @@ function MediaPlayer({
 }
 
 /* ── Panneau de contenu (droite) ───────────────────────────────────── */
-
-type MediaStatus = {
-  _id: string;
-  title: string;
-  language: string;
-  status: string;
-  error?: string;
-  translationProgress?: number;
-  translationFailed?: boolean;
-  segmentCount?: number;
-  subtitles: Array<{
-    id: number;
-    start: number;
-    end: number;
-    originalText: string;
-    translatedText: string;
-    isSlang: boolean;
-  }>;
-  slangDetected: Array<{ expression: string; meaning: string; context?: string }>;
-};
 
 const ROOM_TABS = [
   { key: "transcript", labelKey: "media.tabTranscript" },
@@ -497,7 +477,7 @@ export function MediaRoomView({
   );
 
   // Job de transcription longue : progression live (doneChunks/totalChunks).
-  const { t, lang: uiLang } = useI18n();
+  const { t } = useI18n();
   const job = useQuery(
     api.mediaJobs.get,
     media.jobId ? { id: media.jobId as never } : "skip",
@@ -679,11 +659,6 @@ export function MediaRoomView({
   const [lyricsTr, setLyricsTr] = useState<string[] | null>(null);
   const [lyricsTrLoading, setLyricsTrLoading] = useState(false);
   const [lyricsTrFailed, setLyricsTrFailed] = useState(false);
-  const lyricsId =
-    lyrics?.ok
-      ? (lyrics.url ??
-        `${lyrics.artist}|${lyrics.title}`.toLowerCase().trim())
-      : null;
   const lyricsHasText =
     lyrics?.ok && (lyrics.segments?.length ?? 0) > 0
       ? true

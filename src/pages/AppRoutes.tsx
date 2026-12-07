@@ -9,7 +9,6 @@ import { MySpaceView } from "@/components/learner/MySpaceView";
 import { AdminView } from "@/components/openverse/AdminView";
 import { ContentDetail } from "@/components/openverse/ContentDetail";
 import { OpenVerseApp } from "@/components/openverse/OpenVerseApp";
-import { Rayon } from "@/components/openverse/Rayon";
 import {
   LibraryView,
   SettingsView,

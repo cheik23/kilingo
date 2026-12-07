@@ -299,15 +299,6 @@ export const submitGuess = mutation({
   returns: guessResultValidator,
 });
 
-type InferGuess = {
-  correct: boolean;
-  gloss: string;
-  xpGained: number;
-  newLevel: number;
-  totalXP: number;
-  currentStreak: number;
-};
-
 /** Marque un signe comme vu sansバーの réponse (fiche ouverte, pas le quiz). */
 export const markSeen = mutation({
   args: { signId: v.string() },

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { AlertTriangle, Compass, Heart, History, Loader2, Settings2, Sparkles } from "lucide-react";
 import { MediaCard } from "./MediaCard";
 import { Rayon } from "./Rayon";
 import { FavoritesInlinePlayer } from "./FavoritesInlinePlayer";
-import { friendlyError } from "@/lib/utils";
 import { soundEngine } from "@/lib/soundEngine";
 import { useThemeMode, type ThemeMode } from "@/hooks/useThemeMode";
 import { Volume2 } from "lucide-react";
@@ -17,14 +16,9 @@ import { InterfaceLanguageSettings } from "@/components/learner/InterfaceLanguag
 import {
   KIND_META,
   LANGS,
-  decisionOf,
-  download,
   fmtDuration,
   fromLibraryRow,
   langLabel,
-  slug,
-  toSrt,
-  toVtt,
   type Content,
   type Kind,
 } from "@/openverse/model";

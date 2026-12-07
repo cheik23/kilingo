@@ -26,7 +26,6 @@ import {
   Mic,
   Moon,
   Music2,
-  Newspaper,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -241,7 +240,7 @@ function NavList({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-function Brand({ compact = false }: { compact?: boolean }) {
+function Brand() {
   return <BrandLink to="/app" size="sm" />;
 }
 
@@ -504,7 +503,7 @@ function AppShellInner() {
           {/* Marque masquée sous 350 px : à cette largeur, le son et les
               trois contrôles de compte doivent rester accessibles. */}
           <div className="hidden min-[350px]:block lg:hidden">
-            <Brand compact />
+            <Brand />
           </div>
           <span className="hidden font-display text-lg font-semibold lg:block">
             <span className="text-ink-3">—</span>{" "}

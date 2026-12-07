@@ -101,7 +101,7 @@ function Shards() {
 
 function ColdBreath() {
   const points = useRef<THREE.Points>(null);
-  const { geometry, material, base, speeds } = useMemo(() => {
+  const { geometry, material, speeds } = useMemo(() => {
     const base = new Float32Array(BREATH * 3);
     const speeds = new Float32Array(BREATH);
     for (let i = 0; i < BREATH; i++) {

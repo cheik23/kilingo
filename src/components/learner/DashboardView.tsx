@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   BookOpen,
@@ -37,10 +37,6 @@ const ROMAN = [
 ];
 
 const GOALS = [5, 10, 20, 30] as const;
-
-function pct(n: number): string {
-  return `${Math.round(n * 100)} %`;
-}
 
 function frDate(iso: string): string {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -711,7 +707,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: string) => vo
   const badges = useQuery(api.stats.achievements);
   const actions = useQuery(api.stats.nextActions);
   const setDailyGoal = useMutation(api.users.setDailyGoal);
-  const [selectedLang, setSelectedLang] = useState<string | null>(null);
+  const [selectedLang] = useState<string | null>(null);
 
   return (
     <div className="space-y-5">

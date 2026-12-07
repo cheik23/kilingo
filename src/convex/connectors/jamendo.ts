@@ -1,4 +1,4 @@
-import { getJson, num, toEpoch, type ConnectorSpec, type RawHit, type SearchOpts } from "./types";
+import { getJson, num, toEpoch, type ConnectorSpec, type RawHit } from "./types";
 import { licenseByCode } from "../ovRights";
 import { envValue } from "../ovEnv";
 

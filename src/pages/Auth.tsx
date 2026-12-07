@@ -122,7 +122,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           .catch(() => undefined);
       }
       navigate(redirect);
-    } catch (err) {
+    } catch {
       console.error("Guest login failed");
       setError(copy.guestFailed);
     } finally {

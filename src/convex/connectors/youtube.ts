@@ -1,5 +1,5 @@
 import { envValue } from "../ovEnv";
-import { getJson, toEpoch, type ConnectorSpec, type RawHit, type SearchOpts } from "./types";
+import { getJson, toEpoch, type ConnectorSpec, type RawHit } from "./types";
 
 /* ═══════════════════════════════════════════════════════════════════════
    YOUTUBE — deux portes d'entrée, UNE seule façon de regarder
@@ -362,7 +362,7 @@ export const youtube: ConnectorSpec = {
     }
     return out;
   },
-  detail: async (externalId: string, _opts?: SearchOpts) => {
+  detail: async (externalId: string) => {
     const items = await videosById([externalId]);
     return items[0] ? toHit(items[0]) : null;
   },

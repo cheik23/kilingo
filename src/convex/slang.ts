@@ -42,7 +42,7 @@ try {
       }
     }
   }
-} catch (_) { /* import.meta non supporté par ce runtime — silently skip */ }
+} catch { /* import.meta non supporté par ce runtime — silently skip */ }
 const ALL_LANGS: readonly AnyLang[] = [...LANGUAGE_CODES, "fr" as const].filter(
   (code) => SEEDED_LANGS.has(code),
 );
@@ -687,7 +687,11 @@ export const list = query({
 
 /** Liste publique : les colonnes indexées internes restent en base. */
 function stripInternal<T extends Doc<typeof entryTable>>(row: T) {
-  const { normExpr: _normExpr, regionKey: _regionKey, ...pub } = row;
+  // Copie puis retrait des colonnes internes : elles ne doivent jamais
+  // sortir de la base, et leurs valeurs ne sont lues nulle part ici.
+  const pub = { ...row };
+  Reflect.deleteProperty(pub, "normExpr");
+  Reflect.deleteProperty(pub, "regionKey");
   return pub as Omit<T, "normExpr" | "regionKey">;
 }
 

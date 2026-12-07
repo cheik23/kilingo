@@ -6,7 +6,6 @@ import {
   registerKey,
   levelFromXp,
   levelProgress,
-  type LanguageCode,
 } from "@/convex/languages";
 import {
   Radar,

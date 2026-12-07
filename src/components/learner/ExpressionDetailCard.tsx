@@ -166,8 +166,6 @@ export function ExpressionDetailCard({
   context,
   className,
 }: SlangFields & { className?: string }) {
-  const culture = getSlangCulture(language, expression);
-
   return (
     <section className={cn("ln-card p-4 sm:p-5", className)}>
       {/* 1 · Expression + écoute */}

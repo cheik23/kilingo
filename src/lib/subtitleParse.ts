@@ -41,9 +41,6 @@ export class SubtitleParseError extends Error {
 const MAX_CHARS = 2_000_000; // ~2 Mo de texte
 const MAX_SEGMENTS = 5_000;
 
-/** HH:MM:SS,mmm | HH:MM:SS.mmm | MM:SS.mmm | M:SS.mmm — virgule OU point. */
-const TS_PATTERN =
-  /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?/g;
 const ARROW_PATTERN = new RegExp(
   String.raw`(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?`,
 );

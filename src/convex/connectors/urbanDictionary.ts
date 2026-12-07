@@ -18,7 +18,6 @@ import { internal } from "../_generated/api";
    definitions"). Le payload renvoie thumbsUp = null dans ce cas.
    ═══════════════════════════════════════════════════════════════════════ */
 
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MIN_THUMBS_UP = 10;
 const FETCH_TIMEOUT_MS = 8_000;
 

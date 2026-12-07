@@ -6,24 +6,19 @@ import { formatTimestamp } from "@/convex/subtitles";
 import { auditTimeline, buildTimeline } from "@/lib/subtitleTimeline";
 import { toast } from "sonner";
 import { cn, friendlyError } from "@/lib/utils";
-import { displayContext } from "@/lib/pedagogicalContext";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BookOpen,
-  Brain,
   Check,
   Clapperboard,
   FileText,
   FileVideo,
   FlaskConical,
-  Heart,
   Layers,
   Link2,
   Loader2,
   Lock,
   Mic,
   Languages,
-  ExternalLink,
   ScanSearch,
   TriangleAlert,
   Upload,
@@ -45,7 +40,7 @@ import { PremiumUpsell } from "./PremiumUpsell";
 import { ShadowQuotaBadge } from "./ShadowQuotaBadge";
 
 /** Message unique quand la cible choisie est la langue du média himself. */
-import { UrlInput, parseVideoUrl, type ParsedVideo } from "./UrlInput";
+import { UrlInput, type ParsedVideo } from "./UrlInput";
 import {
   detectPlatform,
   PLATFORM_LABELS as RESOLVER_LABELS,
@@ -56,7 +51,6 @@ import { TikTokEmbed } from "./TikTokEmbed";
 import { DailymotionEmbed } from "./DailymotionEmbed";
 import { useTikTokPlayer, type TTControls } from "@/hooks/use-tiktok-player";
 import {
-  describeTranscriptStatus,
   resolveTranscript,
   type TranscriptResult,
 } from "@/lib/transcript";
@@ -64,8 +58,6 @@ import { registerBuiltinTranscriptProviders } from "@/lib/transcriptProviders";
 import { SubtitlePanel } from "./SubtitlePanel";
 import { ShadowTranscript } from "./ShadowTranscript";
 import { ShadowExpressions } from "./ShadowExpressions";
-import { PronunciationCheck } from "./PronunciationCheck";
-import { ExpressionDetailCard } from "./ExpressionDetailCard";
 import {
   SubtitleImportPanel,
   type SubtitleImportMeta,
@@ -115,9 +107,7 @@ type ActiveKind = "youtube" | "tiktok" | "dailymotion" | "file" | "text";
 
 export function ShadowView() {
   const myLanguages = useQuery(api.learning.myLanguages, {});
-  const addToSrs = useMutation(api.learning.addToSrs);
   const recordSession = useMutation(api.learning.recordSession);
-  const recordActivity = useMutation(api.achievements.recordActivity);
   const checkAchievements = useAction(api.achievements.checkAchievements);
   const createUploadUrl = useMutation(api.media.createUploadUrl);
   const createMedia = useMutation(api.media.createMedia);
@@ -427,9 +417,7 @@ export function ShadowView() {
   // La résolution suit la priorité §7 (captions natives → captions →
   // externe → ASR → UNAVAILABLE honnête). Aucun lien de dépendance avec le
   // player : un média peut être lisible sans transcript et réciproquement.
-  const [ttTranscript, setTtTranscript] = useState<TranscriptResult | null>(
-    null,
-  );
+  const [, setTtTranscript] = useState<TranscriptResult | null>(null);
   useEffect(() => {
     registerBuiltinTranscriptProviders();
     if (activeKind !== "tiktok" || !stored?.id) {

@@ -9,7 +9,7 @@ const seedFiles = fs.readdirSync(srcDir).filter(f => /^slangSeed.*\.ts$/.test(f)
   const byLang = {};
   for (const file of seedFiles) {
     const modPath = path.join(srcDir, file).split(path.sep).join('/');
-    const mod = await import('file:///' + modPath.replace(/\\/g, '/').replace(/^//, ''));
+    const mod = await import('file:///' + modPath.replace(/\\/g, '/').replace(/^\//, ''));
     for (const k of Object.keys(mod)) {
       if (k.startsWith('SLANG_SEED')) {
         const arr = mod[k];

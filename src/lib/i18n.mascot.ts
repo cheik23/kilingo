@@ -21,10 +21,6 @@ export type MascotStateKey =
   | "think";
 
 /** [idle, celebrate, nag, sleep, dance, wave, think, greet1, greet2, greet3, tap] */
-type MascotVoices = Record<
-  MascotStateKey | "greet1" | "greet2" | "greet3" | "tap",
-  string
->;
 type MascotLang = Record<
   | MascotStateKey
   | "greet1"

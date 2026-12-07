@@ -38,7 +38,7 @@ export function TikTokEmbed({
   className?: string;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const [ready, setReady] = useState(false);
+  const [, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Derniers callbacks sans re-créer les listeners à chaque rendu.

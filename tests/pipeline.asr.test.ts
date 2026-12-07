@@ -203,7 +203,10 @@ describe("MISSION 8 — pipeline complet AUDIO → TEXT → WORDS → TRANSLATIO
     400_000,
   );
 
-  test.skipIf(!hasLibreTranslate)(
+  // Ce contrat est pur : il n'importe que `fuseSubtitles` et un transcript
+  // littéral. Il n'appelle ni le worker ASR ni LibreTranslate — la garde
+  // `!hasLibreTranslate` qui le sautait était donc sans objet.
+  test(
     "contrat pur : fuseSubtitles porte les mots du moteur SANS les fabriquer",
     async () => {
       const { fuseSubtitles } = await import("../src/convex/subtitles.ts");

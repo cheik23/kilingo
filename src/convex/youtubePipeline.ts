@@ -222,7 +222,6 @@ async function translateViaLibre(
   texts: string[],
   source: string,
   target: string,
-  onProgress?: (done: number) => void,
 ): Promise<string[] | null> {
   if (source === target) return texts;
   if (LIBRE_COMMUNITY_INSTANCES.length === 0) return null;
@@ -362,12 +361,7 @@ async function translatePipeline(
   }
 
   // 3. LibreTranslate — free and open source (community instances).
-  const libre = await translateViaLibre(
-    originals,
-    source,
-    target,
-    (done) => reportProgress?.(Math.round((done / originals.length) * 100)),
-  );
+  const libre = await translateViaLibre(originals, source, target);
   if (libre) {
     echo = await countEchoes(libre, originals);
     if (echo < originals.length) {
@@ -688,7 +682,6 @@ export async function runSharedPipeline(ctx: ActionCtx, input: PipelineInput) {
   // 1. Translation cascade. Serveur local Argos/LibreTranslate d'abord
   // (open source, auto-hébergé), puis cascade gratuite existante — rien ne
   // change pour un déploiement sans worker.
-  const localTranslate = selectLocalTranslateUrl(process.env);
   // Paire réellement utilisée — jamais source === cible (voir distinctTarget).
   const pair = distinctTarget(
     input.sourceLangOverride ?? input.language,

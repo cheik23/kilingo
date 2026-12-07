@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalAction, internalMutation, internalQuery } from "../_generated/server";
+import { action, internalMutation, internalQuery, type ActionCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { getLrclibById, searchLrclib, type LrclibHit } from "./lrclibLyrics";
 
@@ -157,7 +157,10 @@ export const lyricsCachePut = internalMutation({
   },
 });
 
-async function readCache(ctx: { runQuery: Function }, cacheKey: string): Promise<GeniusHit[] | null> {
+/** Contexte des helpers de cache : toujours une action Convex. */
+type CacheCtx = Pick<ActionCtx, "runQuery" | "runMutation">;
+
+async function readCache(ctx: CacheCtx, cacheKey: string): Promise<GeniusHit[] | null> {
   try {
     const raw = await ctx.runQuery(
       internal.connectors.geniusLyrics.lyricsCacheGet,
@@ -183,7 +186,7 @@ function cacheableHit(hit: GeniusHit): GeniusHit {
   };
 }
 
-async function writeCache(ctx: { runMutation: Function }, cacheKey: string, hits: GeniusHit[]): Promise<void> {
+async function writeCache(ctx: CacheCtx, cacheKey: string, hits: GeniusHit[]): Promise<void> {
   try {
     let payload = "";
     for (const hit of hits.map(cacheableHit)) {
@@ -224,7 +227,7 @@ export type LyricsQueryOpts = { trackName?: string; artistName?: string };
 
 /** Recherche lrclib mise en cache 24 h (métadonnées seulement). */
 export async function searchLrclibHits(
-  ctx: { runQuery: Function; runMutation: Function },
+  ctx: CacheCtx,
   q: string,
   opts?: LyricsQueryOpts,
 ): Promise<GeniusHit[]> {
@@ -245,7 +248,7 @@ export async function searchLrclibHits(
  * API officielle (GENIUS_KEY) en repli. null ⇒ rien trouvé / non configuré.
  */
 export async function searchGenius(
-  ctx: { runQuery: Function; runMutation: Function },
+  ctx: CacheCtx,
   q: string,
   opts?: LyricsQueryOpts,
 ): Promise<GeniusHit[] | null> {
@@ -381,7 +384,7 @@ function extractSongMeta(data: unknown): SongMeta | undefined {
  * API officielle Genius en repli (métadonnées + lien, le texte n'y est pas
  * exposé).
  */
-export async function fetchLyricsById(ctx: { runQuery: Function; runMutation: Function }, id: number): Promise<GeniusHit | null> {
+export async function fetchLyricsById(ctx: CacheCtx, id: number): Promise<GeniusHit | null> {
   const cacheKey = `genius|song|${id}`;
   const cached = await readCache(ctx, cacheKey);
   if (cached && cached[0]) return cached[0];

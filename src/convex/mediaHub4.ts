@@ -1,7 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import { action } from "./_generated/server";
+import { action, type ActionCtx } from "./_generated/server";
 import { api } from "./_generated/api";
 import { runSharedPipeline, transcribeAudio } from "./youtubePipeline";
 import { assertAudioSourceUrl, fetchAudioSource } from "./mediaUrlPolicy";
@@ -222,6 +222,9 @@ function candidateFrom(chosen: GeniusHit, hit: GeniusHit): LyricsCandidate {
   };
 }
 
+/** Contexte des helpers de paroles : toujours une action Convex. */
+type CacheCtx = Pick<ActionCtx, "runQuery" | "runMutation">;
+
 /**
  * Candidats classés, essayés dans l'ordre jusqu'au premier qui fournit du
  * texte : plusieurs titres homonymes (reprises, autres artistes, remixes)
@@ -230,7 +233,7 @@ function candidateFrom(chosen: GeniusHit, hit: GeniusHit): LyricsCandidate {
  * « lien seulement » quand aucune version n'expose de paroles.
  */
 async function lyricsFromHits(
-  ctx: { runQuery: Function; runMutation: Function },
+  ctx: CacheCtx,
   hits: GeniusHit[] | null,
   title: string,
   artist: string,
@@ -259,7 +262,7 @@ async function lyricsFromHits(
  * et le meilleur lien disponible quand aucun texte n'existe.
  */
 async function lyricsRemote(
-  ctx: { runQuery: Function; runMutation: Function },
+  ctx: CacheCtx,
   args: { title: string; artist?: string; query?: string; durationSec?: number },
 ): Promise<LyricsResult> {
   const query =
@@ -340,14 +343,13 @@ export const analyzeTrack = action({
     // ── Bonus paroles (connecteur Genius, silencieux si clé absente) ─
     let geniusLyrics: string | undefined;
     let geniusAnnotations: number | undefined;
-    let geniusUrl: string | undefined;
     let geniusSegments: { start: number; text: string }[] | undefined;
     const bonus = await lyricsRemote(ctx, {
       title: args.trackName,
       artist: args.artistName,
       durationSec: args.durationSec,
     });
-    geniusUrl = bonus.url;
+    const geniusUrl = bonus.url;
     if (bonus.ok) {
       geniusLyrics = bonus.text;
       geniusAnnotations = bonus.segments?.length;

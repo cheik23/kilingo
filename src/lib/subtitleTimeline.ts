@@ -140,7 +140,7 @@ export function buildTimeline<T extends TimelineInput>(
   for (const raw of valid) {
     const prev = segments[segments.length - 1];
     let effectiveEnd = raw.end;
-    let endAdjusted = false;
+    const endAdjusted = false;
 
     if (prev && raw.start < prev.effectiveEnd) {
       const overlap = prev.effectiveEnd - raw.start;

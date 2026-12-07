@@ -11,7 +11,6 @@ import {
   applyAward,
   applyBadgeGems,
   grantLootBox,
-  levelFromTotalXp,
 } from "./gamification";
 import { ensureCharactersFor } from "./aiCharacters";
 import { ensureScenariosFor } from "./aiScenarios";

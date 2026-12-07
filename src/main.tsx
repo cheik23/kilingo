@@ -6,7 +6,6 @@ import { LenisProvider } from "@/components/LenisProvider";
 import { AppShell } from "@/components/learner/AppShell";
 import { DiscoverView } from "@/components/learner/DiscoverView";
 import { MemoryView } from "@/components/learner/MemoryView";
-import { ReviewView } from "@/components/learner/ReviewView";
 import { ShadowView } from "@/components/learner/ShadowView";
 import { SleepView } from "@/components/learner/SleepView";
 import {
@@ -79,7 +78,7 @@ const SignLanguageView = lazyWithRetry(
 const SignCreditsView = lazyWithRetry(
   () => import("@/components/learner/SignCreditsView").then((m) => ({ default: m.SignCreditsView })),
 );
-const Landing = lazyWithRetry(() => import("./pages/Landing.tsx").then((m: any) => ({ default: m.default })));
+const Landing = lazyWithRetry(() => import("./pages/Landing.tsx").then((m) => ({ default: m.default })));
 const AuthPage = lazyWithRetry(() => import("./pages/Auth.tsx"));
 const Dashboard = lazyWithRetry(() => import("./pages/Dashboard.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));

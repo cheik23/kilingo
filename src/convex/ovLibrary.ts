@@ -1,8 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
-import { contentKindValidator } from "./ovRights";
-import { contentDraftValidator, makeDraft } from "./ovSearch";
+import { makeDraft } from "./ovSearch";
 import { sleepPlaylist as fetchSleepPlaylist } from "./connectors/sleepAudio";
 
 /* ═══════════════════════════════════════════════════════════════════════

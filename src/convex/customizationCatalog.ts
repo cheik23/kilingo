@@ -68,7 +68,7 @@ function makeItem(
   return { itemId, type, name, description, rarity, priceGems, achievementId, previewUrl, nameTranslations, descriptionTranslations };
 }
 
-function svgBackground(id: number, colors: string[], pattern = "noir"): string {
+function svgBackground(id: number, colors: string[]): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[1]}"/></linearGradient><pattern id="p${id}" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28L28 0" stroke="rgba(255,255,255,.12)" stroke-width="2"/></pattern></defs><rect width="640" height="360" fill="url(#g${id})"/><rect width="640" height="360" fill="url(#p${id})"/><circle cx="${100 + id * 37}" cy="${70 + id * 19}" r="${55 + id * 4}" fill="rgba(212,165,116,.18)"/></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

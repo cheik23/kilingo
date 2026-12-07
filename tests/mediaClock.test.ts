@@ -67,7 +67,7 @@ describe("attachMediaClock", () => {
   });
 
   test("seeked, timeupdate et ratechange sont tous pris en compte", () => {
-    const { media, states, last } = mount();
+    const { media, last } = mount();
     media.paused = false;
     media.currentTime = 59;
     media.fire("seeked");

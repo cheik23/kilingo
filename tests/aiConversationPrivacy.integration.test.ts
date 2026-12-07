@@ -13,7 +13,6 @@ import { describe, expect, test } from "bun:test";
 import { convexTest } from "convex-test";
 import schema from "../src/convex/schema";
 import { api } from "../src/convex/_generated/api";
-import type { Id } from "../src/convex/_generated/dataModel";
 
 const modules = {
   "_generated/api.ts": () => import("../src/convex/_generated/api"),

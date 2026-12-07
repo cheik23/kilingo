@@ -1,4 +1,4 @@
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Film, FileUp, Loader2, Play, Search, Tv } from "lucide-react";
@@ -307,7 +307,6 @@ function FreeFilmsPane({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const searchMovies = useAction(api.mediaHub3.archiveMoviesSearch);
-  const createMedia = useMutation(api.media.createHubMedia);
   const transcribe = useAction(api.mediaHub2.transcribeRemoteAudio);
 
   async function doSearch() {

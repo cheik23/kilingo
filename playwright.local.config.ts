@@ -34,6 +34,9 @@ const WIDTHS = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440] as const;
  *  garde que les propriétés d'émulation, le moteur reste Chromium. */
 function emulation(device: (typeof devices)[string]) {
   const { defaultBrowserType: _engine, ...use } = device;
+  // Le moteur écarté est volontairement non utilisé : il n'est là que pour
+  // être retiré de l'émulation. `void` rend l'intention explicite.
+  void _engine;
   return use;
 }
 

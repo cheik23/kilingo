@@ -19,8 +19,10 @@ interface WorldMapLanguagesProps {
 /* Natural Earth expose les codes en MAJUSCULES (`ISO_A2`) et range certains
    pays sous `ISO_A2_EH` : la France et la Norvège valent `-99` dans ISO_A2.
    On teste donc les deux, en ignorant les codes de remplacement. */
-function countryIsoFromProperties(geo: any): string | null {
-  const props = geo?.properties;
+function countryIsoFromProperties(geo: unknown): string | null {
+  const props = (
+    geo as { properties?: Record<string, unknown> } | null | undefined
+  )?.properties;
   if (!props) return null;
   const candidates = [
     props.ISO_A2_EH,
@@ -41,7 +43,7 @@ function countryIsoFromProperties(geo: any): string | null {
 
 export function WorldMapLanguages({ selectedLanguage, languagesCountries, className }: WorldMapLanguagesProps) {
   const mapRef = useRef<HTMLDivElement | null>(null);
-  const [countryKeys, setCountryKeys] = useState<Array<{ key: string; code: string | null }>>([]);
+  const [, setCountryKeys] = useState<Array<{ key: string; code: string | null }>>([]);
 
   const highlightedCountries = useMemo(() => {
     if (!selectedLanguage || !languagesCountries[selectedLanguage]) return [];
@@ -54,7 +56,7 @@ export function WorldMapLanguages({ selectedLanguage, languagesCountries, classN
       if (!svg) return;
       const paths = Array.from(svg.querySelectorAll('path.rsm-geography'));
       const mapped: Array<{ key: string; code: string | null }> = paths.map((path) => {
-        const key = (path as any).dataset?.rsmKey ?? path.getAttribute('data-rsm-key') ?? `geo-${Math.random().toString(36).slice(2)}`;
+        const key = (path as SVGPathElement).dataset?.rsmKey ?? path.getAttribute('data-rsm-key') ?? `geo-${Math.random().toString(36).slice(2)}`;
         // Dans l'Atlas de cet exemple, le code ISO arrive via une propriété topojson
         // différente selon la version ; on déduit la clé depuis l'élément SVG lui-même.
         return { key, code: null };

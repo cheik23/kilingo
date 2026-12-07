@@ -1,5 +1,5 @@
 import { licenseByCode } from "../ovRights";
-import { getJson, num, toEpoch, type ConnectorSpec, type RawHit } from "./types";
+import { getJson, toEpoch, type ConnectorSpec, type RawHit } from "./types";
 
 /* ═══════════════════════════════════════════════════════════════════════
    GOOGLE BOOKS — catalogue éditorial récent, sans clé

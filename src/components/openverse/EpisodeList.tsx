@@ -49,7 +49,7 @@ export function EpisodeList({
       .then((res) => {
         if (alive) setItems(res.items as unknown as Content[]);
       })
-      .catch((err: Error) => alive && setError("Indisponible pour le moment."))
+      .catch(() => alive && setError("Indisponible pour le moment."))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;

@@ -76,7 +76,7 @@ function supplementaryLanguage(q: string): string | null {
 }
 
 export function SearchBar() {
-  const { t, lang: uiLang } = useI18n();
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);

@@ -5,7 +5,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
    ═══════════════════════════════════════════════════════════════════ */
 
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&@$§*+=/\\<>";
-const GLYPH_WINDOW = 3; // letters resolving per animation frame step
 
 /**
  * Decode/scramble effect: letters cycle through random glyphs, then freeze

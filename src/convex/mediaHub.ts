@@ -2,8 +2,6 @@
 
 import { v } from "convex/values";
 import { action } from "./_generated/server";
-import { api } from "./_generated/api";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { assertAudioSourceUrl, fetchAudioSource } from "./mediaUrlPolicy";
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -44,8 +42,6 @@ function stripHtml(s: string | undefined | null): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-const AUTH_ERR = "Non authentifié — recharge la page.";
 
 /* ── (a) Musique : recherche iTunes (keyless, aperçus 30 s légaux) ── */
 

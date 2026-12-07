@@ -139,7 +139,7 @@ function toHit(
     }
   } else if (isText) {
     kind = "book";
-    const text = byName(/_djvu\.txt$/i) ?? byName(/\_text\.txt$/i) ?? byName(/\.txt$/i);
+    const text = byName(/_djvu\.txt$/i) ?? byName(/_text\.txt$/i) ?? byName(/\.txt$/i);
     if (text) {
       textUrl = `${IA}/download/${doc.identifier}/${encodeURIComponent(text.name)}`;
       mediaFormat = "text";

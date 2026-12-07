@@ -53,6 +53,8 @@ import { resolveReturnOrigin } from "./paymentOrigin";
 import { verifyWebhookSignature } from "./webhookSignature";
 import { PREMIUM } from "../lib/pricing";
 import { normalizeStatus, type PremiumStatus, type Subscription } from "./subscriptions";
+import type { FunctionReference, GenericActionCtx } from "convex/server";
+import type { DataModel } from "./_generated/dataModel";
 
 /**
  * Auto-référence du module, sans dépendance statique à l'API générée.
@@ -67,7 +69,9 @@ import { normalizeStatus, type PremiumStatus, type Subscription } from "./subscr
  * validateurs Convex s'appliquent toujours, et chaque fonction visée est
  * bien définie dans `subscriptions.ts`.
  */
-const ls = internal as unknown as { subscriptions: Record<string, any> };
+const ls = internal as unknown as {
+  subscriptions: Record<string, FunctionReference<"mutation", "internal">>;
+};
 
 /* ═══════════════════════════════════════════════════════════════════════
    ACCÈS AUX VARIABLES D'ENVIRONNEMENT
@@ -101,7 +105,45 @@ function testModeRequested(): boolean {
    CLIENT API LEMON SQUEEZY
    ═══════════════════════════════════════════════════════════════════════ */
 
-type LsResponse = { status: number; body: any; ok: boolean };
+/** Champs des ressources Lemon Squeezy réellement lus par ce module. */
+type LsAttributes = {
+  name?: string;
+  price?: number;
+  currency?: string;
+  interval?: string;
+  status?: string;
+  ends_at?: string | null;
+  renews_at?: string | null;
+  trial_ends_at?: string | null;
+  updated_at?: string | null;
+  customer_id?: number | string | null;
+  variant_id?: number | string | null;
+  subscription_id?: number | string | null;
+  user_email?: string | null;
+  test_mode?: boolean;
+  url?: string;
+  urls?: { customer_portal?: string };
+};
+
+type LsResource = { id?: number | string; type?: string; attributes?: LsAttributes | null };
+
+/** Enveloppe JSON `{ data, meta }` des réponses Lemon Squeezy. */
+type LsBody = {
+  data?: LsResource | LsResource[];
+  meta?: { event_name?: string; custom_data?: { user_id?: string } };
+  message?: string;
+};
+
+type LsResponse = { status: number; body: LsBody | null; ok: boolean };
+
+/** Attributs d'une réponse unitaire (une liste n'en porte pas). */
+function attrsOf(res: LsResponse): LsAttributes | null {
+  const data = res.body?.data;
+  return data && !Array.isArray(data) ? (data.attributes ?? null) : null;
+}
+
+/** Exécuteur de mutation Convex, tel qu'une action le fournit. */
+type MutationRunner = Pick<GenericActionCtx<DataModel>, "runMutation">;
 
 /**
  * Appel authentifié de l'API. Ne lève jamais : renvoie `{ ok: false }` pour
@@ -125,7 +167,7 @@ async function lsFetch(
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
     const text = await res.text();
-    let body: any = null;
+    let body: LsBody | null = null;
     try {
       body = text ? JSON.parse(text) : null;
     } catch {
@@ -160,7 +202,7 @@ type ResolvedVariant = {
 /** Prix attendu, en centimes — calculé depuis `lib/pricing.ts`, jamais écrit. */
 const EXPECTED_PRICE_CENTS = Math.round(PREMIUM.monthlyEur * 100);
 
-function displayName(variant: any, product: any): string {
+function displayName(variant: LsResource, product: LsResource | null): string {
   const productName = product?.attributes?.name;
   const variantName = variant?.attributes?.name;
   if (productName && variantName && productName !== variantName) {
@@ -175,27 +217,30 @@ function displayName(variant: any, product: any): string {
  */
 async function discoverVariant(): Promise<ResolvedVariant | null> {
   const stores = await lsFetch("/stores?page[number]=1");
-  if (!stores.ok || !Array.isArray(stores.body?.data)) return null;
+  const storeList = stores.body?.data;
+  if (!stores.ok || !Array.isArray(storeList)) return null;
 
   const matches: ResolvedVariant[] = [];
 
-  for (const store of stores.body.data) {
+  for (const store of storeList) {
     const storeId = String(store?.id ?? "");
     if (!storeId) continue;
     const products = await lsFetch(
       `/products?filter[store_id]=${encodeURIComponent(storeId)}&page[number]=1`,
     );
-    if (!products.ok || !Array.isArray(products.body?.data)) continue;
+    const productList = products.body?.data;
+    if (!products.ok || !Array.isArray(productList)) continue;
 
-    for (const product of products.body.data) {
+    for (const product of productList) {
       const productId = String(product?.id ?? "");
       if (!productId) continue;
       const variants = await lsFetch(
         `/variants?filter[product_id]=${encodeURIComponent(productId)}&page[number]=1`,
       );
-      if (!variants.ok || !Array.isArray(variants.body?.data)) continue;
+      const variantList = variants.body?.data;
+      if (!variants.ok || !Array.isArray(variantList)) continue;
 
-      for (const variant of variants.body.data) {
+      for (const variant of variantList) {
         const a = variant?.attributes;
         // Filtres STRICTS, tous trois : le prix affiché, la devise
         // affichée, et la périodicité affichée (« par mois »). Un produit
@@ -241,7 +286,7 @@ export type SyncResult = {
   testMode: boolean;
 };
 
-async function sync(ctx: { runMutation: (fn: any, args: any) => Promise<any> }): Promise<SyncResult> {
+async function sync(ctx: MutationRunner): Promise<SyncResult> {
   const hasApiKey = paymentsConfigured();
   const hasWebhookSecret = Boolean(envValue(ENV_WEBHOOK_SECRET));
   const testMode = testModeRequested();
@@ -276,7 +321,7 @@ async function sync(ctx: { runMutation: (fn: any, args: any) => Promise<any> }):
 
   if (variantId && storeId) {
     const res = await lsFetch(`/variants/${encodeURIComponent(variantId)}`);
-    const a = res.ok ? res.body?.data?.attributes : null;
+    const a = res.ok ? attrsOf(res) : null;
     productName = displayName({ attributes: a }, null);
     priceCents = typeof a?.price === "number" ? a.price : null;
     // Le prix renvoyé par l'API doit être celui affiché par l'app : sinon
@@ -494,7 +539,7 @@ export const createCheckoutSession = action({
       },
     });
 
-    const url = created.body?.data?.attributes?.url;
+    const url = attrsOf(created)?.url;
     if (!created.ok || typeof url !== "string" || url.length === 0) {
       return {
         ok: false,
@@ -509,7 +554,7 @@ export const createCheckoutSession = action({
       url,
       // La réponse fait foi : c'est elle qui dit si la caisse est en mode
       // test, pas notre configuration.
-      testMode: created.body?.data?.attributes?.test_mode === true,
+      testMode: attrsOf(created)?.test_mode === true,
     };
   },
 });
@@ -572,7 +617,7 @@ export const createPortalSession = action({
     const res = await lsFetch(
       `/subscriptions/${encodeURIComponent(sub.lemonSqueezySubscriptionId)}`,
     );
-    const url = res.body?.data?.attributes?.urls?.customer_portal;
+    const url = attrsOf(res)?.urls?.customer_portal;
     if (!res.ok || typeof url !== "string" || url.length === 0) {
       return {
         ok: false,
@@ -636,6 +681,12 @@ function statusForEvent(eventName: string, fallback?: string): PremiumStatus {
 
 type WebhookOutcome = { httpStatus: number; result: Applied; detail: string };
 
+/** Charge utile JSON d'un webhook Lemon Squeezy. */
+type LsWebhookPayload = {
+  meta?: { event_name?: string; custom_data?: { user_id?: string } };
+  data?: { id?: string | number; type?: string; attributes?: LsAttributes };
+};
+
 /** Réponse de l'action `processWebhook`, consommée par la route HTTP. */
 export type WebhookActionResult = {
   ok: boolean;
@@ -645,7 +696,7 @@ export type WebhookActionResult = {
 };
 
 async function handleWebhookPayload(
-  runMutation: (fn: any, args: any) => Promise<any>,
+  runMutation: MutationRunner["runMutation"],
   raw: string,
 ): Promise<WebhookOutcome> {
   const key = digest(raw);
@@ -661,7 +712,7 @@ async function handleWebhookPayload(
     };
   }
 
-  let payload: any;
+  let payload: LsWebhookPayload;
   try {
     payload = JSON.parse(raw);
   } catch {
@@ -736,8 +787,9 @@ async function handleWebhookPayload(
     // à la source. Si l'API ne répond pas, on retombe sur l'événement.
     if (subscriptionId) {
       const res = await lsFetch(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
-      if (res.ok && res.body?.data?.attributes) {
-        subAttributes = res.body.data.attributes;
+      const fresh = res.ok ? attrsOf(res) : null;
+      if (fresh) {
+        subAttributes = fresh;
       }
     }
   }
@@ -955,7 +1007,7 @@ export const inspectProvider = action({
     }
 
     const res = await lsFetch(`/variants/${encodeURIComponent(variantId)}`);
-    const attrs = res.ok ? res.body?.data?.attributes : null;
+    const attrs = res.ok ? attrsOf(res) : null;
     const priceCents = typeof attrs?.price === "number" ? attrs.price : null;
 
     return {

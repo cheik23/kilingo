@@ -1,7 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import { action } from "../_generated/server";
+import { action, type ActionCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { getJson } from "./types";
 
@@ -66,7 +66,10 @@ export type CatalogAlbum = {
 
 /* ── Cache 24 h (ovSourceCache, helpers partagés lyricsCache) ─────────── */
 
-async function cacheGet(ctx: { runQuery: Function }, cacheKey: string): Promise<unknown | null> {
+/** Contexte des helpers de cache : toujours une action Convex. */
+type CacheCtx = Pick<ActionCtx, "runQuery" | "runMutation">;
+
+async function cacheGet(ctx: CacheCtx, cacheKey: string): Promise<unknown | null> {
   try {
     const raw = (await ctx.runQuery(internal.lyricsCache.cacheGetLyrics, { cacheKey })) as
       | string
@@ -79,7 +82,7 @@ async function cacheGet(ctx: { runQuery: Function }, cacheKey: string): Promise<
 }
 
 async function cachePut(
-  ctx: { runMutation: Function },
+  ctx: CacheCtx,
   cacheKey: string,
   value: unknown,
 ): Promise<void> {
