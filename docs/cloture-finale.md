@@ -819,7 +819,7 @@ Convex, aucune modification DNS, aucune donnée Production touchée.
 | Code applicatif au départ | **identique à `6b5419b`** — `git diff 6b5419b..HEAD -- src index.html public vercel.json package.json package-lock.json bun.lock` vide |
 | Commit technique 1 | `e0d5230` — lockfiles alignés, 10 fichiers `src/`, spec Atlas versionnée |
 | Commit technique 2 | `f6d1869` — overrides réduits au strict nécessaire |
-| Commit documentaire | celui qui porte cette section (`[skip ci]`) |
+| Commits documentaires | celui qui porte cette section, puis ses corrections d'audit (`[skip ci]`) |
 | `main` | `6693e6a`, non touchée |
 | Force push | aucun ; deux pushes en avance rapide |
 
@@ -828,8 +828,8 @@ Convex, aucune modification DNS, aucune donnée Production touchée.
 | Workflow | État | Lecture |
 |---|---|---|
 | `verify` (job du run 47821655061) | **success** à 12:37:04 | typecheck + 836 tests + build sur `f6d1869` |
-| Responsive/mobile/PWA (même run) | **en cours** à 13:01 (démarré 12:35:50) | aucun échec signalé à cette heure |
-| `preview-e2e` (run 47821921665) | **failure** — étapes 8 et 9 | cause unique mesurée : OTP Development absent (Q.7), pas une régression ; ce rouge existait déjà sur `6b5419b` |
+| Responsive/mobile/PWA (même run) | **success** à 12:53:23 (17 min 33 s) | job vert sur `f6d1869` |
+| `preview-e2e` (run 47821921665) | **failure** — étapes 8 et 9 | cause : OTP Development absent (Q.7) — étape 8 mesurée, étape 9 non rejouée ; pas une régression, ce rouge existait déjà sur `6b5419b` |
 
 ### Q.2 Dépendances : les quatre divergences sont alignées
 
@@ -878,8 +878,8 @@ Résultat vérifié :
 - versions réellement installées : `1.22.0`, `12.43.0`, `4.6.7`, `3.6.0`,
   `1.64.1`, `zod` imbriqué `4.6.6` ;
 - `bun.lock` : **4 insertions, 1 suppression** (spec racine `zod` + overrides),
-  aucun autre paquet déplacé ; `package-lock.json` : 239 lignes, `undici` et
-  `@fastify/busboy` absents ;
+  aucun autre paquet déplacé ; `package-lock.json` : **239 lignes modifiées**
+  (+142/−97), `undici` et `@fastify/busboy` absents ;
 - `npm audit` : **0** ; `bun audit` : **0** (574 paquets) ;
 - sur cette arborescence : typecheck **0**, `bun test` **836 pass / 1 skip /
   0 fail (192 518 assertions)**, `bun run build` **15,79 s** ;
@@ -905,12 +905,13 @@ Aucune règle désactivée, aucun `eslint-disable`, aucune sévérité abaissée
 
 **`react-hooks/purity` : 60 → 59.** `HomeView` appelait `Date.now()` à chaque
 rendu via `useState(Date.now())` ; l'initialiseur est désormais paresseux.
-Les 59 restants sont, vérification faite ligne à ligne : **54 appels
-`Math.random` déjà enfermés dans un `useMemo`** (décors 3D et confettis, donc
-stables entre rendus), 4 `Date.now()` d'affichage (`ProfileView`,
-`AnalyticsDashboard`, `QuizRoom`) et 1 `Math.random` dans `sidebar.tsx`, lui
-aussi dans un `useMemo`. Aucun n'est un défaut d'exécution ; les corriger
-imposerait une horloge/seed partagée dans des composants sans test visuel.
+Les 59 restants sont, vérification faite ligne à ligne sur la sortie
+`eslint -f json` : **54 `Math.random`** — tous à l'intérieur d'un `useMemo`
+(décors 3D et confettis, donc stables entre rendus) — et **5 `Date.now()`**
+d'affichage : `AnalyticsDashboard.tsx:182`, `ProfileView.tsx:604` et `:606`,
+`QuizRoom.tsx:368`, `openverse/Rayon.tsx:213`. Aucun n'est un défaut
+d'exécution ; les corriger imposerait une horloge/seed partagée dans des
+composants sans test visuel.
 
 **Reste, inventorié et justifié** : `set-state-in-effect` 59 (44 fichiers),
 `immutability` 20 (mutation d'objets three.js dans `useFrame` + 1 harnais),
@@ -920,29 +921,36 @@ effet à l'exécution), `react-refresh/only-export-components` 44 avertissements
 
 ### Q.4 Atlas sur la Preview finale : 3 parcours verts
 
-`tests/e2e-preview/atlas-hosted.e2e.ts` (versionné, ignoré sans bypass Vercel),
-exécuté contre `kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app`
-(alias du build `f6d1869`) et le backend Convex de Preview :
+`tests/e2e-preview/atlas-hosted.e2e.ts` (versionné, ignoré sans bypass Vercel).
+Premier passage sur le build de `e0d5230`, puis **rejeu sur l'alias qui sert
+`f6d1869`** (API Vercel : `aliasAssigned`, `gitSource.sha = f6d1869…`), contre
+le backend Convex de Preview : **3/3 PASS en 22,2 s** (7,9 s / 6,6 s / 7,0 s).
 
 | Parcours | Résultat | Preuves |
 |---|---|---|
-| `comment ça vas` | **PASS** 6,7 s | « Expression corrigée », « « Comment ça va ? » », « Fiche vérifiée », sens réel, explication contextuelle ; **aucune** occurrence de vodka/screwdriver/orange juice |
-| `spin the block` | **PASS** 6,3 s | badge « Sens dépendant du contexte », avertissement de conflit, explication contextuelle, **traduction naturelle EN→FR** « Refaire un tour dans le quartier » |
-| `zzqxwv` (inconnu) | **PASS** 66 s (refus affiché à 60,7 s) | « Je n'ai pas de fiche fiable pour « zzqxwv » », aucune fiche, aucun « Sens réel » |
+| `comment ça vas` | **PASS** 7,9 s | « Expression corrigée », « « Comment ça va ? » », « Fiche vérifiée », sens réel, explication contextuelle ; **aucune** occurrence de vodka/screwdriver/orange juice |
+| `spin the block` | **PASS** 6,6 s | badge « Sens dépendant du contexte », avertissement de conflit, explication contextuelle, **traduction naturelle EN→FR** « Refaire un tour dans le quartier » |
+| `zzqxwv` (inconnu) | **PASS** 7,0 s (cache) | « Je n'ai pas de fiche fiable pour « zzqxwv » », aucune fiche, aucun « Sens réel » ; log `[atlas] fallback honnête après 0.0s` |
 
-**Limite de latence, nommée** : le refus honnête d'un terme inconnu arrive
-après **60,7 s** sur un premier appel à froid (cascade externe, 6 s par
-requête, sans budget global). Le cache dictionnaire du backend est de 24 h
-(`src/convex/dynamicDict.ts`), donc une requête identique ultérieure est servie
-sans appel externe ; ce n'est pas un blocage de livraison mais une limite
-produit assumée. Interface en français uniquement, un invité par parcours.
+**Limite de latence, nommée et mesurée deux fois** : au tout premier appel à
+froid, le refus honnête d'un terme inconnu a pris **60,7 s** (cascade externe,
+6 s par requête, sans budget global). Le cache dictionnaire du backend est de
+24 h (`src/convex/dynamicDict.ts`) : le rejeu final du même terme est servi
+instantanément, comme le prouve le log `fallback honnête après 0.0s`. Ce n'est
+donc pas un blocage de livraison, mais un premier appel lent — limite produit
+assumée, non corrigée ici. Interface en français uniquement, un invité par
+parcours.
 
-### Q.5 Shadow hébergé : SRT et voix rejoués sur le build final
+### Q.5 Shadow hébergé : SRT et voix rejoués après les changements d'effets
 
 Les deux parcours ont été rejoués **uniquement parce que les effets React de
 `ShadowView`, `MediaRoomView` et `use-youtube-player` ont changé** depuis
-`6b5419b`. Spec temporaire non versionnée (supprimée après le rejeu) ; les
-assertions portaient sur des faits observables, pas sur des captures.
+`6b5419b`. Le rejeu a eu lieu sur le build de `e0d5230`, qui porte exactement
+le code applicatif exercé par `f6d1869` : le commit suivant ne touche que
+`package.json` et les deux lockfiles, et Atlas a ensuite été rejoué sur
+l'alias servant `f6d1869` (Q.4). Spec temporaire non versionnée (supprimée
+après le rejeu) ; les assertions portaient sur des faits observables, pas sur
+des captures.
 
 | Parcours | Résultat | Preuves |
 |---|---|---|
@@ -1000,10 +1008,11 @@ Recette bloquée : Backend Development incomplet :
 variable FREEBUFF_EMAIL_OTP_API_KEY absente (configuration externe)
 ```
 
-C'est aussi la cause unique du rouge `preview-e2e` sur `f6d1869` : l'étape 8
-sort en 3, et l'étape 9 (deux tests navigateur conditionnés à
-`PREVIEW_TEST_EMAIL`) échoue sur la même demande OTP. Ce rouge n'est **pas**
-une régression du candidat : sur le même build, backend (version
+C'est la cause du rouge `preview-e2e` sur `f6d1869`, mesurée sur l'étape 8
+(exit 3). L'étape 9 n'a pas été rejouée cette passe : ses deux tests navigateur
+sont conditionnés à `PREVIEW_TEST_EMAIL` et échouaient déjà, sur `6b5419b`
+comme ici, sur la même demande OTP non délivrée (message codé pour pointer la
+clé absente). Ce rouge n'est **pas** une régression du candidat : sur le même build, backend (version
 `20261204T222512Z-949806f864d2`, 6601 fiches / 30 langues), bundle lié au bon
 hôte Convex, `/auth` 200, découverte, favoris, SRS, parcours, déconnexion,
 verrouillage des fonctions internes et quota Shadow passent tous. Aucun
@@ -1040,7 +1049,8 @@ recette hébergée sort en « bloqué »), sauvegarde Production inexistante,
 backend Production non inventorié, domaine officiel non résolu vers Vercel et
 certificat TLS invalide, Production Vercel non reproductible pour l'instant,
 141 erreurs et 44 avertissements de lint assumés, refus Atlas d'un terme
-inconnu après 60,7 s à froid (limite produit documentée).
+inconnu lent au premier appel seulement (60,7 s à froid, 0,0 s ensuite via le
+cache 24 h — limite produit documentée).
 
 **Décision : NO-GO.** Aucune fusion, aucune migration, aucun déploiement
 Production, aucune modification DNS.
