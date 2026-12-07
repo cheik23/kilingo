@@ -1257,7 +1257,9 @@ n'a jamais été lancé.
   PWA` à 14:08:31 (16 min).
 - Run `47838789742` (SHA `a0dd2e4`, correctif Urban Dictionary) : job `verify`
   **succès** à 14:12:23 (typecheck 14:11:26, tests 14:11:42, build 14:12:20) ;
-  job `Responsive, mobile émulé et PWA` encore `in_progress` à 14 h 17 UTC.
+  job `Responsive, mobile émulé et PWA` **annulé** à 14:17:03 par le push
+  suivant (concurrence), donc sans conclusion.
+- Run `47839978704` (SHA `d7a20b8`, tests + docs) : `in_progress` à 14 h 27 UTC.
 - `preview-e2e` (run `47835459934`, déclenché par le déploiement Vercel) :
   étapes 8 et 9 en échec, cause unique documentée en R.5 (OTP absent).
   L'étape 9 est conçue pour « échouer si bloquée ».
@@ -1267,15 +1269,18 @@ n'a jamais été lancé.
   « Impossible d'envoyer le code » (clé OTP absente). Atlas 3/3, gardes 4/4,
   profils invités 2/2 sont verts. Atlas rejoué 3/3 après le redéploiement
   Development du correctif Urban Dictionary (R.2).
-- Conséquence honnête : la CI est **verte sur `742080a`** (les deux jobs),
-  et verte pour le job `verify` sur `a0dd2e4` ; le job responsive du dernier
-  SHA n'a pas encore de conclusion.
+- Conséquence honnête : la CI est **verte sur `742080a`** (les deux jobs,
+  responsive à 14:08:31) et verte pour `verify` sur `a0dd2e4` ; le job
+  responsive d'`a0dd2e4` a été annulé par concurrence, et le run du dernier
+  SHA n'était pas terminé à la rédaction. Aucun PASS n'est revendiqué pour
+  ces deux derniers cas.
 
 ### R.9 Pull Request vers `main` : prête, non ouverte
 
-Les trois commits et cette section constituent la PR. Elle n'est **pas
-ouverte** et **pas fusionnée** : la décision reste NO-GO, et l'ouverture /
-fusion sera faite par le propriétaire après levée des blocages ci-dessous.
+Les cinq commits listés en tête de §R et cette section constituent la PR.
+Elle n'est **pas ouverte** et **pas fusionnée** : la décision reste NO-GO, et
+l'ouverture / fusion sera faite par le propriétaire après levée des blocages
+ci-dessous.
 
 **Titre :** `Kɪ́LINGO — budget Atlas, rendu déterministe et lockfiles alignés`
 
@@ -1299,8 +1304,9 @@ fusion sera faite par le propriétaire après levée des blocages ci-dessous.
 ## Preuves
 - typecheck 0 ; 854 tests passés / 1 skip ; build 0 ; `npm ci` 0 ;
   `bun install --frozen-lockfile` 0 ; audits npm et bun à 0 vulnérabilité
-- Atlas hébergé (SHA `742080a`) : 3/3 PASS ; action directe 1,7–4,0 s à froid,
-  0,16 s à chaud ; suite Preview complète 9/10 (seul échec : OTP sans clé)
+- Atlas hébergé (SHA `742080a`) : 3/3 PASS avant et après redéploiement
+  Development du correctif UD ; action directe 1,7–4,0 s à froid, 0,16 s à
+  chaud ; suite Preview complète 9/10 (seul échec : OTP sans clé)
 - recette API : 15 PASS / 0 FAIL / 1 SKIP (clé OTP Development absente)
 
 ## Blocages (NO-GO)

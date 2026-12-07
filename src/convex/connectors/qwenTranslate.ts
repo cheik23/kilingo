@@ -3,7 +3,12 @@ import { action } from "../_generated/server";
 import { boundedTimeout } from "../../lib/atlasBudget";
 
 /* ═══════════════════════════════════════════════════════════════════════
-   TRADUCTION — Qwen LLM (DashScope, mode compatible OpenAI) — étage 2
+   TRADUCTION — Qwen LLM (DashScope, mode compatible OpenAI)
+
+   HORS CASCADE VIVANTE : aucun appelant dans `src` (la cascade est Groq →
+   local → MyMemory). Ce connecteur est conservé pour une réactivation
+   éventuelle et suit la même échéance (`boundedTimeout`) que les autres
+   étages ; le supprimer demanderait une décision produit distincte.
 
    POST https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions
    Modèle qwen-plus (repli qwen-turbo), env DASHSCOPE_API_KEY.
