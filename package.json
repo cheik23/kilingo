@@ -121,6 +121,9 @@
       "zod": "4.6.6",
       "ai": "5.0.222",
       "@ai-sdk/openai-compatible": "1.0.42"
+    },
+    "@ai-sdk/openai-compatible": {
+      "@ai-sdk/provider-utils": "3.0.28"
     }
   },
   "trustedDependencies": [

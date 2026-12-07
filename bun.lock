@@ -98,6 +98,9 @@
     "onnxruntime-node",
   ],
   "overrides": {
+    "@ai-sdk/openai-compatible": {
+      "@ai-sdk/provider-utils": "3.0.28",
+    },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.10",
     },
