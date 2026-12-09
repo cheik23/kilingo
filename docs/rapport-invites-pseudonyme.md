@@ -2,8 +2,7 @@
 
 Date : 9 décembre 2026.
 Branche : `work/p034-shadow-privacy`.
-Commit de code : `b93300e` (« Classe les comptes et sécurise la purge des
-invités »).
+Les SHA des commits sont fournis dans le compte rendu de fin de mission.
 Backend visé : `whimsical-kookabura-560` (Development).
 Production : jamais approchée. Aucune suppression réelle.
 
@@ -72,6 +71,32 @@ protégé. Il est classé au prochain passage authentifié. Un invité qui ne
 revient jamais n'est jamais supprimé tant qu'un humain ne l'a pas classé.
 C'est le comportement demandé par « statut absent ⇒ protéger ».
 
+### Outil de classement des invités historiques
+
+`guestCleanup.classifyLegacyGuests` (mutation interne, paginée par
+curseur) existe pour ce cas précis : un invité inactif ne revient jamais,
+donc `touchActivity` ne peut pas le classer.
+
+1. Par défaut : `dryRun: true`. Elle COMPTE les candidats sans écrire.
+2. Elle n'écrit `accountType: "guest"` que sur un compte non ambigu :
+   aucun type écrit, aucun rôle, aucune adresse e-mail, aucune
+   vérification, `isAnonymous === true`.
+3. Le mode actif exige le jeton `classer-invites-historiques`, distinct du
+   jeton de purge.
+4. Elle ne classe JAMAIS un compte marqué `isDemo`.
+
+**Ordre obligatoire avant toute activation réelle** :
+
+1. marquer chaque compte de démonstration avec `isDemo: true` (ou
+   `accountType: "demo"`) ;
+2. lancer le classement en DRY-RUN et relire les compteurs ;
+3. lancer le classement actif avec le jeton ;
+4. seulement après une validation humaine séparée, envisager la purge.
+
+Un compte de démonstration NON marqué est indiscernable d'un invité par
+ses seuls champs. Aucune heuristique ne peut le reconnaître : le marquage
+est une décision humaine.
+
 ### Parcours de création audités
 
 | Parcours | Effet | Classification |
@@ -123,8 +148,13 @@ calculée sur `now - lastSeenAt`, en UTC. Une réactivation réécrit
 ### Lot, idempotence, échec
 
 - Lot effectif : 100 suppressions au plus par exécution.
-- Fenêtre de lecture : 5 × le lot, plafonnée à 500, pour absorber les
-  comptes protégés qui occupent l'index sans progresser.
+- Sélection : index `by_accountType_lastSeen`, requête
+  `accountType === "guest"` et `lastSeenAt <= cutoff`. Le TYPE est la clé,
+  pas `isAnonymous` : un compte démo, staff, test ou non classé n'entre
+  jamais dans la fenêtre et ne peut pas affamer un invité derrière lui
+  (testé avec 501 comptes non classés, §D).
+- Fenêtre de lecture : 5 × le lot, plafonnée à 500. Elle ne sert plus
+  qu'aux invités éligibles, pas aux comptes protégés.
 - Un second passage ne supprime rien (`deleted: 0`).
 - Aucun `try/catch` par compte : une erreur annule TOUTE la transaction.
   Le test de rollback est décrit au §D.
@@ -182,9 +212,12 @@ La transaction du compte n'efface donc AUCUN fichier : elle inscrit chaque
 `limit: 100`) supprime le blob puis marque la ligne `done`.
 
 - idempotente : une ligne `done` n'est jamais retraitée ;
-- traçable : `requestedAt`, `completedAt`, compte d'origine ;
+- traçable : `requestedAt`, `completedAt` ; le `userId` d'origine est
+  EFFACÉ à la fin, aucun identifiant personnel ne survit ;
 - sans doublon : une seule ligne par `storageId` ;
-- un blob déjà absent est un no-op documenté de `ctx.storage.delete`.
+- un blob déjà absent est détecté par `ctx.storage.getUrl` (retour `null`)
+  et la ligne est marquée `done`. Sans ce contrôle, `ctx.storage.delete`
+  lève « Delete on non-existent doc » et bloque toute la file.
 
 ### Parrainage après purge
 
@@ -201,7 +234,7 @@ gardes ont été ajoutées :
 
 ## D. Tests
 
-`tests/guestCleanup.integration.test.ts` — 23 tests, tous passés sur les
+`tests/guestCleanup.integration.test.ts` — 26 tests, tous passés sur les
 vraies fonctions et le vrai schéma (`convex-test`, base en mémoire) :
 
 | Cas | Attendu | Vérifié |
@@ -225,7 +258,10 @@ vraies fonctions et le vrai schéma (`convex-test`, base en mémoire) :
 | fichier audio partagé | compte refusé, fichier intact | oui |
 | abonnement payant | compte refusé | oui |
 | `ovLogs` | ligne gardée, référence retirée | oui |
-| échec au milieu d'une transaction | aucune suppression partielle | oui |
+| rollback du moteur sur transaction en échec | aucune écriture partielle | oui (mécanisme du moteur, pas une panne injectée dans la purge) |
+| 501 comptes non classés devant un invité | invité atteint et supprimé | oui |
+| blob déjà absent | ligne `done`, file non bloquée | oui |
+| classement historique | dry-run, jeton exigé, démo exclue | oui |
 | second passage | `deleted: 0` | oui |
 | borne de lot | suite traitée au passage suivant | oui |
 
@@ -236,8 +272,11 @@ orphelin ; `touchActivity` persiste le type et ignore les comptes
 protégés.
 
 Le test d'échec simule une panne APRÈS une première suppression dans une
-transaction : la base reste intacte. C'est le mécanisme sur lequel repose
-l'absence de `try/catch` dans la purge.
+transaction : la base reste intacte. C'est le mécanisme du MOTEUR sur
+lequel repose l'absence de `try/catch` dans la purge. Ce test ne prouve
+pas une panne injectée au milieu de `deleteGuestAccount` : aucun point
+d'injection n'existe, et le précontrôle « fichier partagé » couvre le cas
+de refus réel.
 
 ---
 
@@ -275,6 +314,10 @@ renvoie les compteurs :
 `sharedReferencesKept`, `anonymizedLogs`, `queuedStorageDeletions`,
 `truncated`.
 
+`scanned` est plafonné à `MAX_SNAPSHOT = 1 000` : au-delà de 1 000
+comptes, les compteurs d'inventaire sont un ÉCHANTILLON des 1 000 premiers
+documents, pas un total de la base. Le champ `truncated` vaut alors `true`.
+
 **Compteurs réels : non disponibles dans cette mission.** Les refus exacts
 observés sur le déploiement Development :
 
@@ -311,10 +354,12 @@ Nouveaux :
 
 Modifiés :
 
-- `src/convex/guestCleanup.ts` — contrôles 1 à 11, file différée,
-  compteurs étendus ;
-- `src/convex/schema.ts` — `accountType`, `isDemo`, index `by_storage`,
-  `by_user` sur `ovLogs`, table `storageDeletions`, compteurs du journal ;
+- `src/convex/guestCleanup.ts` — contrôles 1 à 11, sélection par
+  `accountType`, outil `classifyLegacyGuests`, file différée, compteurs
+  étendus ;
+- `src/convex/schema.ts` — `accountType`, `isDemo`, index
+  `by_accountType_lastSeen`, `by_storage`, `by_user` sur `ovLogs`, table
+  `storageDeletions`, compteurs du journal ;
 - `src/convex/users.ts` — `touchActivity` persiste le type ;
 - `src/convex/referrals.ts` — gardes de parrainage orphelin ;
 - `convex.config.ts` — second Cron (file différée, 03:47 UTC) ;
@@ -325,18 +370,18 @@ Modifiés :
 | Contrôle | Résultat |
 |---|---|
 | `bun run typecheck` | exit 0 |
-| `bun test` (suite complète) | 912 passés, 1 ignoré, 0 échec |
-| `bun test tests/guestCleanup.integration.test.ts` | 23 passés, 0 échec |
+| `bun test` (suite complète) | 915 passés, 1 ignoré, 0 échec |
+| `bun test tests/guestCleanup.integration.test.ts` | 26 passés, 0 échec |
 | `bun run build` | exit 0 (12,34 s ; avertissement de taille de bundle préexistant) |
 | `git diff --check` | exit 0 |
 | Précontrôle de déploiement | cible Development `whimsical-kookabura-560`, aucun index supprimé |
-| Déploiement Development | réussi sur `https://whimsical-kookabura-560.eu-west-1.convex.cloud` |
+| Déploiement Development | réussi deux fois (commit `b93300e`, puis correctifs), aucun index supprimé |
 | API réelle — classification | `artifacts/p035-classification.mjs` : 11/11 PASS |
 | API réelle — pseudonymes et classement | `artifacts/p034-ab.mjs` : 26/26 PASS |
 | Navigateur — profil invité | pseudo `M035zfyml`, « Guest session », conservé après actualisation |
 | Navigateur — classement | Top 10 avec les pseudos `P034A…`/`P034B…`, aucun « KILINGO » |
-| CI GitHub `verify` #111 | job « verify » : succès (typecheck, tests unitaires, build) ; job « Responsive, mobile émulé et PWA » encore en cours à la rédaction |
-| Preview Vercel | `dpl_7yrp83LXDLC6K7dWzQ9kjv45U9sY` READY, bundle du commit `b93300e` |
+| CI GitHub `verify` #113 (commit `a69fa2c`) | job « verify » : SUCCÈS à 10:50:58 UTC (typecheck, tests unitaires, build) ; job « Responsive, mobile émulé et PWA » encore en cours à la fin de la mission |
+| Preview Vercel | `dpl_6B6Ttnezdu8X9ZsYGmEFz8Mnx5nE` READY, bundle du commit `a69fa2c` |
 | Navigateur — Preview | `VisAt7dx`, « Guest session », avis des 28 jours visible |
 
 Détail de la preuve navigateur : nouvel invité créé par « Continue as
@@ -362,6 +407,24 @@ tests OTP du parcours e-mail ne sont ni lancés ni déclarés réussis ;
 - le job CI « Responsive, mobile émulé et PWA » n'était pas terminé à la
 rédaction de ce rapport ; son résultat final doit être relu ;
 - `npx convex run` et `npx convex data` sont refusés (voir §F).
+
+### Correctifs issus de l'audit interne
+
+Deux défauts réels ont été trouvés après la première livraison et
+corrigés avant la clôture :
+
+1. **Sélection affamée** : l'ancienne requête partait de `isAnonymous` et
+   relisait chaque jour les mêmes 500 comptes protégés. Un test avec
+   501 comptes non classés devant un invité éligible le prouve :
+   l'invité est maintenant atteint. La sélection utilise
+   `by_accountType_lastSeen`.
+2. **File bloquée par un blob absent** : `ctx.storage.delete` lève sur un
+   fichier déjà supprimé. `getUrl` renvoie `null` et la ligne est close ;
+   un test le couvre et vérifie aussi l'effacement du `userId`.
+
+Un troisième écart est comblé : `classifyLegacyGuests` permet à
+l'exploitant de classer les invités historiques, en dry-run par défaut,
+avec un jeton distinct et sans jamais toucher un compte marqué démo.
 
 ### Limites qui restent
 
