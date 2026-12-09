@@ -2,6 +2,12 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { isInterfaceLanguage } from "../lib/interfaceLanguages";
+import {
+  isValidDisplayName,
+  normalizeDisplayName,
+} from "./userIdentity";
+/** Écriture de `lastSeenAt` au plus une fois par heure et par compte. */
+const ACTIVITY_TOUCH_INTERVAL_MS = 3_600_000;
 
 /**
  * Get the current signed in user. Returns null if the user is not signed in.
@@ -69,8 +75,10 @@ export const setInterfaceLanguage = mutation({
 
 /**
  * Met à jour l’affichage public du profil (pseudo visible dans le header,
- * le classement et les succès). Validation côté serveur uniquement :
- * 3 à 20 caractères non vides après trimming.
+ * le classement et les succès). Validation côté serveur UNIQUEMENT :
+ * 3 à 20 points de code après normalisation (NFC, espaces réduits, bords
+ * nettoyés), au moins une lettre ou un chiffre. C'est la seule écriture du
+ * pseudo : `users.displayName` est la source de vérité publique.
  */
 export const updateDisplayName = mutation({
   args: { displayName: v.string() },
@@ -79,8 +87,8 @@ export const updateDisplayName = mutation({
     if (userId === null) {
       throw new Error("Not signed in");
     }
-    const trimmed = args.displayName.trim();
-    if (trimmed.length < 3 || trimmed.length > 20) {
+    const trimmed = normalizeDisplayName(args.displayName);
+    if (!isValidDisplayName(trimmed)) {
       throw new Error("display_name_invalid");
     }
     await ctx.db.patch(userId, { displayName: trimmed });
@@ -89,6 +97,41 @@ export const updateDisplayName = mutation({
   returns: v.object({
     ok: v.literal(true),
     displayName: v.string(),
+  }),
+});
+
+/**
+ * Marque une activité AUTHENTIFIÉE réelle pour un compte invité.
+ *
+ * - appelée par l'application sur ouverture/navigation/reprise d'onglet ;
+ * - écriture limitée à une fois par heure (`ACTIVITY_TOUCH_INTERVAL_MS`) ;
+ * - les comptes e-mail et permanents ne sont jamais touchés ;
+ * - une page publique sans session ne peut pas appeler cette mutation.
+ */
+export const touchActivity = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return { updated: false, reason: "signed_out" };
+
+    const user = await ctx.db.get(userId);
+    if (!user) return { updated: false, reason: "missing" };
+    if (user.isAnonymous !== true) return { updated: false, reason: "permanent" };
+
+    const now = Date.now();
+    if (
+      typeof user.lastSeenAt === "number" &&
+      now - user.lastSeenAt < ACTIVITY_TOUCH_INTERVAL_MS
+    ) {
+      return { updated: false, reason: "throttled" };
+    }
+
+    await ctx.db.patch(userId, { lastSeenAt: now });
+    return { updated: true, reason: "touched" };
+  },
+  returns: v.object({
+    updated: v.boolean(),
+    reason: v.string(),
   }),
 });
 

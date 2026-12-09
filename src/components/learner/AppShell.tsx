@@ -56,6 +56,7 @@ import { StreakBanner } from "./StreakBanner";
 import { NotificationsBell } from "./NotificationsBell";
 import { useUnopenedLootCount } from "./LootBoxModal";
 import { FirstTimeNicknameModal } from "./FirstTimeNicknameModal";
+import { useGuestActivityPing } from "@/hooks/useGuestActivityPing";
 import { Button } from "@/components/ui/button";
 import { FlagIcon } from "@/components/ui/FlagIcon";
 import {
@@ -391,6 +392,9 @@ function AppShellInner() {
   const access = useQuery(api.ovAdmin.amIAdmin);
   const isAdmin = access?.admin === true;
   const { user } = useAuth();
+  // Invités : dernière activité serveur (purge à 28 jours). Aucun appel
+  // pour un compte e-mail — le hook sort avant d'écrire.
+  useGuestActivityPing();
   // MOD 4 — pseudo obligatoire à la première connexion. On attend que le doc
   // user soit chargé (user non nul) pour éviter un flash sur l'écran de login.
   const needsNickname = user != null && !user.displayName;

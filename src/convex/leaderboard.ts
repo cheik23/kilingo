@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { internalMutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { publicDisplayName } from "./userIdentity";
 
 export const LEAGUES = [
   "bronze",
@@ -279,7 +280,9 @@ export const getCurrentLeaderboard = query({
       const previousRank = row.previousRank ?? previousRanks.get(row.userId) ?? null;
       return {
         userId: row.userId,
-        name: user?.name ?? user?.email ?? "KILINGO",
+        // Même règle que le profil : le pseudo choisi (`displayName`) passe
+        // avant le nom du fournisseur. Un invité n'a pas de `name`.
+        name: publicDisplayName(user),
         image: user?.image ?? null,
         rank: row.rank,
         xp: row.xp,

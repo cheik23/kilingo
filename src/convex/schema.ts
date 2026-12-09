@@ -79,7 +79,23 @@ const schema = defineSchema(
        * ferait planter `Intl`) et retombe sur UTC s'il est inconnu.
        */
       timezone: v.optional(v.string()),
+
+      /**
+       * Pseudo public — SOURCE DE VÉRITÉ UNIQUE de l'identité affichée
+       * (profil, classement, top 10, espace personnel). Écrit uniquement
+       * par `users.updateDisplayName`. Les comptes invités n'ont pas de
+       * `name` : lire `name` en premier les affichait tous « KILINGO ».
+       */
       displayName: v.optional(v.string()),
+
+      /**
+       * Dernière activité AUTHENTIFIÉE réelle, en ms UTC. Écrit par
+       * `guestCleanup.touchActivity` (au plus une fois par heure) et lu
+       * par la purge des invités : `now - lastSeenAt >= 28 jours`.
+       * Absent = date inconnue ⇒ le compte n'est JAMAIS supprimé.
+       * Les comptes e-mail ne s'appuient pas sur ce champ.
+       */
+      lastSeenAt: v.optional(v.number()),
 
       /**
        * Langue de l'INTERFACE (fr, en, es, de, pt, ar, zh, ja, ru, sw, ln,
@@ -96,7 +112,11 @@ const schema = defineSchema(
          au-delà de cette fenêtre était invisible, et un compte ordinaire
          pouvait alors s'élever). Index de fait partiel : les comptes sans
          rôle n'y figurent pas. */
-      .index("role", ["role"]),
+      .index("role", ["role"])
+      /* Purge des invités : ne renvoie que les invités dont la dernière
+         activité est antérieure au seuil. Les comptes sans `lastSeenAt`
+         sont hors de l'index ⇒ hors de toute sélection de suppression. */
+      .index("by_anonymous_lastSeen", ["isAnonymous", "lastSeenAt"]),
 
     // add other tables here
 
@@ -1377,6 +1397,20 @@ const schema = defineSchema(
     })
       .index("by_sign", ["signKey"])
       .index("by_user", ["userId"]),
+
+    /* Journal agrégé des exécutions de purge des invités. Aucune donnée
+       personnelle : compteurs seulement. Une ligne par exécution (Cron
+       dry-run ou appel actif confirmé). */
+    guestCleanupRuns: defineTable({
+      startedAt: v.number(),
+      finishedAt: v.number(),
+      dryRun: v.boolean(),
+      scanned: v.number(),
+      candidates: v.number(),
+      eligible: v.number(),
+      deleted: v.number(),
+      truncated: v.boolean(),
+    }).index("by_started", ["startedAt"]),
   },
   {
     schemaValidation: false,

@@ -60,6 +60,7 @@ import type * as dynamicDict from "../dynamicDict.js";
 import type * as dynamicMemory from "../dynamicMemory.js";
 import type * as favorites from "../favorites.js";
 import type * as gamification from "../gamification.js";
+import type * as guestCleanup from "../guestCleanup.js";
 import type * as http from "../http.js";
 import type * as landingStats from "../landingStats.js";
 import type * as languages from "../languages.js";
@@ -210,6 +211,7 @@ declare const fullApi: ApiFromModules<{
   dynamicMemory: typeof dynamicMemory;
   favorites: typeof favorites;
   gamification: typeof gamification;
+  guestCleanup: typeof guestCleanup;
   http: typeof http;
   landingStats: typeof landingStats;
   languages: typeof languages;

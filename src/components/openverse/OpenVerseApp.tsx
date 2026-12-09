@@ -178,7 +178,7 @@ export function OpenVerseApp({ embedded = false }: { embedded?: boolean } = {}) 
           {!embedded && (
           <div className="hidden items-center gap-2 md:flex">
             <span className="max-w-32 truncate rounded-full border border-white/10 px-3 py-1.5 text-[0.6875rem] text-ink-2">
-              {user?.email ?? user?.name ?? "Compte"}
+              {user?.displayName ?? user?.email ?? user?.name ?? "Compte"}
             </span>
             <button
               type="button"

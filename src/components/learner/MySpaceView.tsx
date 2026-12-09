@@ -126,7 +126,7 @@ function ProfileStrip({ onCustomize }: { onCustomize: () => void }) {
 
         <div className="min-w-0 flex-1 text-center lg:text-start">
           <p className="font-mono text-[0.5625rem] uppercase tracking-[0.25em] text-gold">{t("space.identity")}</p>
-          <p className="ln-wrap-anywhere mt-1 truncate font-display text-2xl font-semibold text-ink">{user?.name ?? t("space.title")}</p>
+          <p className="ln-wrap-anywhere mt-1 truncate font-display text-2xl font-semibold text-ink">{user?.displayName ?? user?.name ?? t("space.title")}</p>
           <p className="truncate font-mono text-[0.6875rem] text-ink-3">{user?.email ?? t("space.guest")}</p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 lg:justify-start">
             {chips.length === 0 ? <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-[0.6875rem] text-ink-3">{t("space.noFocus")}</span> : chips.map((l) => <span key={l.code} className="rounded-full border border-gold/25 bg-gold/10 px-2.5 py-0.5 text-[0.6875rem] text-gold">{l.flag} {l.name}</span>)}

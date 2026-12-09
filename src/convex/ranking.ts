@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { isoWeekKey, type League } from "./leaderboard";
+import { publicDisplayName } from "./userIdentity";
 
 /* ═══════════════════════════════════════════════════════════════════════
    CLASSEMENT MULTI-PÉRIODES — LECTURE SEULE
@@ -150,7 +151,8 @@ async function decorate(
     const previousRank = previousRanks.get(userId) ?? null;
     return {
       userId,
-      name: user?.name ?? user?.email ?? "KILINGO",
+      // Pseudo personnel d'abord : les invités n'ont pas de `name`.
+      name: publicDisplayName(user),
       image: user?.image ?? null,
       rpmAvatarUrl: customizations[index]?.rpmAvatarUrl ?? null,
       rank: index + 1,

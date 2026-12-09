@@ -30,6 +30,7 @@ import { AvatarPicker, SelectedAvatar } from "./AvatarPicker";
 import { ShareModal } from "./ShareModal";
 import { shareStats } from "@/lib/shareEngine";
 import { useAuth } from "@/hooks/use-auth";
+import { GUEST_INACTIVITY_DAYS } from "@/lib/guestPolicy";
 import { Share2 } from "lucide-react";
 import {
   Award,
@@ -239,6 +240,15 @@ export function ProfileView() {
                 {t("nav.settings")}
               </Link>
             </div>
+
+            {user?.isAnonymous === true && (
+              <p className="mt-3 rounded-xl border border-gold/20 bg-gold/5 px-3 py-2 text-start text-[0.6875rem] leading-relaxed text-ink-2">
+                {tx(
+                  "Ton profil invité est temporaire. Après {days} jours sans activité, il sera automatiquement supprimé. La conversion en compte permanent n'est pas encore disponible — ne te déconnecte pas de cet appareil.",
+                  { days: GUEST_INACTIVITY_DAYS },
+                )}
+              </p>
+            )}
 
             {nameOpen && (
               <form
