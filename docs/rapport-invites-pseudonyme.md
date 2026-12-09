@@ -208,7 +208,8 @@ Nouveaux index nécessaires à ces contrôles :
 Une suppression de blob n'est pas atomique avec la transaction Convex.
 La transaction du compte n'efface donc AUCUN fichier : elle inscrit chaque
 `storageId` propre dans `storageDeletions` (`pending`). La tâche
-`guestCleanup.processStorageDeletions` (Cron quotidien à 03:47 UTC,
+`guestCleanup.processStorageDeletions` (NON programmée dans
+`src/convex/crons.ts` : son activation est une décision distincte,
 `limit: 100`) supprime le blob puis marque la ligne `done`.
 
 - idempotente : une ligne `done` n'est jamais retraitée ;
@@ -303,7 +304,8 @@ le Top 10 et « Mon espace » lisent `publicDisplayName`.
 
 ## F. Dry-run réel
 
-Le Cron est déployé en `dryRun: true` à 03:17 UTC. Chaque exécution écrit
+Le Cron est déclaré dans `src/convex/crons.ts` (quotidien à 03:17 UTC) et
+déployé en `dryRun: true`. Chaque exécution écrit
 une ligne agrégée dans `guestCleanupRuns` (aucune donnée personnelle) et
 renvoie les compteurs :
 
@@ -362,7 +364,7 @@ Modifiés :
   `storageDeletions`, compteurs du journal ;
 - `src/convex/users.ts` — `touchActivity` persiste le type ;
 - `src/convex/referrals.ts` — gardes de parrainage orphelin ;
-- `convex.config.ts` — second Cron (file différée, 03:47 UTC) ;
+- `src/convex/crons.ts` — Cron quotidien de purge en dry-run (03:17 UTC) ;
 - `docs/rapport-invites-pseudonyme.md`, `docs/rotation-cle-convex.md`.
 
 ### Contrôles exécutés

@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountClassification from "../accountClassification.js";
 import type * as achievementCatalog from "../achievementCatalog.js";
 import type * as achievementEngine from "../achievementEngine.js";
 import type * as achievementProgress from "../achievementProgress.js";
@@ -50,6 +51,7 @@ import type * as connectors_types from "../connectors/types.js";
 import type * as connectors_urbanDictionary from "../connectors/urbanDictionary.js";
 import type * as connectors_wikimedia from "../connectors/wikimedia.js";
 import type * as connectors_youtube from "../connectors/youtube.js";
+import type * as crons from "../crons.js";
 import type * as crossSeed from "../crossSeed.js";
 import type * as customization from "../customization.js";
 import type * as customizationCatalog from "../customizationCatalog.js";
@@ -148,6 +150,7 @@ import type * as stats from "../stats.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as subtitles from "../subtitles.js";
 import type * as textTranslate from "../textTranslate.js";
+import type * as userIdentity from "../userIdentity.js";
 import type * as users from "../users.js";
 import type * as webhookSignature from "../webhookSignature.js";
 import type * as youtubePipeline from "../youtubePipeline.js";
@@ -159,6 +162,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountClassification: typeof accountClassification;
   achievementCatalog: typeof achievementCatalog;
   achievementEngine: typeof achievementEngine;
   achievementProgress: typeof achievementProgress;
@@ -201,6 +205,7 @@ declare const fullApi: ApiFromModules<{
   "connectors/urbanDictionary": typeof connectors_urbanDictionary;
   "connectors/wikimedia": typeof connectors_wikimedia;
   "connectors/youtube": typeof connectors_youtube;
+  crons: typeof crons;
   crossSeed: typeof crossSeed;
   customization: typeof customization;
   customizationCatalog: typeof customizationCatalog;
@@ -299,6 +304,7 @@ declare const fullApi: ApiFromModules<{
   subscriptions: typeof subscriptions;
   subtitles: typeof subtitles;
   textTranslate: typeof textTranslate;
+  userIdentity: typeof userIdentity;
   users: typeof users;
   webhookSignature: typeof webhookSignature;
   youtubePipeline: typeof youtubePipeline;
