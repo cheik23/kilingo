@@ -2,22 +2,38 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import {
+  classifyAccount,
+  guestPurgeBlockReason,
+} from "./accountClassification";
 
 /* ═══════════════════════════════════════════════════════════════════════
    PURGE DES INVITÉS TEMPORAIRES — 28 jours consécutifs d'inactivité.
 
-   Règles appliquées, dans cet ordre :
-   1. Seul un compte EXPLICITEMENT invité est éligible :
-      `isAnonymous === true`, aucune adresse e-mail, aucun rôle attribué.
-      Un compte e-mail, un compte converti, un compte de démonstration
-      (rôle) et un compte de type indéterminé ne sont JAMAIS candidats.
-   2. Une date d'activité serveur fiable est obligatoire (`lastSeenAt`).
-      Un invité sans date est conservé et signalé, jamais supprimé.
-   3. L'éligibilité est REVÉRIFIÉE juste avant la suppression, sur la
-      lecture fraîche du document — pas seulement sur la sélection.
-   4. La tâche est idempotente : un second passage ne supprime rien.
-   5. Le mode par défaut est le DRY-RUN. Le mode actif exige un jeton de
-      confirmation explicite ; le Cron livré reste en dry-run.
+   Contrôles appliqués, dans cet ordre :
+   1. TYPE PERSISTÉ : seul `users.accountType === "guest"` est candidat.
+      Un type absent, `demo`, `email`, `staff`, `test` ou `unknown` est
+      protégé. `isAnonymous` seul ne suffit JAMAIS.
+   2. MARQUEURS : `isDemo === true` et tout rôle attribué excluent le
+      compte, même si le type déclaré dit « guest ».
+   3. IDENTITÉ E-MAIL : une adresse ou une vérification d'e-mail exclut
+      le compte (invité converti compris).
+   4. DATE SERVEUR : `lastSeenAt` doit exister et être antérieure de
+      28 jours au moins. Une réactivation réécrit ce champ et remet le
+      délai à zéro.
+   5. RELECTURE FRAÎCHE : la décision se prend sur l'état ACTUEL, relu
+      juste avant la suppression (transaction Convex sérialisable).
+   6. RÉFÉRENCES PARTAGÉES : un fichier audio partagé avec un autre
+      compte, un abonnement payant ou une référence de parrainage
+      partagée ne sont jamais détruits par cette tâche.
+
+   Idempotence : un second passage ne supprime rien. Le lot est borné.
+   Le mode par défaut est le DRY-RUN ; le mode actif exige un jeton de
+   confirmation explicite. Le Cron livré reste en dry-run.
+
+   Les fichiers audio ne sont PAS supprimés dans la transaction du compte :
+   ils sont inscrits dans `storageDeletions` puis effacés par une tâche
+   séparée, idempotente et traçable (`processStorageDeletions`).
 
    Aucune donnée personnelle n'est écrite dans le journal d'exécution :
    seulement des compteurs agrégés.
@@ -37,33 +53,19 @@ export const MAX_PURGE_BATCH = 100;
 
 /**
  * Fenêtre de lecture par exécution. Elle absorbe les comptes non éligibles
- * (rôle, démo) qui occupent l'index sans jamais progresser : 5 fois le lot
- * effectif, plafonné, pour ne pas rebalayer la table.
+ * (type protégé, démo) qui occupent l'index sans jamais progresser : 5 fois
+ * le lot effectif, plafonné, pour ne pas rebalayer la table.
  */
 export const MAX_SCAN_WINDOW = MAX_PURGE_BATCH * 5;
 
 /** Plafond de l'inventaire agrégé du dry-run. */
 export const MAX_SNAPSHOT = 1_000;
 
+/** Plafond de la file de suppression différée traitée par passage. */
+export const MAX_STORAGE_DELETIONS = 100;
+
 /** Jeton exigé pour le mode actif — évite une suppression par accident. */
 export const PURGE_CONFIRMATION = "supprimer-invites-inactifs";
-
-type GuestProfile = Pick<
-  Doc<"users">,
-  "isAnonymous" | "email" | "emailVerificationTime" | "role"
->;
-
-/**
- * Compte invité temporaire CONFIRMÉ. Le rôle est un marqueur d'exploitation
- * (admin, membre, démonstration) : sa présence exclut la suppression.
- */
-export function isTemporaryGuest(user: GuestProfile): boolean {
-  if (user.isAnonymous !== true) return false;
-  if (typeof user.email === "string" && user.email.trim() !== "") return false;
-  if (user.emailVerificationTime !== undefined) return false;
-  if (user.role !== undefined) return false;
-  return true;
-}
 
 /** `now - lastSeenAt >= 28 jours`, en UTC, sur un champ serveur. */
 export function isInactivePastRetention(
@@ -76,10 +78,10 @@ export function isInactivePastRetention(
 
 /* ── Suppression en cascade ──────────────────────────────────────────
    Chaque table possède un index dont le PREMIER champ est `userId`.
-   `ovLogs` (journal technique, sans index par compte) et les références
-   d'audit administrateur (`ovContents.rightsReviewedBy`,
-   `ovRightsLedger.actor`) ne sont pas des données personnelles d'invité :
-   elles restent intactes et ne sont jamais balayées sans index. */
+   `ovLogs` est anonymisé (la ligne technique reste, la référence part)
+   via son index `by_user`. Les références d'audit administrateur
+   (`ovContents.rightsReviewedBy`, `ovRightsLedger.actor`) ne peuvent
+   viser qu'un compte à rôle : un `guest` n'en a jamais. */
 
 type UserOwnedTable =
   | "userLanguages"
@@ -182,6 +184,74 @@ async function deleteByUserIndex(
 }
 
 /**
+ * Fichiers audio/vidéo d'un compte qui sont AUSSI référencés par un autre
+ * compte. Aucun de ces fichiers ne doit être supprimé : la purge refuse
+ * alors le compte entier (aucune suppression partielle).
+ */
+async function findSharedStorageIds(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<Id<"_storage">[]> {
+  const media = await ctx.db
+    .query("userMedia")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  const shared: Id<"_storage">[] = [];
+  for (const row of media) {
+    if (!row.storageId) continue;
+    const referencing = await ctx.db
+      .query("userMedia")
+      .withIndex("by_storage", (q) => q.eq("storageId", row.storageId))
+      .collect();
+    if (referencing.some((other) => other.userId !== userId)) {
+      shared.push(row.storageId);
+    }
+  }
+  return shared;
+}
+
+/** Un abonnement payant (même expiré) protège le compte. */
+async function hasSubscription(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const row = await ctx.db
+    .query("subscriptions")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  return row !== null;
+}
+
+/**
+ * Inscrit un fichier dans la file de suppression différée, une seule fois
+ * par identifiant de stockage. Idempotent : un second appel ne crée pas de
+ * doublon.
+ */
+async function enqueueStorageDeletions(
+  ctx: MutationCtx,
+  storageIds: ReadonlyArray<Id<"_storage">>,
+  userId: Id<"users">,
+  now: number,
+): Promise<number> {
+  let queued = 0;
+  for (const storageId of new Set(storageIds)) {
+    const existing = await ctx.db
+      .query("storageDeletions")
+      .withIndex("by_storage", (q) => q.eq("storageId", storageId))
+      .first();
+    if (existing) continue;
+    await ctx.db.insert("storageDeletions", {
+      storageId,
+      userId,
+      requestedAt: now,
+      status: "pending",
+    });
+    queued += 1;
+  }
+  return queued;
+}
+
+/**
  * Supprime l'identité d'authentification AVANT le document utilisateur :
  * sessions, jetons de rafraîchissement, comptes et codes de vérification.
  * Sans cela, l'identité resterait active et pourrait recréer une session.
@@ -217,46 +287,82 @@ async function deleteAuthIdentity(
   }
 }
 
+type DeletionResult = {
+  queuedStorageDeletions: number;
+  sharedReferencesKept: number;
+  anonymizedLogs: number;
+};
+
 /**
- * Supprime un invité et TOUTES ses données. Une seule transaction : en cas
- * d'échec, rien n'est supprimé (aucun profil fantôme, aucune ligne orpheline).
+ * Supprime un invité et TOUTES ses données propres, dans une seule
+ * transaction : en cas d'échec, rien n'est supprimé (aucun profil fantôme,
+ * aucune ligne orpheline).
+ *
+ * Les références PARTAGÉES ne sont jamais détruites :
+ * - un fichier audio référencé par un autre compte a déjà fait échouer le
+ *   précontrôle ; il n'arrive jamais ici ;
+ * - une ligne `referrals` dont l'autre partie est un autre compte est
+ *   conservée (historique du parrain ou du filleul) ;
+ * - une ligne `ovLogs` reste, seule la référence au compte est retirée.
  */
 async function deleteGuestAccount(
   ctx: MutationCtx,
   userId: Id<"users">,
-): Promise<void> {
-  // Fichiers audio/vidéo possédés : le blob part avec la ligne `userMedia`.
+  now: number,
+): Promise<DeletionResult> {
   const media = await ctx.db
     .query("userMedia")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
-  for (const row of media) {
-    if (!row.storageId) continue;
-    try {
-      await ctx.storage.delete(row.storageId);
-    } catch {
-      // Blob déjà absent : la ligne reste supprimée ci-dessous.
-    }
-  }
+  const storageIds = media
+    .map((row) => row.storageId)
+    .filter((id): id is Id<"_storage"> => id !== undefined);
+  const queuedStorageDeletions = await enqueueStorageDeletions(
+    ctx,
+    storageIds,
+    userId,
+    now,
+  );
 
   for (const { table, index } of USER_OWNED_TABLES) {
     await deleteByUserIndex(ctx, table, index, userId);
   }
 
+  // Parrainage : une ligne self-référente appartient au seul compte
+  // supprimé. Toute ligne partagée avec un autre compte est conservée.
+  let sharedReferencesKept = 0;
   const asReferrer = await ctx.db
     .query("referrals")
     .withIndex("by_referrer", (q) => q.eq("referrerId", userId))
     .collect();
-  for (const row of asReferrer) await ctx.db.delete(row._id);
-
+  for (const row of asReferrer) {
+    if (row.referredId === userId) await ctx.db.delete(row._id);
+    else sharedReferencesKept += 1;
+  }
   const asReferred = await ctx.db
     .query("referrals")
     .withIndex("by_referred", (q) => q.eq("referredId", userId))
     .collect();
-  for (const row of asReferred) await ctx.db.delete(row._id);
+  for (const row of asReferred) {
+    if (row.referrerId === userId) await ctx.db.delete(row._id);
+    else sharedReferencesKept += 1;
+  }
+
+  // Journal technique : la ligne reste (traçabilité), la référence part.
+  const logs = await ctx.db
+    .query("ovLogs")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  for (const log of logs) await ctx.db.patch(log._id, { userId: undefined });
 
   await deleteAuthIdentity(ctx, userId);
   await ctx.db.delete(userId);
+
+  return {
+    queuedStorageDeletions,
+    sharedReferencesKept,
+    anonymizedLogs: logs.length,
+  };
 }
 
 /**
@@ -306,10 +412,15 @@ export const purgeInactiveGuests = internalMutation({
     let eligible = 0;
     let deleted = 0;
     let keptNotEligible = 0;
+    let skippedSharedStorage = 0;
+    let skippedFinancialRecords = 0;
+    let sharedReferencesKept = 0;
+    let anonymizedLogs = 0;
+    let queuedStorageDeletions = 0;
     let stoppedAtBatchLimit = false;
 
     for (const candidate of batch) {
-      if (!args.dryRun && eligible >= limit) {
+      if (!args.dryRun && deleted >= limit) {
         stoppedAtBatchLimit = true;
         break;
       }
@@ -318,38 +429,71 @@ export const purgeInactiveGuests = internalMutation({
       const lastSeenAt = fresh?.lastSeenAt;
       if (
         !fresh ||
-        !isTemporaryGuest(fresh) ||
-        typeof lastSeenAt !== "number" ||
+        guestPurgeBlockReason(fresh) !== null ||
         !isInactivePastRetention(lastSeenAt, now)
       ) {
         keptNotEligible += 1;
         continue;
       }
+
+      // Précontrôle : aucun fichier partagé, aucun abonnement payant.
+      const shared = await findSharedStorageIds(ctx, fresh._id);
+      if (shared.length > 0) {
+        skippedSharedStorage += 1;
+        continue;
+      }
+      if (await hasSubscription(ctx, fresh._id)) {
+        skippedFinancialRecords += 1;
+        continue;
+      }
+
       eligible += 1;
       if (args.dryRun) continue;
+
+      // Contrôle FINAL, immédiatement avant la suppression : type et date
+      // sont relus une seconde fois. La transaction Convex est sérialisable,
+      // donc cette lecture est l'état committé, pas un cache.
+      const final = await ctx.db.get(fresh._id);
+      if (
+        !final ||
+        guestPurgeBlockReason(final) !== null ||
+        !isInactivePastRetention(final.lastSeenAt, now)
+      ) {
+        keptNotEligible += 1;
+        continue;
+      }
       // Aucun try/catch : une erreur annule TOUTE la transaction (aucune
       // suppression partielle, aucun profil fantôme). Le Cron réessaiera.
-      await deleteGuestAccount(ctx, fresh._id);
+      const result = await deleteGuestAccount(ctx, final._id, now);
       deleted += 1;
+      sharedReferencesKept += result.sharedReferencesKept;
+      anonymizedLogs += result.anonymizedLogs;
+      queuedStorageDeletions += result.queuedStorageDeletions;
     }
 
     // Inventaire agrégé du dry-run — aucun identifiant, aucune adresse.
     let guestsConfirmed = 0;
+    let unclassifiedGuests = 0;
+    let demoAccounts = 0;
+    let testAccounts = 0;
     let emailAccounts = 0;
     let indeterminate = 0;
     let guestsWithoutActivityDate = 0;
     let roleAccounts = 0;
     for (const user of snapshot) {
-      const hasEmail =
-        typeof user.email === "string" && user.email.trim() !== "";
-      if (hasEmail) {
-        emailAccounts += 1;
-      } else if (user.isAnonymous === true) {
-        // Un rôle est un marqueur d'exploitation : ces comptes sont comptés
-        // À PART, jamais dans les « invités confirmés » (catégorie C).
-        if (user.role !== undefined) roleAccounts += 1;
-        else guestsConfirmed += 1;
+      const type = classifyAccount(user);
+      if (type === "guest") {
+        guestsConfirmed += 1;
+        if (user.accountType === undefined) unclassifiedGuests += 1;
         if (typeof user.lastSeenAt !== "number") guestsWithoutActivityDate += 1;
+      } else if (type === "demo") {
+        demoAccounts += 1;
+      } else if (type === "test") {
+        testAccounts += 1;
+      } else if (type === "email") {
+        emailAccounts += 1;
+      } else if (type === "staff") {
+        roleAccounts += 1;
       } else {
         indeterminate += 1;
       }
@@ -366,6 +510,19 @@ export const purgeInactiveGuests = internalMutation({
       eligible,
       deleted,
       truncated: scanTruncated || truncatedSnapshot || stoppedAtBatchLimit,
+      guestsConfirmed,
+      unclassifiedGuests,
+      demoAccounts,
+      testAccounts,
+      emailAccounts,
+      roleAccounts,
+      indeterminate,
+      guestsWithoutActivityDate,
+      skippedSharedStorage,
+      skippedFinancialRecords,
+      sharedReferencesKept,
+      anonymizedLogs,
+      queuedStorageDeletions,
     });
 
     return {
@@ -374,6 +531,9 @@ export const purgeInactiveGuests = internalMutation({
       cutoff,
       scanned: snapshot.length,
       guestsConfirmed,
+      unclassifiedGuests,
+      demoAccounts,
+      testAccounts,
       roleAccounts,
       emailAccounts,
       indeterminate,
@@ -382,6 +542,11 @@ export const purgeInactiveGuests = internalMutation({
       eligible,
       deleted,
       keptNotEligible,
+      skippedSharedStorage,
+      skippedFinancialRecords,
+      sharedReferencesKept,
+      anonymizedLogs,
+      queuedStorageDeletions,
       truncated: scanTruncated || truncatedSnapshot || stoppedAtBatchLimit,
     };
   },
@@ -391,6 +556,9 @@ export const purgeInactiveGuests = internalMutation({
     cutoff: v.number(),
     scanned: v.number(),
     guestsConfirmed: v.number(),
+    unclassifiedGuests: v.number(),
+    demoAccounts: v.number(),
+    testAccounts: v.number(),
     roleAccounts: v.number(),
     emailAccounts: v.number(),
     indeterminate: v.number(),
@@ -399,7 +567,61 @@ export const purgeInactiveGuests = internalMutation({
     eligible: v.number(),
     deleted: v.number(),
     keptNotEligible: v.number(),
+    skippedSharedStorage: v.number(),
+    skippedFinancialRecords: v.number(),
+    sharedReferencesKept: v.number(),
+    anonymizedLogs: v.number(),
+    queuedStorageDeletions: v.number(),
     truncated: v.boolean(),
   }),
 });
 
+/**
+ * Suppression DIFFÉRÉE des fichiers. Une suppression de blob n'est pas
+ * atomique avec la transaction du compte : elle est donc inscrite dans
+ * `storageDeletions` pendant la transaction, puis traitée ici.
+ *
+ * Idempotent : un fichier déjà absent est marqué `done` sans erreur ; un
+ * second passage ne retraite pas une ligne terminée. Traçable : chaque
+ * ligne garde la date de demande, la date de fin et le compte d'origine.
+ */
+export const processStorageDeletions = internalMutation({
+  args: {
+    limit: v.optional(v.number()),
+    now: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const now = args.now ?? Date.now();
+    const limit = Math.min(
+      Math.max(Math.trunc(args.limit ?? MAX_STORAGE_DELETIONS), 1),
+      MAX_STORAGE_DELETIONS,
+    );
+    const pending = await ctx.db
+      .query("storageDeletions")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .take(limit + 1);
+    const batch = pending.slice(0, limit);
+
+    let completed = 0;
+    for (const row of batch) {
+      // `delete` sur un blob déjà absent est un no-op documenté : la tâche
+      // reste idempotente même si un fichier a disparu par un autre canal.
+      // `ctx.storage` d'une mutation est un StorageWriter : il n'expose pas
+      // `get`, et cette tâche n'a pas besoin de lire le contenu.
+      await ctx.storage.delete(row.storageId);
+      await ctx.db.patch(row._id, { status: "done", completedAt: now });
+      completed += 1;
+    }
+
+    return {
+      processed: batch.length,
+      completed,
+      truncated: pending.length > limit,
+    };
+  },
+  returns: v.object({
+    processed: v.number(),
+    completed: v.number(),
+    truncated: v.boolean(),
+  }),
+});

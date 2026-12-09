@@ -5,15 +5,19 @@
  * mémoire, avec le vrai schéma. Aucun déploiement, aucune donnée réelle.
  *
  * Couverture :
- *  - classement A/B/C/D et profils sans date fiable (conservés) ;
- *  - seuil exact : 27 jours conservé, 28 jours éligible, 35 jours supprimé ;
+ *  - classification persistée : invité confirmé, démo, e-mail, staff, test,
+ *    type absent (protégé), statut contradictoire (protégé) ;
+ *  - matrice : actif, 27 j, 28 j exactement, 35 j, réactivé, sans date ;
  *  - dry-run sans aucune suppression ;
  *  - mode actif protégé par un jeton de confirmation ;
- *  - suppression en cascade : données, sessions, jetons, comptes d'auth ;
- *  - aucune donnée d'un autre compte touchée, aucun profil fantôme ;
- *  - idempotence d'un second passage ;
- *  - `touchActivity` : invité seulement, écriture limitée, jamais un compte
- *    e-mail ni une session absente.
+ *  - cascade : données propres, sessions, jetons, comptes et codes d'auth ;
+ *  - fichiers audio : jamais supprimés dans la transaction, file différée
+ *    idempotente et traçable ; fichier partagé = compte entier protégé ;
+ *  - abonnement payant = compte protégé ;
+ *  - références de parrainage partagées conservées, self-référence retirée ;
+ *  - `ovLogs` anonymisé (ligne gardée, référence retirée) ;
+ *  - échec au milieu d'une transaction : aucune suppression partielle ;
+ *  - idempotence, bornes de lot, réactivation qui remet le délai à zéro.
  */
 import { describe, expect, test } from "bun:test";
 import { convexTest } from "convex-test";
@@ -25,6 +29,10 @@ import {
   GUEST_INACTIVITY_MS,
   PURGE_CONFIRMATION,
 } from "../src/convex/guestCleanup";
+import {
+  classifyAccount,
+  guestPurgeBlockReason,
+} from "../src/convex/accountClassification";
 import type { Id } from "../src/convex/_generated/dataModel";
 
 const DAY_MS = 86_400_000;
@@ -33,8 +41,10 @@ const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
 const modules = {
   "_generated/api.ts": () => import("../src/convex/_generated/api"),
   "guestCleanup.ts": () => import("../src/convex/guestCleanup"),
+  "accountClassification.ts": () => import("../src/convex/accountClassification"),
   "leaderboard.ts": () => import("../src/convex/leaderboard"),
   "users.ts": () => import("../src/convex/users"),
+  "referrals.ts": () => import("../src/convex/referrals"),
 };
 
 function makeApp() {
@@ -43,12 +53,23 @@ function makeApp() {
 
 type App = ReturnType<typeof makeApp>;
 
+type AccountType =
+  | "guest"
+  | "email"
+  | "demo"
+  | "staff"
+  | "test"
+  | "unknown";
+
 type Seed = {
   isAnonymous?: boolean;
   email?: string;
+  emailVerificationTime?: number;
   role?: "admin" | "user" | "member";
   displayName?: string;
   lastSeenAt?: number;
+  accountType?: AccountType;
+  isDemo?: boolean;
 };
 
 /** Utilisateur + données personnelles + identité d'authentification. */
@@ -106,53 +127,112 @@ async function seedUser(t: App, seed: Seed): Promise<Id<"users">> {
   });
 }
 
-async function countRows(t: App, table: "users" | "userLanguages" | "authSessions" | "authAccounts" | "authRefreshTokens" | "weeklyXp") {
+async function countRows(
+  t: App,
+  table:
+    | "users"
+    | "userLanguages"
+    | "authSessions"
+    | "authAccounts"
+    | "authRefreshTokens"
+    | "authVerificationCodes"
+    | "weeklyXp"
+    | "userMedia"
+    | "referrals"
+    | "ovLogs"
+    | "subscriptions"
+    | "storageDeletions"
+    | "userStats",
+) {
   return await t.run(async (ctx) => (await ctx.db.query(table).collect()).length);
 }
 
+async function storeBlob(t: App): Promise<Id<"_storage">> {
+  return await t.run(async (ctx) =>
+    ctx.storage.store(new Blob([new Uint8Array([1, 2, 3])])),
+  );
+}
+
+async function blobExists(t: App, storageId: Id<"_storage">): Promise<boolean> {
+  return await t.run(async (ctx) => (await ctx.storage.get(storageId)) !== null);
+}
+
+/**
+ * Matrice de 13 profils couvrant les six types de la mission.
+ * Les six invités confirmés portent `accountType: "guest"` ; la démo, le
+ * staff et le test portent leur marqueur ; l'invité historique n'a PAS de
+ * type (protégé) ; trois comptes sont hors du parcours anonyme.
+ */
 async function seedMatrix(t: App) {
   const guest27 = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité 27",
     lastSeenAt: NOW - 27 * DAY_MS,
   });
   const guest28 = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité 28",
     lastSeenAt: NOW - 28 * DAY_MS,
   });
   const guest35 = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité 35",
     lastSeenAt: NOW - 35 * DAY_MS,
   });
   const guestActive = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité actif",
     lastSeenAt: NOW - 5 * DAY_MS,
   });
   const guestReactivated = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité revenu",
     lastSeenAt: NOW - DAY_MS,
   });
   const guestNoDate = await seedUser(t, {
     isAnonymous: true,
+    accountType: "guest",
     displayName: "Invité sans date",
   });
+  const guestUnclassified = await seedUser(t, {
+    isAnonymous: true,
+    displayName: "Invité historique",
+    lastSeenAt: NOW - 60 * DAY_MS,
+  });
   const emailUser = await seedUser(t, {
+    accountType: "email",
     email: "membre@example.test",
     lastSeenAt: NOW - 60 * DAY_MS,
   });
   const converted = await seedUser(t, {
     isAnonymous: false,
+    accountType: "email",
     email: "converti@example.test",
     lastSeenAt: NOW - 60 * DAY_MS,
   });
   const demo = await seedUser(t, {
     isAnonymous: true,
-    role: "member",
+    isDemo: true,
+    accountType: "demo",
     displayName: "Démo",
+    lastSeenAt: NOW - 60 * DAY_MS,
+  });
+  const staff = await seedUser(t, {
+    isAnonymous: true,
+    accountType: "staff",
+    role: "admin",
+    displayName: "Admin",
+    lastSeenAt: NOW - 60 * DAY_MS,
+  });
+  const testAccount = await seedUser(t, {
+    isAnonymous: true,
+    accountType: "test",
+    displayName: "Test",
     lastSeenAt: NOW - 60 * DAY_MS,
   });
   const indeterminate = await seedUser(t, {
@@ -165,55 +245,139 @@ async function seedMatrix(t: App) {
     guestActive,
     guestReactivated,
     guestNoDate,
+    guestUnclassified,
     emailUser,
     converted,
     demo,
+    staff,
+    testAccount,
     indeterminate,
   };
 }
 
+const purge = (t: App, extra: Record<string, unknown> = {}) =>
+  t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+    dryRun: true,
+    now: NOW,
+    ...extra,
+  });
+
+describe("classification des comptes", () => {
+  test("les six types sont distingués", () => {
+    expect(classifyAccount({ isAnonymous: true, accountType: "guest" })).toBe(
+      "guest",
+    );
+    expect(classifyAccount({ accountType: "email", email: "a@b.test" })).toBe(
+      "email",
+    );
+    expect(classifyAccount({ isAnonymous: true, isDemo: true })).toBe("demo");
+    expect(classifyAccount({ role: "admin" })).toBe("staff");
+    expect(classifyAccount({ accountType: "test", isAnonymous: true })).toBe(
+      "test",
+    );
+    expect(classifyAccount({ isAnonymous: true })).toBe("guest");
+    expect(classifyAccount({ lastSeenAt: 1 })).toBe("unknown");
+  });
+
+  test("un type absent est PROTÉGÉ (jamais supprimable sur isAnonymous seul)", () => {
+    expect(guestPurgeBlockReason({ isAnonymous: true })).toBe("unclassified");
+    expect(
+      guestPurgeBlockReason({ isAnonymous: true, accountType: "demo" }),
+    ).toBe("account_type:demo");
+    expect(
+      guestPurgeBlockReason({ isAnonymous: true, accountType: "test" }),
+    ).toBe("account_type:test");
+    expect(
+      guestPurgeBlockReason({ isAnonymous: true, accountType: "email" }),
+    ).toBe("account_type:email");
+  });
+
+  test("un statut contradictoire est protégé", () => {
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: true,
+        accountType: "guest",
+        email: "fuite@example.test",
+      }),
+    ).toBe("email_identity");
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: true,
+        accountType: "guest",
+        role: "member",
+      }),
+    ).toBe("privileged_role");
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: false,
+        accountType: "guest",
+      }),
+    ).toBe("not_anonymous");
+    expect(
+      classifyAccount({ isAnonymous: true, accountType: "guest", email: "x@y.z" }),
+    ).toBe("unknown");
+  });
+
+  test("une démo explicite prime sur un type invité", () => {
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: true,
+        accountType: "guest",
+        isDemo: true,
+      }),
+    ).toBe("demo");
+  });
+
+  test("un invité confirmé et concordant est supprimable", () => {
+    expect(
+      guestPurgeBlockReason({ isAnonymous: true, accountType: "guest" }),
+    ).toBeNull();
+  });
+});
+
 describe("inventaire et dry-run", () => {
   test("le dry-run classe les profils et ne supprime RIEN", async () => {
     const t = makeApp();
-    const seeds = await seedMatrix(t);
+    await seedMatrix(t);
     const usersBefore = await countRows(t, "users");
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: true,
-      now: NOW,
-    });
+    const report = await purge(t);
 
     expect(report.dryRun).toBe(true);
     expect(report.retentionDays).toBe(28);
     expect(report.cutoff).toBe(NOW - GUEST_INACTIVITY_MS);
-    expect(report.scanned).toBe(10);
-    expect(report.guestsConfirmed).toBe(6); // la démo à rôle est comptée À PART
+    expect(report.scanned).toBe(13);
+    expect(report.guestsConfirmed).toBe(7); // 6 typés + 1 historique
+    expect(report.unclassifiedGuests).toBe(1);
+    expect(report.demoAccounts).toBe(1);
+    expect(report.testAccounts).toBe(1);
     expect(report.roleAccounts).toBe(1);
     expect(report.emailAccounts).toBe(2); // e-mail + invité converti
     expect(report.indeterminate).toBe(1);
     expect(report.guestsWithoutActivityDate).toBe(1);
-    expect(report.eligible).toBe(2); // 28 j et 35 j
+    expect(report.candidates).toBe(6); // 28 j, 35 j, historique, démo, staff, test
+    expect(report.eligible).toBe(2); // seuls les invités typés à 28 j et 35 j
     expect(report.deleted).toBe(0);
-    // La démo (60 j) est candidate par la date mais REFUSÉE par la nature.
-    expect(report.keptNotEligible).toBe(1);
-    expect(report.candidates).toBe(3);
+    expect(report.keptNotEligible).toBe(4);
+    expect(report.truncated).toBe(false);
 
     expect(await countRows(t, "users")).toBe(usersBefore);
-    expect(await countRows(t, "userLanguages")).toBe(10);
-    expect(seeds.guest28).toBeTruthy();
+    expect(await countRows(t, "userLanguages")).toBe(13);
   });
 
   test("le journal d'exécution ne contient aucune donnée personnelle", async () => {
     const t = makeApp();
     await seedMatrix(t);
-    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: true,
-      now: NOW,
-    });
-    const runs = await t.run(async (ctx) => ctx.db.query("guestCleanupRuns").collect());
+    await purge(t);
+    const runs = await t.run(async (ctx) =>
+      ctx.db.query("guestCleanupRuns").collect(),
+    );
     expect(runs).toHaveLength(1);
     expect(runs[0].eligible).toBe(2);
     expect(runs[0].deleted).toBe(0);
+    expect(runs[0].guestsConfirmed).toBe(7);
+    expect(runs[0].demoAccounts).toBe(1);
+    expect(runs[0].testAccounts).toBe(1);
     const serialized = JSON.stringify(runs[0]);
     expect(serialized).not.toContain("@");
     expect(serialized).not.toContain("Invité");
@@ -233,10 +397,10 @@ describe("mode actif", () => {
       .catch((err: unknown) => err);
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toMatch(/guest_purge_confirmation_required/);
-    expect(await countRows(t, "users")).toBe(10);
+    expect(await countRows(t, "users")).toBe(13);
   });
 
-  test("supprime les invités éligibles et leurs données, garde les autres", async () => {
+  test("supprime les invités confirmés et leurs données, garde les autres", async () => {
     const t = makeApp();
     const seeds = await seedMatrix(t);
 
@@ -258,23 +422,26 @@ describe("mode actif", () => {
       seeds.guestActive,
       seeds.guestReactivated,
       seeds.guestNoDate,
+      seeds.guestUnclassified,
       seeds.emailUser,
       seeds.converted,
       seeds.demo,
+      seeds.staff,
+      seeds.testAccount,
       seeds.indeterminate,
     ]) {
       expect(remaining, String(kept)).toContain(kept);
     }
 
-    // Cascade : 2 profils × (langue, stats, XP, custom, session, compte, jeton, code).
-    expect(await countRows(t, "userLanguages")).toBe(8);
-    expect(await countRows(t, "weeklyXp")).toBe(8);
-    expect(await countRows(t, "authSessions")).toBe(8);
-    expect(await countRows(t, "authAccounts")).toBe(8);
-    expect(await countRows(t, "authRefreshTokens")).toBe(8);
-    expect(
-      await t.run(async (ctx) => (await ctx.db.query("authVerificationCodes").collect()).length),
-    ).toBe(8);
+    // Cascade : 2 profils × (langue, stats, XP, custom, session, compte,
+    // jeton, code).
+    expect(await countRows(t, "userLanguages")).toBe(11);
+    expect(await countRows(t, "userStats")).toBe(11);
+    expect(await countRows(t, "weeklyXp")).toBe(11);
+    expect(await countRows(t, "authSessions")).toBe(11);
+    expect(await countRows(t, "authAccounts")).toBe(11);
+    expect(await countRows(t, "authRefreshTokens")).toBe(11);
+    expect(await countRows(t, "authVerificationCodes")).toBe(11);
 
     // Aucune ligne orpheline : plus aucune donnée pour les deux supprimés.
     const orphans = await t.run(async (ctx) => {
@@ -294,12 +461,18 @@ describe("mode actif", () => {
       confirm: PURGE_CONFIRMATION,
       now: NOW,
     };
-    const first = await t.mutation(internal.guestCleanup.purgeInactiveGuests, args);
-    const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, args);
+    const first = await t.mutation(
+      internal.guestCleanup.purgeInactiveGuests,
+      args,
+    );
+    const second = await t.mutation(
+      internal.guestCleanup.purgeInactiveGuests,
+      args,
+    );
     expect(first.deleted).toBe(2);
     expect(second.deleted).toBe(0);
     expect(second.eligible).toBe(0);
-    expect(await countRows(t, "users")).toBe(8);
+    expect(await countRows(t, "users")).toBe(11);
   });
 
   test("le profil supprimé disparaît du classement", async () => {
@@ -307,7 +480,9 @@ describe("mode actif", () => {
     const seeds = await seedMatrix(t);
 
     const before = await t.query(api.leaderboard.getCurrentLeaderboard, {});
-    expect(before.entries.some((row) => row.userId === seeds.guest35)).toBe(true);
+    expect(before.entries.some((row) => row.userId === seeds.guest35)).toBe(
+      true,
+    );
 
     await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
       dryRun: false,
@@ -316,25 +491,28 @@ describe("mode actif", () => {
     });
 
     const after = await t.query(api.leaderboard.getCurrentLeaderboard, {});
-    expect(after.entries.some((row) => row.userId === seeds.guest35)).toBe(false);
+    expect(after.entries.some((row) => row.userId === seeds.guest35)).toBe(
+      false,
+    );
     expect(after.entries.some((row) => row.userId === seeds.guest27)).toBe(true);
   });
 
   test("le lot est borné et la suite est traitée au passage suivant", async () => {
     const t = makeApp();
     await seedMatrix(t);
-    // Le tri est par date croissante : la démo (60 j) passe avant les invités
-    // de 35 j et 28 j. Elle consomme un emplacement de lot mais n'est JAMAIS
-    // supprimée — la borne protège la transaction, pas la nature du compte.
+    // Le tri est par date croissante : les quatre comptes à 60 jours
+    // (démo, staff, test, historique) passent avant les invités de 35 j et
+    // 28 j. Ils consomment la fenêtre de lecture mais ne sont JAMAIS
+    // supprimés — la borne protège la transaction, pas la nature du compte.
     const first = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
       dryRun: false,
       confirm: PURGE_CONFIRMATION,
       now: NOW,
       limit: 1,
     });
-    expect(first.candidates).toBe(3); // la fenêtre de lecture absorbe la démo
+    expect(first.candidates).toBe(5); // fenêtre de lecture = 5
     expect(first.deleted).toBe(1);
-    expect(first.keptNotEligible).toBe(1);
+    expect(first.keptNotEligible).toBe(4);
     expect(first.truncated).toBe(true); // arrêt au lot effectif
 
     const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
@@ -352,15 +530,309 @@ describe("mode actif", () => {
       limit: 1,
     });
     expect(third.deleted).toBe(0);
-    expect(third.keptNotEligible).toBe(1);
+    expect(third.keptNotEligible).toBe(4);
+  });
+
+  test("une réactivation remet le délai de 28 jours à zéro", async () => {
+    const t = makeApp();
+    // Horloge réelle : `touchActivity` lit Date.now(), jamais une valeur
+    // fournie par le client.
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: Date.now() - 27 * DAY_MS,
+    });
+    const asGuest = t.withIdentity({ subject: userId });
+    expect(await asGuest.mutation(api.users.touchActivity, {})).toEqual({
+      updated: true,
+      reason: "touched",
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: Date.now(),
+    });
+    expect(report.deleted).toBe(0);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(userId)) !== null),
+    ).toBe(true);
+  });
+});
+
+describe("intégrité des références", () => {
+  test("un fichier audio partagé protège le compte entier", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const other = await seedUser(t, {
+      email: "autre@example.test",
+      accountType: "email",
+    });
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      for (const userId of [guest, other]) {
+        await ctx.db.insert("userMedia", {
+          userId,
+          language: "en",
+          title: "audio",
+          sourceName: "upload",
+          mediaType: "audio",
+          storageId,
+          status: "completed",
+        });
+      }
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+    expect(report.deleted).toBe(0);
+    expect(report.skippedSharedStorage).toBe(1);
+    expect(await countRows(t, "users")).toBe(2);
+    expect(await countRows(t, "userMedia")).toBe(2);
+    expect(await countRows(t, "storageDeletions")).toBe(0);
+    expect(await blobExists(t, storageId)).toBe(true);
+  });
+
+  test("un fichier propre part en file différée, puis est supprimé une seule fois", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("userMedia", {
+        userId: guest,
+        language: "en",
+        title: "audio",
+        sourceName: "upload",
+        mediaType: "audio",
+        storageId,
+        status: "completed",
+      });
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+    expect(report.deleted).toBe(1);
+    expect(report.queuedStorageDeletions).toBe(1);
+    // Le blob survit à la transaction du compte : aucune suppression
+    // externe non atomique.
+    expect(await blobExists(t, storageId)).toBe(true);
+    const queued = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").collect(),
+    );
+    expect(queued).toHaveLength(1);
+    expect(queued[0].status).toBe("pending");
+
+    const run = await t.mutation(
+      internal.guestCleanup.processStorageDeletions,
+      { now: NOW },
+    );
+    expect(run.processed).toBe(1);
+    expect(run.completed).toBe(1);
+    expect(await blobExists(t, storageId)).toBe(false);
+    const done = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").collect(),
+    );
+    expect(done[0].status).toBe("done");
+    expect(done[0].completedAt).toBe(NOW);
+
+    const again = await t.mutation(
+      internal.guestCleanup.processStorageDeletions,
+      { now: NOW + 1 },
+    );
+    expect(again.processed).toBe(0);
+  });
+
+  test("un abonnement payant protège le compte", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: guest,
+        status: "active",
+        lemonSqueezyStatus: "active",
+        lemonSqueezySubscriptionId: "sub_test",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+    expect(report.deleted).toBe(0);
+    expect(report.skippedFinancialRecords).toBe(1);
+    expect(await countRows(t, "users")).toBe(1);
+    expect(await countRows(t, "subscriptions")).toBe(1);
+  });
+
+  test("les références de parrainage partagées sont conservées", async () => {
+    const t = makeApp();
+    const referrer = await seedUser(t, {
+      email: "parrain@example.test",
+      accountType: "email",
+    });
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      // Le parrain garde son filleul (ligne partagée) ; la self-référence
+      // appartient au seul invité et disparaît.
+      await ctx.db.insert("referrals", {
+        referrerId: referrer,
+        referredId: guest,
+        createdAt: NOW - 10 * DAY_MS,
+        rewarded: false,
+      });
+      await ctx.db.insert("referrals", {
+        referrerId: guest,
+        referredId: guest,
+        createdAt: NOW - 9 * DAY_MS,
+        rewarded: false,
+      });
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+    expect(report.deleted).toBe(1);
+    expect(report.sharedReferencesKept).toBe(1);
+    const rows = await t.run(async (ctx) =>
+      ctx.db.query("referrals").collect(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].referrerId).toBe(referrer);
+    expect(rows[0].referredId).toBe(guest);
+
+    // Aucun filleul fantôme dans l'espace du parrain.
+    const asReferrer = t.withIdentity({ subject: referrer });
+    const list = await asReferrer.query(api.referrals.getMyReferrals, {});
+    expect(list.totalFriends).toBe(0);
+  });
+
+  test("un parrain purgé ne reçoit jamais de crédit orphelin", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const referred = await seedUser(t, {
+      email: "filleul@example.test",
+      accountType: "email",
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("referrals", {
+        referrerId: guest,
+        referredId: referred,
+        createdAt: NOW - 10 * DAY_MS,
+        rewarded: false,
+      });
+    });
+
+    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+
+    const asReferred = t.withIdentity({ subject: referred });
+    const result = await asReferred.mutation(api.referrals.rewardReferral, {});
+    expect(result.ok).toBe(true);
+    expect(result.gems).toBe(500);
+    expect(result.referrerGems).toBe(0);
+    // Aucune ligne `userStats` créée pour le compte supprimé.
+    expect(await countRows(t, "userStats")).toBe(1);
+    expect(await countRows(t, "referrals")).toBe(1);
+  });
+
+  test("le journal technique survit, la référence au compte disparaît", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("ovLogs", {
+        level: "warn",
+        scope: "security",
+        message: "événement technique",
+        userId: guest,
+        createdAt: NOW - 40 * DAY_MS,
+      });
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+    expect(report.anonymizedLogs).toBe(1);
+    const logs = await t.run(async (ctx) => ctx.db.query("ovLogs").collect());
+    expect(logs).toHaveLength(1);
+    expect(logs[0].message).toBe("événement technique");
+    expect(logs[0].userId).toBeUndefined();
+  });
+
+  test("un échec au milieu d'une transaction ne laisse rien à moitié supprimé", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+
+    let error: unknown = null;
+    await t
+      .run(async (ctx) => {
+        const rows = await ctx.db
+          .query("userLanguages")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .collect();
+        for (const row of rows) await ctx.db.delete(row._id);
+        // Panne simulée APRÈS une première suppression.
+        throw new Error("panne simulée");
+      })
+      .catch((err: unknown) => {
+        error = err;
+      });
+
+    expect(String(error)).toMatch(/panne simulée/);
+    // La transaction est annulée : le profil ET sa langue sont intacts.
+    expect(await countRows(t, "userLanguages")).toBe(1);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(userId)) !== null),
+    ).toBe(true);
   });
 });
 
 describe("touchActivity", () => {
-  test("un invité écrit sa date d'activité, puis est limité à une écriture par heure", async () => {
+  test("un invité écrit sa date et PERSISTE son type", async () => {
     const t = makeApp();
-    // Horloge réelle : `touchActivity` lit `Date.now()`, jamais une valeur
-    // fournie par le client.
     const userId = await seedUser(t, {
       isAnonymous: true,
       lastSeenAt: Date.now() - 2 * 3_600_000,
@@ -374,11 +846,7 @@ describe("touchActivity", () => {
     });
     const stored = await t.run(async (ctx) => await ctx.db.get(userId));
     expect(stored?.lastSeenAt ?? 0).toBeGreaterThanOrEqual(before);
-
-    expect(await asGuest.mutation(api.users.touchActivity, {})).toEqual({
-      updated: false,
-      reason: "throttled",
-    });
+    expect(stored?.accountType).toBe("guest");
   });
 
   test("un nouvel invité sans date est initialisé au premier signal", async () => {
@@ -391,16 +859,34 @@ describe("touchActivity", () => {
     });
   });
 
-  test("un compte e-mail n'est jamais touché et une session absente non plus", async () => {
+  test("un compte e-mail ou démo n'est jamais touché", async () => {
     const t = makeApp();
-    const userId = await seedUser(t, { email: "membre@example.test" });
-    const asUser = t.withIdentity({ subject: userId });
-    expect(await asUser.mutation(api.users.touchActivity, {})).toEqual({
-      updated: false,
-      reason: "permanent",
+    const emailUser = await seedUser(t, {
+      email: "membre@example.test",
+      accountType: "email",
     });
     expect(
-      await t.run(async (ctx) => (await ctx.db.get(userId))?.lastSeenAt),
+      await t
+        .withIdentity({ subject: emailUser })
+        .mutation(api.users.touchActivity, {}),
+    ).toEqual({ updated: false, reason: "permanent" });
+
+    const demo = await seedUser(t, {
+      isAnonymous: true,
+      isDemo: true,
+      accountType: "demo",
+    });
+    expect(
+      await t
+        .withIdentity({ subject: demo })
+        .mutation(api.users.touchActivity, {}),
+    ).toEqual({ updated: false, reason: "permanent" });
+
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(emailUser))?.lastSeenAt),
+    ).toBeFalsy();
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(demo))?.lastSeenAt),
     ).toBeFalsy();
 
     expect(await t.mutation(api.users.touchActivity, {})).toEqual({

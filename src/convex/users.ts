@@ -6,6 +6,7 @@ import {
   isValidDisplayName,
   normalizeDisplayName,
 } from "./userIdentity";
+import { classifyAccount } from "./accountClassification";
 /** Écriture de `lastSeenAt` au plus une fois par heure et par compte. */
 const ACTIVITY_TOUCH_INTERVAL_MS = 3_600_000;
 
@@ -106,7 +107,9 @@ export const updateDisplayName = mutation({
  * - appelée par l'application sur ouverture/navigation/reprise d'onglet ;
  * - écriture limitée à une fois par heure (`ACTIVITY_TOUCH_INTERVAL_MS`) ;
  * - les comptes e-mail et permanents ne sont jamais touchés ;
- * - une page publique sans session ne peut pas appeler cette mutation.
+ * - une page publique sans session ne peut pas appeler cette mutation ;
+ * - c'est aussi le point où le TYPE `guest` est PERSISTÉ : la purge
+ *   n'accepte aucun compte dont le type n'a jamais été confirmé.
  */
 export const touchActivity = mutation({
   args: {},
@@ -116,17 +119,31 @@ export const touchActivity = mutation({
 
     const user = await ctx.db.get(userId);
     if (!user) return { updated: false, reason: "missing" };
-    if (user.isAnonymous !== true) return { updated: false, reason: "permanent" };
+    // Classification DÉRIVÉE, jamais `isAnonymous` seul : un compte démo,
+    // e-mail, à rôle, de test ou au statut contradictoire n'écrit rien.
+    if (classifyAccount(user) !== "guest") {
+      return { updated: false, reason: "permanent" };
+    }
 
     const now = Date.now();
     if (
       typeof user.lastSeenAt === "number" &&
       now - user.lastSeenAt < ACTIVITY_TOUCH_INTERVAL_MS
     ) {
+      // Une activité récente a déjà été enregistrée. Le type, lui, peut
+      // manquer sur un compte historique : on le confirme une seule fois.
+      if (user.accountType === undefined) {
+        await ctx.db.patch(userId, { accountType: "guest" });
+      }
       return { updated: false, reason: "throttled" };
     }
 
-    await ctx.db.patch(userId, { lastSeenAt: now });
+    await ctx.db.patch(userId, {
+      lastSeenAt: now,
+      // Persiste le type : la purge exige ce champ. Un type déjà écrit et
+      // différent de `guest` n'arrive jamais ici (classify l'aurait protégé).
+      accountType: "guest",
+    });
     return { updated: true, reason: "touched" };
   },
   returns: v.object({

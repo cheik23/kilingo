@@ -24,6 +24,33 @@ type ReferralRow = {
 async function rewardReferralInternal(ctx: MutationCtx, row: ReferralRow) {
   if (row.rewarded) return { gems: 0, referrerGems: 0, alreadyRewarded: true };
   const now = Date.now();
+  // La purge des invités peut retirer UNE des deux parties. `ensureStats`
+  // créerait alors une ligne orpheline pour un compte inexistant : la part
+  // du compte encore présent est versée, l'autre est abandonnée, et la
+  // ligne de parrainage est clôturée (elle reste comme historique).
+  const [referrer, referred] = await Promise.all([
+    ctx.db.get(row.referrerId),
+    ctx.db.get(row.referredId),
+  ]);
+  if (!referrer || !referred) {
+    let gems = 0;
+    if (referred) {
+      gems = await addGemsInternal(
+        ctx,
+        row.referredId,
+        REFERRAL_REWARD,
+        "referral_reward",
+      );
+      await insertNotification(ctx, {
+        userId: row.referredId,
+        kind: "achievement",
+        title: `+${REFERRAL_REWARD} gems`,
+        body: "Bienvenue sur Kilingo — ta récompense de parrainage est arrivée.",
+      });
+    }
+    await ctx.db.patch(row._id, { rewarded: true, rewardedAt: now });
+    return { gems, referrerGems: 0, alreadyRewarded: false };
+  }
   const gems = await addGemsInternal(ctx, row.referredId, REFERRAL_REWARD, "referral_reward");
   const referrerGems = await addGemsInternal(ctx, row.referrerId, REFERRAL_REWARD, "referral_reward");
   await insertNotification(ctx, {
@@ -160,20 +187,30 @@ export const getMyReferrals = query({
       .withIndex("by_referrer", (q) => q.eq("referrerId", userId))
       .order("desc")
       .collect();
-    const friends = await Promise.all(rows.map(async (row) => {
+    const friends: Array<{
+      id: Id<"users">;
+      name: string;
+      joinedAt: number;
+      rewarded: boolean;
+    }> = [];
+    for (const row of rows) {
       const user = await ctx.db.get(row.referredId);
-      return {
+      // Compte purgé : la ligne de parrainage est conservée comme
+      // historique, mais elle ne doit pas apparaître comme un filleul
+      // fantôme « Kilingo » dans l'espace du parrain.
+      if (!user) continue;
+      friends.push({
         id: row.referredId,
         // Les invités n'ont pas de `name` : leur pseudo vit dans
         // `displayName`. Sans ce repli, tout filleul invité s'affichait
         // « Kilingo » dans la liste du parrain.
-        name: user?.displayName ?? user?.name ?? "Kilingo",
+        name: user.displayName ?? user.name ?? "Kilingo",
         // Pas d'e-mail : le parrain n'a pas besoin de l'adresse du filleul
         // pour voir son filleul, et la minimisation prime sur le confort.
         joinedAt: row.createdAt,
         rewarded: row.rewarded,
-      };
-    }));
+      });
+    }
     return {
       inviteCode: userId,
       friends,

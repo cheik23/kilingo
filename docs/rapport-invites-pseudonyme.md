@@ -1,298 +1,365 @@
-# Pseudonyme invité et purge à 28 jours — rapport de mission
+# Comptes invités — classification, purge et parcours utilisateur
 
 Date : 9 décembre 2026.
-Branche de travail : `freebuff/c53c7f3d5486a4d95631fccb`.
-Commit de départ : `74861d7` (« Résout les trois derniers écarts documentaires »).
-Backend visé : `whimsical-kookabura-560` (Development). Aucune opération
-Production, aucune suppression de compte réelle.
+Branche : `work/p034-shadow-privacy`.
+Backend visé : `whimsical-kookabura-560` (Development).
+Production : jamais approchée. Aucune suppression réelle.
+
+Ce document remplace le rapport du commit `e571264`. Il décrit l'état
+RÉEL du code après la mission corrective. Les chiffres du dry-run sur le
+backend Development sont signalés comme non disponibles tant que la clé
+de déploiement ne permet pas de lire les données (voir §F).
 
 ---
 
-## A. Pseudonyme
+## A. Classification persistante des comptes
 
-### Cause identifiée
+### Pourquoi `isAnonymous` ne suffit pas
 
-Le pseudo était bien ENREGISTRÉ côté serveur (`users.displayName`, mutation
-`users.updateDisplayName`) et bien lu par le profil. Mais le classement lisait
-un autre champ :
+`@convex-dev/auth` crée un invité avec `isAnonymous: true`. Une
+démonstration créée par le même parcours, un compte de test ou un compte
+historique incomplet portent le même drapeau. Supprimer sur ce seul champ
+détruirait des comptes qui ne sont pas des invités temporaires.
 
-- `src/convex/leaderboard.ts`, `getCurrentLeaderboard` :
-  `name: user?.name ?? user?.email ?? "KILINGO"` ;
-- `src/convex/ranking.ts`, `decorate` : même ligne, pour le classement
-  multi-périodes et le classement des filleuls.
+### Types et champs
 
-Les comptes créés par le fournisseur **anonyme** de `@convex-dev/auth` n'ont
-jamais de `users.name`. Les deux lectures retombaient donc sur `"KILINGO"`
-pour tous les invités, alors que leur pseudo existait. `src/convex/referrals.ts`
-avait déjà corrigé exactement ce défaut pour la liste des filleuls (commentaire
-« Les invités n'ont pas de `name` : leur pseudo vit dans `displayName` ») :
-le classement n'avait pas reçu le même correctif.
+`users.accountType` (optionnel) prend six valeurs :
 
-Second défaut, plus discret : `MySpaceView` affichait `user?.name ??
-t("space.title")` — un invité voyait « Mon espace » au lieu de son pseudo.
-
-### Correction
-
-Nouveau module `src/convex/userIdentity.ts`, source de vérité unique :
-
-| Fonction | Rôle |
-|---|---|
-| `normalizeDisplayName` | NFC, espaces multiples réduits, bords nettoyés |
-| `countDisplayNameCharacters` | longueur en points de code Unicode |
-| `isValidDisplayName` | 3 à 20 points de code, au moins une lettre/chiffre, aucun caractère de contrôle |
-| `publicDisplayName` | `displayName` → `name` → `KILINGO` (jamais l'e-mail) |
-
-Fichiers modifiés :
-
-- `src/convex/userIdentity.ts` (nouveau) ;
-- `src/convex/users.ts` — validation serveur par les helpers ;
-- `src/convex/leaderboard.ts` — `name: publicDisplayName(user)` ;
-- `src/convex/ranking.ts` — idem ;
-- `src/components/learner/MySpaceView.tsx` — pseudo d'abord ;
-- `src/components/openverse/OpenVerseApp.tsx` — pseudo d'abord dans l'en-tête.
-
-Champ de référence : **`users.displayName`**. Aucun champ concurrent n'est
-créé ; `name` reste un simple repli pour un compte fournisseur qui en aurait un.
-
-### Preuves
-
-`tests/guestIdentity.test.ts` (11 tests, tous passés) :
-
-- normalisation `"  Baba   Street  "` → `"Baba Street"` ;
-- 3 et 20 caractères acceptés, 21 refusés ; accents, grec, arabe, japonais ;
-- « 👍🏽 » refusé (aucune lettre/chiffre), caractère NUL refusé ;
-- mutation réelle : stockage normalisé, refus SANS écriture, refus sans session ;
-- **classement réel** : un invité avec `displayName: "Baba Street"` est affiché
-  « Baba Street », et aucun « KILINGO » n'apparaît ;
-- repli de marque sans pseudo, et jamais l'e-mail.
-
-Preuve navigateur (serveur Vite local, backend Development existant) : session
-invitée réelle, pseudo `Babar1lj` validé, puis `Mon espace` affiche
-`Babar1lj` (et non plus « Mon espace »), l'avertissement invité est visible,
-et les deux survivent à une actualisation.
-
-Limite : le backend n'a pas été déployé sur Development pendant cette mission
-(voir E). La preuve du CLASSEMENT est donc l'exécution réelle de la fonction
-Convex dans `convex-test`, pas une observation dans un navigateur connecté au
-déploiement. L'invité de test avait 0 XP : il n'apparaît pas encore au
-classement.
-
----
-
-## B. Profils invités
-
-### Champ d'inactivité
-
-`users.lastSeenAt` (ms UTC, serveur). Écrit uniquement par
-`users.touchActivity`, elle-même appelée par le hook
-`src/hooks/useGuestActivityPing.ts` sur ouverture, navigation et retour
-d'onglet :
-
-- client : au plus une requête par minute ;
-- serveur : au plus une écriture par heure ;
-- uniquement si `isAnonymous === true` ;
-- sans session : la mutation répond `signed_out` et n'écrit rien.
-
-Une visite non authentifiée ne peut donc pas réactiver un compte.
-
-### Durée et Cron
-
-- Durée : **28 jours consécutifs** (`GUEST_INACTIVITY_DAYS = 28`), calcul
-  serveur `now - lastSeenAt >= 28 * 86 400 000`, en UTC.
-- Cron : **quotidien à 03:17 UTC** (`convex.config.ts`).
-- Mode livré : **DRY-RUN** (`dryRun: true`, `limit: 100`). Il compte, il ne
-  supprime pas. L'activation réelle est un changement distinct
-  (`dryRun: false`), qui exige en plus le jeton
-  `supprimer-invites-inactifs`.
-
-### Classification (règles)
-
-| Catégorie | Règle | Suppression |
+| Type | Sens | Supprimable |
 |---|---|---|
-| A — invité temporaire confirmé | `isAnonymous === true`, pas d'e-mail, pas de rôle, `lastSeenAt` fiable | seule catégorie éligible |
-| B — compte e-mail | `email` renseigné (converti compris) | jamais |
-| C — démonstration / test | rôle attribué (`admin`, `member`, `user`) | jamais |
-| D — indéterminé | ni invité explicite ni e-mail | jamais |
+| `guest` | invité temporaire confirmé, sans e-mail, sans rôle | oui, après 28 j |
+| `demo` | compte de démonstration | **non** |
+| `email` | compte e-mail, invité converti compris | **non** |
+| `staff` | tout rôle attribué (admin, membre, opérateur) | **non** |
+| `test` | compte de test d'exploitation | **non** |
+| `unknown` | type absent, incomplet ou contradictoire | **non** |
 
-Comptes sans `lastSeenAt` : hors de l'index de sélection
-(`gt("lastSeenAt", 0)`) et revérifiés sur lecture fraîche. Conservés.
+Deux marqueurs complètent le type :
 
-Limite de classification : aucun profil de démonstration n'est marqué par un
-rôle dans le dépôt. Une démo créée par le parcours anonyme est donc, en base,
-un invité temporaire (catégorie A) et serait éligible. Le Cron restant en
-DRY-RUN, rien n'est supprimé ; l'inventaire devra être relu par un humain
-avant toute activation réelle.
+- `users.isDemo === true` : marqueur explicite de démonstration, prioritaire
+  sur tout le reste ;
+- `users.role` : tout rôle attribué protège le compte, même si
+  `accountType` dit `guest`.
 
-### Résultat du DRY-RUN
+Règles de classification (`src/convex/accountClassification.ts`) :
 
-**Non exécuté sur le déploiement Development** : le backend n'est pas déployé
-(voir E). Aucun chiffre réel n'est donc avancé ici. Le rapport du dry-run est
-produit par le Cron dans la table `guestCleanupRuns` (compteurs seulement) et
-renvoyé par l'appel :
+1. `isDemo === true` → `demo` ;
+2. `accountType` `demo` ou `test` → conservé tel quel ;
+3. `role` attribué → `staff` ;
+4. adresse e-mail ou `emailVerificationTime` → `email` ;
+5. `isAnonymous === true` sans e-mail ni rôle → `guest` ;
+6. tout le reste → `unknown`.
 
-```bash
-npx convex run guestCleanup:purgeInactiveGuests '{"dryRun":true}' --deployment dev
-```
+Un document qui se déclare `guest` en portant une identité e-mail est
+classé `unknown` : le statut contradictoire protège.
 
-Les compteurs de la fixture de test (10 profils) sont vérifiés :
-6 invités confirmés, 1 compte à rôle (catégorie C, compté à part),
-2 comptes e-mail, 1 indéterminé, 1 invité sans date, 2 éligibles,
-0 suppression.
+### Écriture du type
+
+Le type n'est jamais déduit au moment de la suppression. Il est PERSISTÉ :
+
+- `users.touchActivity` écrit `accountType: "guest"` au premier signal
+  d'activité authentifié d'un invité confirmé (au plus une écriture par
+  heure ; le type seul est confirmé une fois si la date est déjà récente) ;
+- `updateDisplayName` ne classe pas : il ne doit pas transformer un compte
+  en invité ;
+- aucun parcours public n'écrit `demo`, `staff` ou `test` : ces marqueurs
+  sont posés par l'exploitant ou un script de démonstration.
+
+**Conséquence volontaire** : un compte historique sans `accountType` est
+protégé. Il est classé au prochain passage authentifié. Un invité qui ne
+revient jamais n'est jamais supprimé tant qu'un humain ne l'a pas classé.
+C'est le comportement demandé par « statut absent ⇒ protéger ».
+
+### Parcours de création audités
+
+| Parcours | Effet | Classification |
+|---|---|---|
+| `Anonymous` (`src/convex/auth.ts`) | `isAnonymous: true` | `guest` après le premier `touchActivity` |
+| `emailOtp` | `email`, vérification | `email` |
+| Conversion invité → e-mail | nouveau compte, pas de migration | `email` |
+| Script de démonstration | aucun dans le dépôt | `demo` si `isDemo: true` est posé |
+| Compte de test | aucun marqueur automatique | `test` si `accountType: "test"` est posé |
+
+Aucun compte de démonstration n'existe aujourd'hui dans le dépôt. Le
+marqueur est donc une protection préventive, pas une classification
+rétroactive.
 
 ---
 
-## C. Suppression
+## B. Purge sécurisée
 
-### Tables et relations nettoyées
+### Contrôles, dans l'ordre
 
-35 tables possédant un index dont le premier champ est `userId` :
+1. `isDemo === true` → exclu.
+2. `accountType` absent → exclu (`unclassified`).
+3. `accountType !== "guest"` → exclu.
+4. rôle attribué → exclu.
+5. adresse e-mail ou vérification → exclu.
+6. `isAnonymous !== true` → exclu.
+7. classification dérivée différente de `guest` → exclu
+   (`contradictory_status`).
+8. `lastSeenAt` absent, non numérique ou postérieur au seuil → exclu.
+9. fichier audio partagé avec un autre compte → compte entier exclu.
+10. abonnement payant, même expiré → compte entier exclu.
+11. relecture fraîche du type et de la date **immédiatement avant** la
+    suppression.
+
+La fenêtre est de 28 jours consécutifs (`GUEST_INACTIVITY_DAYS = 28`),
+calculée sur `now - lastSeenAt`, en UTC. Une réactivation réécrit
+`lastSeenAt` et remet le délai à zéro.
+
+### Réactivation
+
+`users.touchActivity` :
+
+- client : au plus une requête par minute (`useGuestActivityPing`) ;
+- serveur : au plus une écriture par heure ;
+- uniquement pour un compte classé `guest` ;
+- sans session : réponse `signed_out`, aucune écriture ;
+- un compte e-mail, démo, staff, test ou inconnu reçoit `permanent`.
+
+### Lot, idempotence, échec
+
+- Lot effectif : 100 suppressions au plus par exécution.
+- Fenêtre de lecture : 5 × le lot, plafonnée à 500, pour absorber les
+  comptes protégés qui occupent l'index sans progresser.
+- Un second passage ne supprime rien (`deleted: 0`).
+- Aucun `try/catch` par compte : une erreur annule TOUTE la transaction.
+  Le test de rollback est décrit au §D.
+- Mode par défaut : DRY-RUN. Le mode actif exige le jeton
+  `supprimer-invites-inactifs`.
+- Cron : quotidien à 03:17 UTC, `dryRun: true`, `limit: 100`.
+  **Aucune activation réelle n'est autorisée par cette mission.**
+
+---
+
+## C. Intégrité des données
+
+### Tables balayées
+
+35 tables possèdent un index dont le premier champ est `userId` :
 `userLanguages`, `srsCards`, `learningSessions`, `goals`, `slangFavorites`,
-`userMedia` (+ blobs `_storage`), `mediaJobs`, `ovTranscriptions`,
-`ovTranslations`, `ovSubtitles`, `ovFavorites`, `ovHistory`, `userStats`,
-`userLootBoxes`, `dailyChallenges`, `dailySlangProgress`,
-`userCustomization`, `userNotifications`, `userAchievements`,
-`achievementCounters`, `weeklyXp`, `weeklyLeaderboard`, `userFreezes`,
-`quizHistory`, `quizSessions`, `aiConversations`, `ovBookmarks`,
-`ovPlaylists`, `ovCollections`, `ovPreferences`, `ovSearchHistory`,
-`subscriptions`, `shadowQuota`, `lsfSignProgress`, `lsfSignReports`.
+`userMedia`, `mediaJobs`, `ovTranscriptions`, `ovTranslations`,
+`ovSubtitles`, `ovFavorites`, `ovHistory`, `userStats`, `userLootBoxes`,
+`dailyChallenges`, `dailySlangProgress`, `userCustomization`,
+`userNotifications`, `userAchievements`, `achievementCounters`, `weeklyXp`,
+`weeklyLeaderboard`, `userFreezes`, `quizHistory`, `quizSessions`,
+`aiConversations`, `ovBookmarks`, `ovPlaylists`, `ovCollections`,
+`ovPreferences`, `ovSearchHistory`, `subscriptions`, `shadowQuota`,
+`lsfSignProgress`, `lsfSignReports`.
 
-Plus : `referrals` (comme parrain et comme filleul), puis l'identité
-d'authentification — `authVerificationCodes` (par compte), `authAccounts`,
-`authRefreshTokens` (par session), `authSessions` — puis le document `users`.
+S'y ajoutent, dans la même transaction :
 
-Laissés intacts, volontairement : `ovLogs` (journal technique sans index par
-compte), `ovContents.rightsReviewedBy` et `ovRightsLedger.actor` (audit
-administrateur, jamais un invité).
+- les comptes d'authentification, codes de vérification, sessions et
+  jetons de rafraîchissement ;
+- le document `users` lui-même.
 
-### Méthode
+### Références partagées
 
-`internalMutation` `guestCleanup.purgeInactiveGuests`. Aucun `try/catch`
-par compte : une erreur annule TOUTE la transaction — aucune suppression
-partielle, aucun profil fantôme, aucune ligne orpheline. Le Cron réessaie
-le lendemain ; l'erreur reste visible dans les journaux Convex. En mode
-actif, l'éligibilité est revérifiée sur une lecture fraîche, juste avant la
-suppression.
+| Référence | Traitement | Raison |
+|---|---|---|
+| `ovLogs.userId` | référence retirée (`userId: undefined`), ligne conservée | journal technique : la trace survit, le lien personnel part |
+| `referrals` (self-référence) | ligne supprimée | elle n'appartient qu'au compte supprimé |
+| `referrals` (autre partie vivante) | ligne **conservée** | historique du parrain ou du filleul |
+| `userMedia.storageId` partagé | compte entier **refusé** | aucun fichier d'un autre compte ne peut partir |
+| `subscriptions` | compte entier **refusé** | un payeur n'est jamais purgé automatiquement |
+| `ovContents.rightsReviewedBy`, `ovRightsLedger.actor` | jamais visés | seuls des comptes à rôle peuvent y figurer ; un `guest` est refusé avant |
 
-La fenêtre de lecture vaut 5 fois le lot effectif (plafonnée à 500) : les
-comptes non éligibles (rôle, démo) qui occupent l'index ne bloquent plus la
-progression des invités situés derrière eux.
+Nouveaux index nécessaires à ces contrôles :
 
-### Tests de suppression
+- `ovLogs.by_user` (anonymisation sans balayage) ;
+- `userMedia.by_storage` (détection d'un fichier partagé) ;
+- `storageDeletions.by_status`, `by_storage` (file différée).
 
-`tests/guestCleanup.integration.test.ts` (10 tests, tous passés) :
+### Fichiers audio — suppression différée
+
+Une suppression de blob n'est pas atomique avec la transaction Convex.
+La transaction du compte n'efface donc AUCUN fichier : elle inscrit chaque
+`storageId` propre dans `storageDeletions` (`pending`). La tâche
+`guestCleanup.processStorageDeletions` (Cron quotidien à 03:47 UTC,
+`limit: 100`) supprime le blob puis marque la ligne `done`.
+
+- idempotente : une ligne `done` n'est jamais retraitée ;
+- traçable : `requestedAt`, `completedAt`, compte d'origine ;
+- sans doublon : une seule ligne par `storageId` ;
+- un blob déjà absent est un no-op documenté de `ctx.storage.delete`.
+
+### Parrainage après purge
+
+`referrals` peut garder une ligne dont une partie n'existe plus. Deux
+gardes ont été ajoutées :
+
+- `rewardReferralInternal` ne crédite que les comptes encore présents et
+  clôture la ligne — `ensureStats` ne crée plus de statistiques pour un
+  compte supprimé ;
+- `getMyReferrals` n'affiche plus un filleul dont le compte a été purgé
+  (pas de « Kilingo » fantôme).
+
+---
+
+## D. Tests
+
+`tests/guestCleanup.integration.test.ts` — 23 tests, tous passés sur les
+vraies fonctions et le vrai schéma (`convex-test`, base en mémoire) :
 
 | Cas | Attendu | Vérifié |
 |---|---|---|
+| invité actif (5 j) | conservé | oui |
 | invité 27 j | conservé | oui |
-| invité 28 j | éligible | oui |
-| invité 35 j | supprimé | oui |
-| invité actif 5 j | conservé | oui |
-| invité revenu 1 j | conservé | oui |
-| compte e-mail 60 j | conservé | oui |
-| invité converti 60 j | conservé | oui |
-| démo (rôle) 60 j | conservé | oui |
-| type indéterminé 60 j | conservé | oui |
-| invité sans date fiable | conservé | oui |
+| invité exactement 28 j | éligible | oui |
+| invité 35 j | supprimé en mode actif | oui |
+| invité réactivé | délai remis à zéro | oui |
+| invité de démonstration (`isDemo`) | conservé | oui |
+| compte e-mail | conservé | oui |
+| invité converti (e-mail) | conservé | oui |
+| administrateur (`role`) | conservé | oui |
+| compte `test` | conservé | oui |
+| type absent (invité historique) | conservé | oui |
+| statut contradictoire | conservé | oui |
+| compte sans date | conservé | oui |
+| références de parrainage partagées | conservées | oui |
+| self-référence | supprimée | oui |
+| fichier audio propre | file différée, puis supprimé | oui |
+| fichier audio partagé | compte refusé, fichier intact | oui |
+| abonnement payant | compte refusé | oui |
+| `ovLogs` | ligne gardée, référence retirée | oui |
+| échec au milieu d'une transaction | aucune suppression partielle | oui |
+| second passage | `deleted: 0` | oui |
+| borne de lot | suite traitée au passage suivant | oui |
 
-Vérifiés aussi : dry-run sans aucune suppression ; refus du mode actif sans
-jeton ; suppression des sessions, jetons, comptes et codes d'authentification ;
-aucune donnée d'un autre compte touchée ; aucun profil fantôme ; disparition
-du classement ; second passage idempotent (`deleted: 0`) ; lot borné et suite
-traitée au passage suivant ; rapport sans adresse ni pseudo.
+Vérifiés aussi : le dry-run ne supprime rien ; le mode actif refuse sans
+jeton ; le journal ne contient ni adresse ni pseudo ; le profil supprimé
+disparaît du classement ; un parrain purgé ne reçoit aucun crédit
+orphelin ; `touchActivity` persiste le type et ignore les comptes
+protégés.
 
-Gestion d'une erreur pendant un lot : le lot n'est pas repris par un
-`try/catch` — c'est volontaire. Un échec (limite de transaction, lecture
-impossible) annule le lot entier. Aucun test ne simule une panne de basse
-couche : le comportement est garanti par la transaction Convex, pas observé
-ici.
-
----
-
-## D. Qualité
-
-| Contrôle | Résultat |
-|---|---|
-| `bun test` (2 fichiers de la mission + i18n) | 27 passés, 0 échec |
-| Tests ciblés existants (onboarding, parrainage, sessions) | 30 passés, 0 échec |
-| `bun run typecheck` | exit 0 |
-| `bun run build` | exit 0 (avertissement de taille de bundle préexistant) |
-| Navigateur (Playwright, serveur local) | scénarios 1 et 2 partiels — voir limites |
-| `git diff --check` | exit 0 |
-
-Régressions détectées et corrigées pendant la mise au point :
-
-1. l'index `by_anonymous_lastSeen` rendait aussi les documents SANS date
-   (`lte` sur un champ optionnel) : la sélection utilise maintenant
-   `gt("lastSeenAt", 0)` et la relecture fraîche reste la seconde barrière ;
-2. l'écriture d'activité avait d'abord été placée dans `guestCleanup.ts` alors
-   que le client appelle `api.users.touchActivity` : déplacée dans `users.ts` ;
-3. un test unitaire validait une chaîne non normalisée : corrigé (la
-   normalisation précède toujours la validation).
+Le test d'échec simule une panne APRÈS une première suppression dans une
+transaction : la base reste intacte. C'est le mécanisme sur lequel repose
+l'absence de `try/catch` dans la purge.
 
 ---
 
-## E. Livraison
+## E. Pseudonymes et parcours utilisateur
+
+Non régressé : `src/convex/userIdentity.ts` reste la source unique
+(`displayName` → `name` → `KILINGO`, jamais l'e-mail). Le classement,
+le Top 10 et « Mon espace » lisent `publicDisplayName`.
+
+### Parcours de déconnexion — limites réelles
+
+- `signOut` révoque toutes les sessions serveur du compte
+  (`sessions.revokeAll` du fournisseur) : un invité déconnecté ne peut pas
+  reprendre sa session sur un autre appareil.
+- La conversion invité → e-mail n'existe pas : `signIn("email-otp")` crée
+  un NOUVEAU compte. La progression de l'invité n'est pas migrée.
+- Un invité qui efface le stockage local perd donc l'accès à son compte.
+  La seule récupération possible est côté exploitant, avec l'identifiant
+  du compte ; aucune fonction de récupération n'est exposée au client.
+- Le profil affiche l'avertissement des 28 jours et l'absence de
+  conversion.
+
+---
+
+## F. Dry-run réel
+
+Le Cron est déployé en `dryRun: true` à 03:17 UTC. Chaque exécution écrit
+une ligne agrégée dans `guestCleanupRuns` (aucune donnée personnelle) et
+renvoie les compteurs :
+
+`scanned`, `guestsConfirmed`, `unclassifiedGuests`, `demoAccounts`,
+`testAccounts`, `roleAccounts`, `emailAccounts`, `indeterminate`,
+`guestsWithoutActivityDate`, `candidates`, `eligible`, `deleted`,
+`keptNotEligible`, `skippedSharedStorage`, `skippedFinancialRecords`,
+`sharedReferencesKept`, `anonymizedLogs`, `queuedStorageDeletions`,
+`truncated`.
+
+**Compteurs réels : non disponibles dans cette mission.** Les refus exacts
+observés sur le déploiement Development :
+
+- `npx convex run guestCleanup:purgeInactiveGuests '{"dryRun":true}'` →
+  `You do not have permission ... (deployment:functions:runInternalMutations)` ;
+- `npx convex data guestCleanupRuns` →
+  `You do not have permission ... (deployment:data:view)`.
+
+La clé courante permet le déploiement et la lecture des NOMS de variables
+d'environnement, pas l'exécution d'une mutation interne ni la lecture des
+tables. Aucun chiffre local n'est présenté comme un résultat du backend.
+
+Procédure propriétaire (lecture seule) : voir
+`docs/rotation-cle-convex.md` §9. Commande attendue :
+
+```bash
+npx convex run guestCleanup:purgeInactiveGuests '{"dryRun":true}'
+```
+
+Puis lire la dernière ligne de `guestCleanupRuns` dans le tableau de bord
+du déploiement Development.
+
+---
+
+## G. Livraison et limites
 
 ### Fichiers
 
 Nouveaux :
 
-- `src/convex/userIdentity.ts`
-- `src/convex/guestCleanup.ts`
-- `src/lib/guestPolicy.ts` (durée 28 jours partagée backend/interface)
-- `src/hooks/useGuestActivityPing.ts`
-- `tests/guestIdentity.test.ts`
-- `tests/guestCleanup.integration.test.ts`
-- `docs/rapport-invites-pseudonyme.md`
+- `src/convex/accountClassification.ts` — les six types et les gardes ;
+- `storageDeletions` — file de suppression différée (schéma) ;
+- tests étendus dans `tests/guestCleanup.integration.test.ts`.
 
 Modifiés :
 
-- `convex.config.ts` (Cron quotidien dry-run)
-- `src/convex/schema.ts` (`users.lastSeenAt`, deux index, `guestCleanupRuns`)
-- `src/convex/users.ts` (validation + `touchActivity`)
-- `src/convex/leaderboard.ts`, `src/convex/ranking.ts` (nom public)
-- `src/convex/_generated/api.d.ts` (module `guestCleanup` ; `api.js` utilise
-  `anyApi`, aucun changement runtime). Ce dossier est ignoré par Git : il est
-  régénéré par `npx convex deploy` / codegen. Il a été mis à jour localement
-  pour que `tsc -b` passe avant déploiement.
-- `src/components/learner/AppShell.tsx`, `ProfileView.tsx`, `MySpaceView.tsx`
-- `src/components/openverse/OpenVerseApp.tsx`
-- `src/lib/i18n.screen.ts` (avertissement invité, fr + en)
+- `src/convex/guestCleanup.ts` — contrôles 1 à 11, file différée,
+  compteurs étendus ;
+- `src/convex/schema.ts` — `accountType`, `isDemo`, index `by_storage`,
+  `by_user` sur `ovLogs`, table `storageDeletions`, compteurs du journal ;
+- `src/convex/users.ts` — `touchActivity` persiste le type ;
+- `src/convex/referrals.ts` — gardes de parrainage orphelin ;
+- `convex.config.ts` — second Cron (file différée, 03:47 UTC) ;
+- `docs/rapport-invites-pseudonyme.md`, `docs/rotation-cle-convex.md`.
 
-### Interface
+### Contrôles exécutés
 
-Le profil d'un invité affiche : « Ton profil invité est temporaire. Après
-28 jours sans activité, il sera automatiquement supprimé. La conversion en
-compte permanent n'est pas encore disponible — ne te déconnecte pas de cet
-appareil. » Aucun compte à rebours. L'avertissement disparaît pour un compte
-non anonyme (`user.isAnonymous !== true`).
+| Contrôle | Résultat |
+|---|---|
+| `bun run typecheck` | exit 0 |
+| `bun test` (suite complète) | 912 passés, 1 ignoré, 0 échec |
+| `bun test tests/guestCleanup.integration.test.ts` | 23 passés, 0 échec |
+| `bun run build` | exit 0 (12,34 s ; avertissement de taille de bundle préexistant) |
+| `git diff --check` | exit 0 |
+| Précontrôle de déploiement | cible Development `whimsical-kookabura-560`, aucun index supprimé |
+| Déploiement Development | réussi sur `https://whimsical-kookabura-560.eu-west-1.convex.cloud` |
+| API réelle — classification | `artifacts/p035-classification.mjs` : 11/11 PASS |
+| API réelle — pseudonymes et classement | `artifacts/p034-ab.mjs` : 26/26 PASS |
+| Navigateur — profil invité | pseudo `M035zfyml`, « Guest session », conservé après actualisation |
+| Navigateur — classement | Top 10 avec les pseudos `P034A…`/`P034B…`, aucun « KILINGO » |
 
-### État et limites
+Détail de la preuve navigateur : nouvel invité créé par « Continue as
+guest » sur le serveur Vite local relié au backend Development, pseudo
+`M035zfyml` validé, puis « Mon espace » affiche ce pseudo et « Guest
+session ». Après rechargement complet, le pseudo est toujours là. La page
+`/app/ranking` affiche le Top 10 trié par XP avec les pseudos des deux
+invités du test A/B, jamais le nom de marque.
 
-- Aucun commit, aucun push : les changements sont sur la branche de travail.
-- **Le backend n'a pas été déployé sur Development.** Le Cron, la mutation
-  `touchActivity` et le nom public du classement ne sont donc pas actifs sur
-  le déploiement. Pour les activer :
-  `npx convex deploy --yes` avec la clé de déploiement Development.
-- **Playwright partiel** : le parcours invité, la saisie du pseudo, l'affichage
-  dans `Mon espace`, l'avertissement et la persistance après actualisation ont
-  été vérifiés dans un vrai navigateur, sur le serveur Vite local et le backend
-  Development existant. Les scénarios 3 (deux invités), 4 (nettoyage) et la
-  vérification du classement en navigateur n'ont PAS été exécutés : le backend
-  déployé ne contient pas encore le nom public corrigé ni le Cron. La console
-  ne montre aucune erreur applicative (seulement le manifeste PWA en 403,
-  propre à l'hôte de prévisualisation).
-- **Un invité de test nommé `Babar1lj` a été créé sur Development** par ce
-  parcours navigateur. Ce n'est pas un compte personnel. Il n'a pas encore de
-  `lastSeenAt` (la mutation n'existe pas sur le déploiement) : il restera
-  conservé jusqu'à sa première visite après déploiement.
-- **Conversion invité → e-mail : absente.** `signIn("email-otp")` crée un
-  nouveau compte ; `signOut` révoque toutes les sessions serveur
-  (`sessions.revokeAll`), donc un invité déconnecté ne peut PAS reprendre sa
-  session. La progression d'un invité n'est pas migrée vers un compte e-mail.
-  Aucune migration risquée n'a été inventée : le manque est signalé.
-- **Purge active non activée** : le Cron est en dry-run. L'activation réelle
-  (`dryRun: false`) demande une validation humaine distincte, et n'a pas été
-  faite ici.
-- Le rapport de dry-run réel (nombre d'invités, de comptes e-mail, de démos,
-  d'indéterminés sur Development) reste à produire après déploiement.
+Captures : `artifacts/p035-profile.png`, `artifacts/p035-ranking.png`
+(fichiers locaux non versionnés).
+
+### Limites qui restent
+
+1. **Compteurs réels indisponibles** tant que la clé n'a pas
+   `deployment:data:view` (§F). Aucune simulation locale n'est présentée
+   comme un chiffre du backend.
+2. **Aucun compte de démonstration existant n'est marqué** : le marqueur
+   `isDemo` est préventif. Un humain doit l'appliquer aux comptes de démo
+   avant toute activation réelle.
+3. **Comptes historiques non classés protégés** : ils ne seront classés
+   qu'à leur prochaine activité authentifiée. Aucun backfill automatique
+   n'est livré (une écriture de masse non demandée serait un risque).
+4. **`ovContents.rightsReviewedBy` / `ovRightsLedger.actor`** ne sont pas
+   balayés : un invité ne peut pas obtenir de rôle, mais aucun test ne
+   couvre une corruption manuelle de ces champs.
+5. **Suppression différée** : la file est testée en mémoire ; le
+   comportement d'un blob déjà absent est documenté par Convex, pas observé
+   sur le déploiement (la purge reste en dry-run, la file reste vide).
+6. **Activation réelle** : toujours interdite sans validation humaine
+   distincte.

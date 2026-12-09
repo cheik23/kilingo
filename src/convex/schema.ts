@@ -3,6 +3,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { Infer, v } from "convex/values";
 import { subtitleValidator, slangHitValidator } from "./subtitles";
 import { segmentValidator } from "./ovRights";
+import { accountTypeValidator } from "./accountClassification";
 
 // default user roles. can add / remove based on the project as needed
 export const ROLES = {
@@ -105,6 +106,27 @@ const schema = defineSchema(
        * `users.setInterfaceLanguage`.
        */
       interfaceLanguage: v.optional(v.string()),
+
+      /**
+       * TYPE DE COMPTE PERSISTANT — source de vérité de la purge.
+       *
+       * `isAnonymous` seul ne distingue pas un vrai invité d'une
+       * démonstration créée par le même parcours. Ce champ est écrit par
+       * `users.touchActivity` au premier signal authentifié d'un invité
+       * confirmé. ABSENT = type inconnu ⇒ le compte est PROTÉGÉ.
+       *
+       * `demo` et `test` sont exclus du nettoyage ; `staff` couvre tout
+       * rôle attribué ; `email` couvre l'invité converti.
+       */
+      accountType: v.optional(accountTypeValidator),
+
+      /**
+       * Marqueur EXPLICITE de compte de démonstration. Prioritaire sur
+       * `accountType` : un `isDemo: true` n'est jamais supprimable, même
+       * si un autre champ dit « invité ». Aucun parcours de production ne
+       * l'écrit ; il est posé par l'exploitant ou un script de démo.
+       */
+      isDemo: v.optional(v.boolean()),
     })
       .index("email", ["email"]) // index for the email. do not remove or modify
       /* P0.2 — l'amorçage administrateur doit savoir s'il existe DÉJÀ un
@@ -513,7 +535,12 @@ const schema = defineSchema(
       subtitles: v.optional(v.array(subtitleValidator)),
       slangDetected: v.optional(v.array(slangHitValidator)),
       durationSeconds: v.optional(v.number()),
-    }).index("by_user", ["userId"]),
+    })
+      .index("by_user", ["userId"])
+      /* Contrôle anti-suppression croisée : avant d'effacer un blob, la
+         purge vérifie qu'AUCUNE autre ligne `userMedia` ne le référence.
+         Sans cet index, ce contrôle imposerait un balayage complet. */
+      .index("by_storage", ["storageId"]),
 
     // Jobs de transcription longue : découpe en chunks > 25 Mo, progression
     // live (doneChunks/totalChunks), warning par chunk indécodable, segments
@@ -1284,7 +1311,10 @@ const schema = defineSchema(
     })
       .index("by_scope", ["scope"])
       .index("by_level", ["level"])
-      .index("by_created", ["createdAt"]),
+      .index("by_created", ["createdAt"])
+      /* Purge : la ligne technique SURVIT, seule la référence au compte
+         disparaît. Sans index, cette anonymisation exigerait un balayage. */
+      .index("by_user", ["userId"]),
 
     /* ═══════════════════════════════════════════════════════════════
        ABONNEMENTS PREMIUM (Lemon Squeezy — lot « paiement »)
@@ -1398,9 +1428,25 @@ const schema = defineSchema(
       .index("by_sign", ["signKey"])
       .index("by_user", ["userId"]),
 
+    /* FILE DE SUPPRESSION DIFFÉRÉE DES FICHIERS. Un blob ne se supprime
+       pas atomiquement avec la transaction du compte : la transaction
+       inscrit la demande ici, une tâche séparée l'exécute. Une ligne par
+       fichier, jamais de doublon (`by_storage`). `done` est définitif. */
+    storageDeletions: defineTable({
+      storageId: v.id("_storage"),
+      /** Compte d'origine, pour la traçabilité — jamais affiché. */
+      userId: v.optional(v.id("users")),
+      requestedAt: v.number(),
+      status: v.union(v.literal("pending"), v.literal("done")),
+      completedAt: v.optional(v.number()),
+    })
+      .index("by_status", ["status"])
+      .index("by_storage", ["storageId"]),
+
     /* Journal agrégé des exécutions de purge des invités. Aucune donnée
        personnelle : compteurs seulement. Une ligne par exécution (Cron
-       dry-run ou appel actif confirmé). */
+       dry-run ou appel actif confirmé). Les compteurs ajoutés après coup
+       sont optionnels pour rester lisibles sur les lignes historiques. */
     guestCleanupRuns: defineTable({
       startedAt: v.number(),
       finishedAt: v.number(),
@@ -1410,6 +1456,19 @@ const schema = defineSchema(
       eligible: v.number(),
       deleted: v.number(),
       truncated: v.boolean(),
+      guestsConfirmed: v.optional(v.number()),
+      unclassifiedGuests: v.optional(v.number()),
+      demoAccounts: v.optional(v.number()),
+      testAccounts: v.optional(v.number()),
+      emailAccounts: v.optional(v.number()),
+      roleAccounts: v.optional(v.number()),
+      indeterminate: v.optional(v.number()),
+      guestsWithoutActivityDate: v.optional(v.number()),
+      skippedSharedStorage: v.optional(v.number()),
+      skippedFinancialRecords: v.optional(v.number()),
+      sharedReferencesKept: v.optional(v.number()),
+      anonymizedLogs: v.optional(v.number()),
+      queuedStorageDeletions: v.optional(v.number()),
     }).index("by_started", ["startedAt"]),
   },
   {
