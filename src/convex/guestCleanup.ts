@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import {
   classifyAccount,
   guestPurgeBlockReason,
+  hasEmailIdentity,
 } from "./accountClassification";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -66,6 +67,12 @@ export const MAX_STORAGE_DELETIONS = 100;
 
 /** Jeton exigé pour le mode actif — évite une suppression par accident. */
 export const PURGE_CONFIRMATION = "supprimer-invites-inactifs";
+
+/**
+ * Jeton du classement des invités historiques. DISTINCT du jeton de purge :
+ * classer ne supprime rien, et supprimer ne classe rien.
+ */
+export const CLASSIFICATION_CONFIRMATION = "classer-invites-historiques";
 
 /** `now - lastSeenAt >= 28 jours`, en UTC, sur un champ serveur. */
 export function isInactivePastRetention(
@@ -393,12 +400,15 @@ export const purgeInactiveGuests = internalMutation({
     const [candidates, snapshot] = await Promise.all([
       ctx.db
         .query("users")
-        .withIndex("by_anonymous_lastSeen", (q) =>
+        // Le TYPE est la clé de sélection : un compte `demo`, `staff`,
+        // `test` ou non classé n'occupe plus la fenêtre de lecture et ne
+        // peut plus affamer un invité éligible situé derrière lui.
+        .withIndex("by_accountType_lastSeen", (q) =>
           // `gt("lastSeenAt", 0)` écarte les documents SANS date : un champ
           // optionnel absent est indexé avant toute valeur et serait sinon
           // rendu par `lte`. La garde de relecture ci-dessous reste la
           // seconde barrière, jamais la seule.
-          q.eq("isAnonymous", true).gt("lastSeenAt", 0).lte("lastSeenAt", cutoff),
+          q.eq("accountType", "guest").gt("lastSeenAt", 0).lte("lastSeenAt", cutoff),
         )
         .take(scanWindow + 1),
       args.dryRun
@@ -577,6 +587,106 @@ export const purgeInactiveGuests = internalMutation({
 });
 
 /**
+ * CLASSEMENT DES INVITÉS HISTORIQUES — outil d'EXPLOITATION, jamais un
+ * parcours client.
+ *
+ * `touchActivity` ne peut classer qu'un invité qui revient. Un invité
+ * inactif depuis 28 jours ne revient pas : sans cet outil, le type reste
+ * absent et la purge ne le voit jamais. La mutation écrit UNIQUEMENT
+ * `accountType: "guest"` sur des comptes non ambigus :
+ * - pas de type écrit, pas de rôle, pas d'e-mail, pas de vérification ;
+ * - `isAnonymous === true`.
+ *
+ * ATTENTION : un compte de démonstration NON MARQUÉ est indiscernable
+ * d'un invité par ses seuls champs. L'exploitant doit poser
+ * `isDemo: true` (ou `accountType: "demo"`) AVANT de lancer le mode
+ * actif. Sinon la démo serait classée invitée.
+ *
+ * Par défaut : DRY-RUN. Le mode actif exige le jeton
+ * `classer-invites-historiques`. Pagination par curseur : un passage est
+ * borné, la suite se traite avec `cursor`.
+ */
+export const classifyLegacyGuests = internalMutation({
+  args: {
+    dryRun: v.boolean(),
+    limit: v.optional(v.number()),
+    cursor: v.optional(v.string()),
+    confirm: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const limit = Math.min(
+      Math.max(Math.trunc(args.limit ?? MAX_PURGE_BATCH), 1),
+      MAX_PURGE_BATCH,
+    );
+    if (!args.dryRun && args.confirm !== CLASSIFICATION_CONFIRMATION) {
+      throw new Error("guest_classification_confirmation_required");
+    }
+
+    const page = await ctx.db.query("users").paginate({
+      numItems: limit,
+      cursor: args.cursor ?? null,
+    });
+
+    let candidates = 0;
+    let classified = 0;
+    let demoExcluded = 0;
+    let roleExcluded = 0;
+    let emailExcluded = 0;
+    let contradictory = 0;
+
+    for (const user of page.page) {
+      if (user.isDemo === true || user.accountType === "demo") {
+        demoExcluded += 1;
+        continue;
+      }
+      // Un type déjà écrit est une décision humaine : on n'y touche pas.
+      if (user.accountType !== undefined) continue;
+      if (user.role !== undefined) {
+        roleExcluded += 1;
+        continue;
+      }
+      if (hasEmailIdentity(user)) {
+        emailExcluded += 1;
+        continue;
+      }
+      if (user.isAnonymous !== true) {
+        contradictory += 1;
+        continue;
+      }
+      candidates += 1;
+      if (args.dryRun) continue;
+      await ctx.db.patch(user._id, { accountType: "guest" });
+      classified += 1;
+    }
+
+    return {
+      dryRun: args.dryRun,
+      scanned: page.page.length,
+      candidates,
+      classified,
+      demoExcluded,
+      roleExcluded,
+      emailExcluded,
+      contradictory,
+      cursor: page.continueCursor,
+      isDone: page.isDone,
+    };
+  },
+  returns: v.object({
+    dryRun: v.boolean(),
+    scanned: v.number(),
+    candidates: v.number(),
+    classified: v.number(),
+    demoExcluded: v.number(),
+    roleExcluded: v.number(),
+    emailExcluded: v.number(),
+    contradictory: v.number(),
+    cursor: v.string(),
+    isDone: v.boolean(),
+  }),
+});
+
+/**
  * Suppression DIFFÉRÉE des fichiers. Une suppression de blob n'est pas
  * atomique avec la transaction du compte : elle est donc inscrite dans
  * `storageDeletions` pendant la transaction, puis traitée ici.
@@ -604,12 +714,18 @@ export const processStorageDeletions = internalMutation({
 
     let completed = 0;
     for (const row of batch) {
-      // `delete` sur un blob déjà absent est un no-op documenté : la tâche
-      // reste idempotente même si un fichier a disparu par un autre canal.
-      // `ctx.storage` d'une mutation est un StorageWriter : il n'expose pas
-      // `get`, et cette tâche n'a pas besoin de lire le contenu.
-      await ctx.storage.delete(row.storageId);
-      await ctx.db.patch(row._id, { status: "done", completedAt: now });
+      // `getUrl` renvoie null pour un blob déjà absent. Sans ce contrôle,
+      // `delete` LÈVE « Delete on non-existent doc » et la ligne resterait
+      // `pending` pour toujours, bloquant toute la file derrière elle.
+      const url = await ctx.storage.getUrl(row.storageId);
+      if (url !== null) await ctx.storage.delete(row.storageId);
+      // La référence au compte disparaît avec la fin du traitement : aucun
+      // identifiant personnel ne survit à la suppression du fichier.
+      await ctx.db.patch(row._id, {
+        status: "done",
+        completedAt: now,
+        userId: undefined,
+      });
       completed += 1;
     }
 

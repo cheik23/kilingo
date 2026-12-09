@@ -138,7 +138,11 @@ const schema = defineSchema(
       /* Purge des invités : ne renvoie que les invités dont la dernière
          activité est antérieure au seuil. Les comptes sans `lastSeenAt`
          sont hors de l'index ⇒ hors de toute sélection de suppression. */
-      .index("by_anonymous_lastSeen", ["isAnonymous", "lastSeenAt"]),
+      .index("by_anonymous_lastSeen", ["isAnonymous", "lastSeenAt"])
+      /* Sélection RÉELLE de la purge : le TYPE persisté est la clé. Une
+         sélection par `isAnonymous` ferait relire chaque jour les mêmes
+         comptes protégés et affamerait les invités situés derrière eux. */
+      .index("by_accountType_lastSeen", ["accountType", "lastSeenAt"]),
 
     // add other tables here
 

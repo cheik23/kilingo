@@ -26,6 +26,7 @@ import schema from "../src/convex/schema";
 import { api, internal } from "../src/convex/_generated/api";
 import { isoWeekKey } from "../src/convex/leaderboard";
 import {
+  CLASSIFICATION_CONFIRMATION,
   GUEST_INACTIVITY_MS,
   PURGE_CONFIRMATION,
 } from "../src/convex/guestCleanup";
@@ -355,10 +356,12 @@ describe("inventaire et dry-run", () => {
     expect(report.emailAccounts).toBe(2); // e-mail + invité converti
     expect(report.indeterminate).toBe(1);
     expect(report.guestsWithoutActivityDate).toBe(1);
-    expect(report.candidates).toBe(6); // 28 j, 35 j, historique, démo, staff, test
-    expect(report.eligible).toBe(2); // seuls les invités typés à 28 j et 35 j
+    // Le TYPE est la clé de sélection : les comptes non classés, démo,
+    // staff et test n'occupent plus la fenêtre de lecture.
+    expect(report.candidates).toBe(2); // 28 j et 35 j, tous deux typés
+    expect(report.eligible).toBe(2);
     expect(report.deleted).toBe(0);
-    expect(report.keptNotEligible).toBe(4);
+    expect(report.keptNotEligible).toBe(0);
     expect(report.truncated).toBe(false);
 
     expect(await countRows(t, "users")).toBe(usersBefore);
@@ -500,19 +503,17 @@ describe("mode actif", () => {
   test("le lot est borné et la suite est traitée au passage suivant", async () => {
     const t = makeApp();
     await seedMatrix(t);
-    // Le tri est par date croissante : les quatre comptes à 60 jours
-    // (démo, staff, test, historique) passent avant les invités de 35 j et
-    // 28 j. Ils consomment la fenêtre de lecture mais ne sont JAMAIS
-    // supprimés — la borne protège la transaction, pas la nature du compte.
+    // Seuls les deux invités typés sont sélectionnés : les comptes démo,
+    // staff, test et non classés ne consomment plus la fenêtre.
     const first = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
       dryRun: false,
       confirm: PURGE_CONFIRMATION,
       now: NOW,
       limit: 1,
     });
-    expect(first.candidates).toBe(5); // fenêtre de lecture = 5
+    expect(first.candidates).toBe(2);
     expect(first.deleted).toBe(1);
-    expect(first.keptNotEligible).toBe(4);
+    expect(first.keptNotEligible).toBe(0);
     expect(first.truncated).toBe(true); // arrêt au lot effectif
 
     const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
@@ -530,7 +531,100 @@ describe("mode actif", () => {
       limit: 1,
     });
     expect(third.deleted).toBe(0);
-    expect(third.keptNotEligible).toBe(4);
+    expect(third.keptNotEligible).toBe(0);
+  });
+
+  test("les comptes non classés devant l'invité ne le bloquent plus (501 profils)", async () => {
+    const t = makeApp();
+    // 501 est la taille de la fenêtre de lecture : avec l'ancienne
+    // sélection par `isAnonymous`, ces comptes protégés remplissaient la
+    // fenêtre à chaque passage et l'invité derrière n'était JAMAIS atteint.
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 501; i += 1) {
+        await ctx.db.insert("users", {
+          isAnonymous: true,
+          lastSeenAt: NOW - 60 * DAY_MS,
+        });
+      }
+    });
+    const eligible = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+      limit: 1,
+    });
+    expect(report.candidates).toBe(1);
+    expect(report.deleted).toBe(1);
+    expect(
+      await t.run(async (ctx) => await ctx.db.get(eligible)),
+    ).toBeNull();
+  });
+
+  test("le classement des invités historiques est en dry-run et protégé par un jeton", async () => {
+    const t = makeApp();
+    const legacy = await seedUser(t, {
+      isAnonymous: true,
+      lastSeenAt: NOW - 60 * DAY_MS,
+    });
+    const demo = await seedUser(t, {
+      isAnonymous: true,
+      isDemo: true,
+      lastSeenAt: NOW - 60 * DAY_MS,
+    });
+    const emailUser = await seedUser(t, {
+      email: "ancien@example.test",
+      lastSeenAt: NOW - 60 * DAY_MS,
+    });
+    const staff = await seedUser(t, {
+      isAnonymous: true,
+      role: "member",
+      lastSeenAt: NOW - 60 * DAY_MS,
+    });
+
+    const dry = await t.mutation(
+      internal.guestCleanup.classifyLegacyGuests,
+      { dryRun: true },
+    );
+    expect(dry.scanned).toBe(4);
+    expect(dry.candidates).toBe(1);
+    expect(dry.classified).toBe(0);
+    expect(dry.demoExcluded).toBe(1);
+    expect(dry.emailExcluded).toBe(1);
+    expect(dry.roleExcluded).toBe(1);
+    // `t.run` sérialise `undefined` en `null` : on teste l'absence de type.
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBeFalsy();
+
+    const error = await t
+      .mutation(internal.guestCleanup.classifyLegacyGuests, { dryRun: false })
+      .then(() => null)
+      .catch((err: unknown) => err);
+    expect(String(error)).toMatch(/guest_classification_confirmation_required/);
+
+    const applied = await t.mutation(
+      internal.guestCleanup.classifyLegacyGuests,
+      { dryRun: false, confirm: CLASSIFICATION_CONFIRMATION },
+    );
+    expect(applied.classified).toBe(1);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBe("guest");
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(demo))?.accountType),
+    ).toBeFalsy();
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(emailUser))?.accountType),
+    ).toBeFalsy();
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(staff))?.accountType),
+    ).toBeFalsy();
   });
 
   test("une réactivation remet le délai de 28 jours à zéro", async () => {
@@ -654,6 +748,47 @@ describe("intégrité des références", () => {
       { now: NOW + 1 },
     );
     expect(again.processed).toBe(0);
+  });
+
+  test("un blob déjà absent est marqué terminé, sans bloquer la file", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("userMedia", {
+        userId: guest,
+        language: "en",
+        title: "audio",
+        sourceName: "upload",
+        mediaType: "audio",
+        storageId,
+        status: "completed",
+      });
+    });
+    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+    });
+
+    // Le blob disparaît par un autre canal AVANT le traitement de la file.
+    await t.run(async (ctx) => ctx.storage.delete(storageId));
+
+    const run = await t.mutation(
+      internal.guestCleanup.processStorageDeletions,
+      { now: NOW },
+    );
+    expect(run.completed).toBe(1);
+    const rows = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").collect(),
+    );
+    expect(rows[0].status).toBe("done");
+    // Aucun identifiant de compte ne survit à la suppression du fichier.
+    expect(rows[0].userId).toBeUndefined();
   });
 
   test("un abonnement payant protège le compte", async () => {
