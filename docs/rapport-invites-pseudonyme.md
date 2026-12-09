@@ -365,6 +365,8 @@ Modifiés :
 - `src/convex/users.ts` — `touchActivity` persiste le type ;
 - `src/convex/referrals.ts` — gardes de parrainage orphelin ;
 - `src/convex/crons.ts` — Cron quotidien de purge en dry-run (03:17 UTC) ;
+- `convex.config.ts` (racine) — supprimé : jamais chargé par Convex ; il
+  contenait aussi le Cron du classement, jamais enregistré ;
 - `docs/rapport-invites-pseudonyme.md`, `docs/rotation-cle-convex.md`.
 
 ### Contrôles exécutés
@@ -378,6 +380,7 @@ Modifiés :
 | `git diff --check` | exit 0 |
 | Précontrôle de déploiement | cible Development `whimsical-kookabura-560`, aucun index supprimé |
 | Déploiement Development | réussi deux fois (commit `b93300e`, puis correctifs), aucun index supprimé |
+| Déploiement Development P036 (commit `9ebd6f9`) | réussi ; module `crons.js` ajouté et `cronDiff.added` = « Purge dry-run des invites inactifs (28 jours) » ; `schemaDiff: null`, aucun index modifié |
 | API réelle — classification | `artifacts/p035-classification.mjs` : 11/11 PASS |
 | API réelle — pseudonymes et classement | `artifacts/p034-ab.mjs` : 26/26 PASS |
 | Navigateur — profil invité | pseudo `M035zfyml`, « Guest session », conservé après actualisation |
@@ -408,7 +411,13 @@ seconde preuve de la purge : la purge reste en dry-run.
 tests OTP du parcours e-mail ne sont ni lancés ni déclarés réussis ;
 - le job CI « Responsive, mobile émulé et PWA » n'était pas terminé à la
 rédaction de ce rapport ; son résultat final doit être relu ;
-- `npx convex run` et `npx convex data` sont refusés (voir §F).
+- `npx convex run` et `npx convex data` sont refusés (voir §F) ;
+- le contrôle visuel du Dashboard Development n'a pas été possible :
+  `convex dashboard` répond `401 AccessTokenInvalid` avec une clé de
+  déploiement seule ; l'enregistrement est prouvé par la réponse du
+  serveur (`cronDiff.added`), pas par une capture du Dashboard ;
+- la première exécution automatique (10 décembre 2026, 03:17 UTC) et la
+  première ligne de `guestCleanupRuns` n'ont pas encore été observées.
 
 ### Correctifs issus de l'audit interne
 
