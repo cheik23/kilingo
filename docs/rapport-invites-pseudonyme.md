@@ -2,6 +2,8 @@
 
 Date : 9 décembre 2026.
 Branche : `work/p034-shadow-privacy`.
+Commit de code : `b93300e` (« Classe les comptes et sécurise la purge des
+invités »).
 Backend visé : `whimsical-kookabura-560` (Development).
 Production : jamais approchée. Aucune suppression réelle.
 
@@ -333,6 +335,9 @@ Modifiés :
 | API réelle — pseudonymes et classement | `artifacts/p034-ab.mjs` : 26/26 PASS |
 | Navigateur — profil invité | pseudo `M035zfyml`, « Guest session », conservé après actualisation |
 | Navigateur — classement | Top 10 avec les pseudos `P034A…`/`P034B…`, aucun « KILINGO » |
+| CI GitHub `verify` #111 | job « verify » : succès (typecheck, tests unitaires, build) ; job « Responsive, mobile émulé et PWA » encore en cours à la rédaction |
+| Preview Vercel | `dpl_7yrp83LXDLC6K7dWzQ9kjv45U9sY` READY, bundle du commit `b93300e` |
+| Navigateur — Preview | `VisAt7dx`, « Guest session », avis des 28 jours visible |
 
 Détail de la preuve navigateur : nouvel invité créé par « Continue as
 guest » sur le serveur Vite local relié au backend Development, pseudo
@@ -343,6 +348,20 @@ invités du test A/B, jamais le nom de marque.
 
 Captures : `artifacts/p035-profile.png`, `artifacts/p035-ranking.png`
 (fichiers locaux non versionnés).
+
+La Preview Vercel du commit `b93300e` est servie sur l'alias de branche
+`https://kilingo-git-work-p034-shadow-privacy-g-c35c.vercel.app` ; la page
+`/app/space?tab=profile` y affiche le compte invité `VisAt7dx` et
+l'avertissement des 28 jours. C'est une preuve du bundle déployé, pas une
+seconde preuve de la purge : la purge reste en dry-run.
+
+**Non exécuté / bloqué** :
+
+- `preview-e2e` dépend de `FREEBUFF_EMAIL_OTP_API_KEY`, absente : les
+tests OTP du parcours e-mail ne sont ni lancés ni déclarés réussis ;
+- le job CI « Responsive, mobile émulé et PWA » n'était pas terminé à la
+rédaction de ce rapport ; son résultat final doit être relu ;
+- `npx convex run` et `npx convex data` sont refusés (voir §F).
 
 ### Limites qui restent
 
