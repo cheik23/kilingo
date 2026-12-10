@@ -1,6 +1,6 @@
 # Comptes invités — classification, purge et parcours utilisateur
 
-Date : 9 décembre 2026.
+Date : 9 décembre 2026. Révision : 10 décembre 2026.
 Branche : `work/p034-shadow-privacy`.
 Les SHA des commits sont fournis dans le compte rendu de fin de mission.
 Backend visé : `whimsical-kookabura-560` (Development).
@@ -10,6 +10,12 @@ Ce document remplace le rapport du commit `e571264`. Il décrit l'état
 RÉEL du code après la mission corrective. Les chiffres du dry-run sur le
 backend Development sont signalés comme non disponibles tant que la clé
 de déploiement ne permet pas de lire les données (voir §F).
+
+La révision du 10 décembre corrige trois défauts de lecture révélés par le
+premier rapport réel : `guestsConfirmed` n'était pas une confirmation, un
+seul champ `truncated` mélangeait deux troncatures, et la fenêtre de
+candidats pouvait être saturée par des comptes protégés. Voir §A, §B, §F
+et §H.
 
 ---
 
@@ -53,6 +59,31 @@ Règles de classification (`src/convex/accountClassification.ts`) :
 
 Un document qui se déclare `guest` en portant une identité e-mail est
 classé `unknown` : le statut contradictoire protège.
+
+### Compteurs : dérivé n'est pas confirmé
+
+Le rapport distingue trois notions qui ne doivent JAMAIS être confondues :
+
+| Champ | Sens | Preuve |
+|---|---|---|
+| `derivedGuests` | anonymes que la RÈGLE considère comme invités | déduction |
+| `classifiedGuests` | invités COHÉRENTS dont `accountType === "guest"` est persisté | écriture en base |
+| `unclassifiedGuests` | anonymes SANS type persisté | absence en base |
+
+Invariant vérifié par les tests :
+`derivedGuests === classifiedGuests + unclassifiedGuests`.
+Un `guest` qui porte un rôle est contradictoire : il part dans
+`roleAccounts`, jamais dans `classifiedGuests`.
+
+`guestsConfirmed` reste exposé pour lire les anciens rapports : c'est un
+**alias DÉPRÉCIÉ de `derivedGuests`**. Il ne prouve aucune classification.
+Un compte compté dans `unclassifiedGuests` est PROTÉGÉ :
+`guestPurgeBlockReason` répond `unclassified`.
+
+`emailAccounts`, `demoAccounts`, `testAccounts`, `roleAccounts` et
+`indeterminate` restent des compteurs d'INVENTAIRE sur la même fenêtre.
+`classifyAccount` renvoyant un seul type, un compte ne peut appartenir
+qu'à une seule catégorie.
 
 ### Écriture du type
 
@@ -147,14 +178,35 @@ calculée sur `now - lastSeenAt`, en UTC. Une réactivation réécrit
 
 ### Lot, idempotence, échec
 
-- Lot effectif : 100 suppressions au plus par exécution.
+- Lot effectif : `limit` (100 au plus) est le nombre de SUPPRESSIONS
+  autorisées par exécution. Ce n'est PAS le nombre de comptes examinés.
 - Sélection : index `by_accountType_lastSeen`, requête
-  `accountType === "guest"` et `lastSeenAt <= cutoff`. Le TYPE est la clé,
-  pas `isAnonymous` : un compte démo, staff, test ou non classé n'entre
-  jamais dans la fenêtre et ne peut pas affamer un invité derrière lui
-  (testé avec 501 comptes non classés, §D).
-- Fenêtre de lecture : 5 × le lot, plafonnée à 500. Elle ne sert plus
-  qu'aux invités éligibles, pas aux comptes protégés.
+  `accountType === "guest"`, `lastSeenAt > 0` et `lastSeenAt <= cutoff`.
+  Le TYPE est la clé, pas `isAnonymous` : un compte `demo`, `staff`,
+  `test`, e-mail ou non classé n'entre jamais dans la fenêtre.
+- Fenêtre de lecture : une PAGE de `candidateScanLimit` comptes,
+  `5 × limit`, plafonnée à 500. Elle contient tous les invités au type
+  persisté, y compris ceux qu'un contrôle ultérieur protège.
+- Reprise : la fenêtre est paginée (`paginate`). Le curseur de la page
+  suivante est écrit dans `guestCleanupRuns.nextCandidateCursor`, avec la
+  borne `lastSeenAt` qui l'a produit (`nextCandidateCutoff`). Le passage
+  suivant rejoue donc une requête IDENTIQUE ; le délai de 28 jours reste
+  évalué sur l'heure courante, donc plus strict ou égal. Un compte `guest` protégé (rôle,
+  e-mail, fichier partagé, abonnement) garde une date ancienne, occupe
+  l'index en permanence et aurait sinon masqué à jamais l'invité éligible
+  situé derrière lui. Testé avec 501 comptes protégés devant un éligible
+  (§D).
+- Lot plein : le curseur NE PROGRESSE PAS. Le passage suivant relit la
+  même page, dont la tête a avancé des comptes réellement supprimés.
+  Aucun invité éligible n'est sauté.
+- Fin de parcours : `isDone` remet le curseur à zéro, donc le cycle
+  suivant réexamine les comptes protégés qui ont pu se libérer.
+- Curseur `InvalidCursor` (index modifié par un déploiement) : SEULE
+  cette erreur système déclenche un repli. La purge repart du début et le
+  rapport porte `cursorRejected: true`. Toute autre erreur est relancée :
+  une panne de base, de validation ou interne ne devient jamais un rejet
+  de curseur. Une erreur d'une autre nature exige `restart: true`
+  explicite.
 - Un second passage ne supprime rien (`deleted: 0`).
 - Aucun `try/catch` par compte : une erreur annule TOUTE la transaction.
   Le test de rollback est décrit au §D.
@@ -235,7 +287,7 @@ gardes ont été ajoutées :
 
 ## D. Tests
 
-`tests/guestCleanup.integration.test.ts` — 26 tests, tous passés sur les
+`tests/guestCleanup.integration.test.ts` — 40 tests, tous passés sur les
 vraies fonctions et le vrai schéma (`convex-test`, base en mémoire) :
 
 | Cas | Attendu | Vérifié |
@@ -265,6 +317,21 @@ vraies fonctions et le vrai schéma (`convex-test`, base en mémoire) :
 | classement historique | dry-run, jeton exigé, démo exclue | oui |
 | second passage | `deleted: 0` | oui |
 | borne de lot | suite traitée au passage suivant | oui |
+| 2 553 comptes, 2 547 anonymes | inventaire de 1 000 = fenêtre, `inventoryTruncated: true` | oui |
+| 996 anonymes sans type ni date | `unclassifiedGuests: 996`, aucun supprimable | oui |
+| 4 comptes e-mail dans les 1 000 | `emailAccounts: 4` | oui |
+| démo/test NON marqués | protégés, `deleted: 0` en mode actif | oui |
+| 501 candidats protégés devant un éligible | reprise par curseur, l'éligible est atteint | oui |
+| lot plein | curseur conservé, aucun invité de la page sauté | oui |
+| curseur `InvalidCursor` | repli du helper, `cursorRejected: true` | oui (forme simulée ; branche d'état du handler non exercée) |
+| erreur générique | relancée, aucun rapport écrit | oui |
+| exactement 1 000 comptes | `inventoryTruncated: false` | oui |
+| 1 001 comptes | `inventoryTruncated: true`, 1 000 comptés | oui |
+| `args.now` futur | reprise par `_creationTime` | oui |
+| dates métier identiques | le rapport le plus récent créé gagne | oui |
+| page reprise + lot plein | curseur conservé, `deferredToNextRun: 2` | oui |
+| compte sans date, mode actif | jamais candidat, `deleted: 0` | oui |
+| invité historique récent | type persisté, date inchangée | oui |
 
 Vérifiés aussi : le dry-run ne supprime rien ; le mode actif refuse sans
 jeton ; le journal ne contient ni adresse ni pseudo ; le profil supprimé
@@ -305,20 +372,74 @@ le Top 10 et « Mon espace » lisent `publicDisplayName`.
 ## F. Dry-run réel
 
 Le Cron est déclaré dans `src/convex/crons.ts` (quotidien à 03:17 UTC) et
-déployé en `dryRun: true`. Chaque exécution écrit
-une ligne agrégée dans `guestCleanupRuns` (aucune donnée personnelle) et
-renvoie les compteurs :
+déployé en `dryRun: true`. Chaque exécution écrit une ligne dans
+`guestCleanupRuns` et renvoie les compteurs. Cette ligne contient des
+compteurs agrégés ET `nextCandidateCursor` : une métadonnée de pagination
+opaque, pseudonyme et potentiellement sensible (elle encode la position
+du dernier candidat, donc possiblement son `_id`). Sa valeur brute ne
+doit jamais apparaître dans un log public ni dans un rapport destiné à
+l'utilisateur.
 
-`scanned`, `guestsConfirmed`, `unclassifiedGuests`, `demoAccounts`,
-`testAccounts`, `roleAccounts`, `emailAccounts`, `indeterminate`,
-`guestsWithoutActivityDate`, `candidates`, `eligible`, `deleted`,
-`keptNotEligible`, `skippedSharedStorage`, `skippedFinancialRecords`,
-`sharedReferencesKept`, `anonymizedLogs`, `queuedStorageDeletions`,
-`truncated`.
+**Inventaire — une fenêtre, jamais un total**
 
-`scanned` est plafonné à `MAX_SNAPSHOT = 1 000` : au-delà de 1 000
-comptes, les compteurs d'inventaire sont un ÉCHANTILLON des 1 000 premiers
-documents, pas un total de la base. Le champ `truncated` vaut alors `true`.
+`inventoryScanned`, `inventoryLimit`, `inventoryTruncated`,
+`derivedGuests`, `classifiedGuests`, `unclassifiedGuests`,
+`emailAccounts`, `demoAccounts`, `testAccounts`, `roleAccounts`,
+`indeterminate`, `guestsWithoutActivityDate`.
+
+`inventoryScanned` est plafonné à `inventoryLimit = MAX_SNAPSHOT = 1 000`
+(les 1 000 premiers documents par ordre de création). Au-delà,
+`inventoryTruncated` vaut `true` et les compteurs décrivent un ÉCHANTILLON,
+jamais un recensement. Aucun `totalUsers` ni `unscannedUsers` n'est publié :
+ces valeurs ne sont pas mesurées, et un chiffre non mesuré serait un faux
+chiffre. Le total réel de la base se lit ailleurs (par exemple
+`landingStats.getLandingStats`, en lecture seule).
+
+**Candidats — la page examinée**
+
+`candidateScanned`, `candidateScanLimit`, `candidateScanTruncated`,
+`eligible`, `deleted`, `keptNotEligible`, `skippedSharedStorage`,
+`skippedFinancialRecords`, `stoppedAtBatchLimit`, `resumed`,
+`cursorRejected`, `candidateScanCutoff`, `deferredToNextRun`,
+`nextCandidateCursor`, `nextCandidateCutoff`.
+
+`nextCandidateCursor` n'est PAS un compteur. C'est une métadonnée
+opérationnelle pseudonyme, à ne jamais publier telle quelle.
+
+`deferredToNextRun` compte les invités ÉLIGIBLES observés mais NON
+supprimés ce passage (lot plein ou relecture finale négative). En dry-run
+il vaut `0` : rien n'est différé, c'est une simulation.
+
+**Effets des suppressions**
+
+`sharedReferencesKept`, `anonymizedLogs`, `queuedStorageDeletions`.
+
+**Champs historiques, conservés pour les anciens rapports**
+
+`scanned` (= `inventoryScanned`), `candidates` (= `candidateScanned`),
+`guestsConfirmed` (= `derivedGuests`, DÉPRÉCIÉ), `truncated`.
+
+`truncated` est la réunion de trois causes distinctes :
+`inventoryTruncated || candidateScanTruncated || stoppedAtBatchLimit`.
+Il ne faut plus l'utiliser seul : il ne dit pas QUELLE fenêtre a été
+coupée, ni si une simple borne de lot est atteinte.
+
+Rappel : `limit` ne borne que les SUPPRESSIONS. Un rapport à
+`limit: 100` avec `candidateScanned: 500` a bien examiné 500 comptes et
+n'en a supprimé aucun en dry-run.
+
+### Une page par jour, donc plusieurs jours par cycle
+
+Le Cron n'examine qu'UNE page de candidats par exécution (500 comptes au
+plus avec `limit: 100`). Le curseur avance d'une page par jour et repart de
+zéro à la fin. Un parcours complet de la file demande donc plusieurs jours,
+et un rapport quotidien n'est JAMAIS un recensement de la base.
+
+Signal d'alerte : deux `cursorRejected: true` consécutifs signifient que le
+curseur enregistré n'est plus lisible (index modifié, par exemple). La purge
+repart alors du début à chaque passage et la famine peut revenir. Dans ce
+cas : NE PAS activer le mode réel, inspecter l'index
+`by_accountType_lastSeen`, puis relancer avec `restart: true`.
 
 **Compteurs réels : non disponibles dans cette mission.** Les refus exacts
 observés sur le déploiement Development :
@@ -373,10 +494,11 @@ Modifiés :
 
 | Contrôle | Résultat |
 |---|---|
-| `bun run typecheck` | exit 0 |
-| `bun test` (suite complète) | 915 passés, 1 ignoré, 0 échec |
-| `bun test tests/guestCleanup.integration.test.ts` | 26 passés, 0 échec |
-| `bun run build` | exit 0 (12,34 s ; avertissement de taille de bundle préexistant) |
+| `bun run typecheck` | exit 0 (révision du 10 décembre incluse) |
+| `bun test` (suite complète) | 929 passés, 1 ignoré, 0 échec (930 tests, 62 fichiers) |
+| `bun test tests/guestCleanup.integration.test.ts` | 40 passés, 0 échec |
+| ASR local / OPUS-MT réels | exécutés avec les vrais modèles : Whisper ONNX et trois traductions fr→en, en→fr, es→fr PASS ; les quatre échecs signalés auparavant ne se reproduisent pas |
+| `bun run build` | exit 0 (13,22 s ; avertissement de taille de bundle préexistant) |
 | `git diff --check` | exit 0 |
 | Précontrôle de déploiement | cible Development `whimsical-kookabura-560`, aucun index supprimé |
 | Déploiement Development | réussi deux fois (commit `b93300e`, puis correctifs), aucun index supprimé |
@@ -416,8 +538,10 @@ rédaction de ce rapport ; son résultat final doit être relu ;
   `convex dashboard` répond `401 AccessTokenInvalid` avec une clé de
   déploiement seule ; l'enregistrement est prouvé par la réponse du
   serveur (`cronDiff.added`), pas par une capture du Dashboard ;
-- la première exécution automatique (10 décembre 2026, 03:17 UTC) et la
-  première ligne de `guestCleanupRuns` n'ont pas encore été observées.
+- la ligne `guestCleanupRuns` de l'exécution du 10 décembre 2026
+  (03:17 UTC) n'a pas pu être relue directement par l'agent
+  (`deployment:data:view` refusé). Le rapport de cette exécution est
+  analysé au §H ; il n'est pas reproduit depuis le backend.
 
 ### Correctifs issus de l'audit interne
 
@@ -444,7 +568,10 @@ avec un jeton distinct et sans jamais toucher un compte marqué démo.
    comme un chiffre du backend.
 2. **Aucun compte de démonstration existant n'est marqué** : le marqueur
    `isDemo` est préventif. Un humain doit l'appliquer aux comptes de démo
-   avant toute activation réelle.
+   avant toute activation réelle. Risque résiduel à connaître : une démo
+   NON marquée qu'un humain ouvre est classée `guest` par `touchActivity`
+   et reçoit une date d'activité RÉELLE ; elle deviendrait supprimable
+   après 28 jours sans marquage. Le marquage reste la seule protection.
 3. **Comptes historiques non classés protégés** : ils ne seront classés
    qu'à leur prochaine activité authentifiée. Aucun backfill automatique
    n'est livré (une écriture de masse non demandée serait un risque).
@@ -456,3 +583,120 @@ avec un jeton distinct et sans jamais toucher un compte marqué démo.
    sur le déploiement (la purge reste en dry-run, la file reste vide).
 6. **Activation réelle** : toujours interdite sans validation humaine
    distincte.
+
+---
+
+## H. Rapport réel du 10 décembre 2026 — lecture corrigée
+
+Première exécution automatique : 10 décembre 2026, 03:17 UTC.
+Rapport observé : `scanned: 1 000`, `guestsConfirmed: 996`,
+`unclassifiedGuests: 996`, `guestsWithoutActivityDate: 996`,
+`candidates: 0`, `eligible: 0`, `deleted: 0`, `truncated: true`.
+
+### Ce que ces chiffres disent, et ce qu'ils ne disent pas
+
+| Lecture fausse | Lecture correcte |
+|---|---|
+| « 996 invités confirmés » | 996 comptes ANONYMES sans `accountType` : aucun n'est un invité classé |
+| « 996 dates manquantes » | 996 comptes antérieurs au champ `lastSeenAt` (9 décembre 2026) : l'absence de date ne prouve AUCUNE inactivité |
+| « 1 000 comptes recensés » | 1 000 comptes LUS ; les autres ne sont pas mesurés par cette fenêtre |
+| « `truncated` = candidats tronqués » | `truncated` venait de l'inventaire : la fenêtre de candidats était vide |
+
+Les 996 sont les comptes les PLUS ANCIENS. Le champ `lastSeenAt` a été
+introduit le 9 décembre 2026 (commit `e571264`) : ces comptes n'ont jamais
+pu l'écrire. Aucune date historique ne doit être écrite à leur place, et
+`_creationTime` n'est jamais une dernière activité.
+
+`guestsConfirmed` et `unclassifiedGuests` se chevauchaient : les deux
+valaient 996 parce que `classifyAccount` dérive `guest` pour un anonyme
+sans type, tandis que `unclassifiedGuests` compte l'absence de type. Ce
+n'est pas une contradiction, c'est un compteur mal nommé. La révision
+sépare `derivedGuests`, `classifiedGuests` et `unclassifiedGuests`.
+
+### État de protection
+
+- Les comptes anonymes sont PROTÉGÉS. Ceux qui n'ont aucun type persisté
+  font répondre `unclassified` à `guestPurgeBlockReason`.
+- Aucune purge réelle n'est possible tant qu'un humain n'a pas classé les
+  comptes et marqué les démonstrations.
+- La fenêtre de candidats était vide : la purge n'a examiné aucun compte
+  pour suppression, et `deleted: 0` était la seule valeur possible.
+
+### Ce qui manque encore pour un recensement complet
+
+Le recensement complet de la base, par type, marqueur, e-mail, rôle,
+fournisseur d'authentification et source d'activité, exige un accès
+`deployment:data:view` ou un export du tableau de bord. La clé de
+déploiement courante ne le permet pas (§F). Aucun chiffre global n'est
+donc publié ici.
+
+---
+
+## I. P036.1 — réserves de la revue corrigées et propositions
+
+Révision du 10 décembre 2026, après la revue indépendante P036.
+
+### Corrections appliquées
+
+1. **Repli limité à `InvalidCursor`.** `fetchPageWithCursorFallback`
+   (`src/convex/guestCleanup.ts`) ne réinitialise la pagination que pour
+   l'erreur système `InvalidCursor`. Toute autre erreur est relancée :
+   une panne de base, de validation ou interne n'est plus transformée en
+   `cursorRejected`. La forme reconnue est celle du hook officiel
+   `usePaginatedQuery` de `convex@1.46.0` :
+   `data.isConvexSystemError === true && data.paginationError ===
+   "InvalidCursor"`, avec repli sur le message de l'erreur.
+2. **Dernier rapport choisi par `_creationTime`.** La reprise ne dépend
+   plus de `startedAt`, qui vaut `args.now`. Un appelant ne peut plus
+   imposer le point de reprise avec une date future : les métadonnées
+   système ne sont pas fournies par l'appelant.
+3. **Curseur décrit comme pseudonyme.** `nextCandidateCursor` est une
+   métadonnée de pagination opaque qui peut encoder le `_id` du dernier
+   candidat. Le journal n'est donc pas « sans donnée personnelle » : il
+   contient des compteurs et cette métadonnée. Sa valeur brute ne doit
+   jamais être publiée.
+4. **Faux positif à 1 000 comptes.** L'inventaire lit `MAX_SNAPSHOT + 1`
+   documents, n'en compte que 1 000 et distingue « exactement 1 000 »
+   (`inventoryTruncated: false`) de « plus de 1 000 » (`true`).
+
+### Proposition — registre des démonstrations (non implémenté)
+
+Aucun compte existant n'est marqué ou modifié dans cette mission.
+
+- Une table `demoAccounts` : `userId` (index unique), `createdAt`,
+  `createdBy`, `note`, `source` (`seed` | `manual`).
+- Le script de démonstration inscrit chaque compte à sa création.
+- `touchActivity` refuse d'écrire `lastSeenAt` et `accountType` pour un
+  compte du registre.
+- `classifyAccount` reste pur : la vérification du registre se fait dans
+  `touchActivity`, dans la purge et dans le classement historique.
+- La purge refuse tout compte du registre, même avec
+  `accountType: "guest"` et une date ancienne.
+- `classifyLegacyGuests` exige une liste explicite d'IDs approuvés
+  (`ids`, 100 au plus) et refuse tout ID du registre. Il ne balaie plus
+  la table entière.
+- Aucune inscription rétroactive automatique : les démos connues sont
+  inscrites par une opération humaine revue, pas par une heuristique.
+
+### Proposition — interrupteur destructif (non implémenté)
+
+- Une table `guestCleanupConfig` avec une seule ligne :
+  `{ key: "purge", destructiveEnabled: false }`.
+- Le chemin actif exige `destructiveEnabled === true`, en plus du jeton
+  `supprimer-invites-inactifs`.
+- Ligne absente = suppression réelle refusée. Le Cron reste en
+  `dryRun: true`.
+- Créer ou activer cette ligne est une modification distincte, revue et
+  approuvée. P036.1 ne la crée pas.
+- Le code ne contient donc aucun chemin nouveau vers une suppression
+  réelle.
+
+### Limites des tests
+
+- Le vrai `queryPage` n'est toujours pas exercé : les commandes Convex
+  restent refusées (`deployment:data:view`,
+  `deployment:functions:runInternalMutations`).
+- `convex-test` n'implémente pas `InvalidCursor`. Le repli est testé avec
+  la forme exacte de l'erreur, pas avec le backend.
+- Une erreur autre que `InvalidCursor` n'est plus avalée : l'exploitant
+  doit relancer avec `restart: true`.

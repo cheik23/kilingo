@@ -1447,21 +1447,68 @@ const schema = defineSchema(
       .index("by_status", ["status"])
       .index("by_storage", ["storageId"]),
 
-    /* Journal agrégé des exécutions de purge des invités. Aucune donnée
-       personnelle : compteurs seulement. Une ligne par exécution (Cron
-       dry-run ou appel actif confirmé). Les compteurs ajoutés après coup
-       sont optionnels pour rester lisibles sur les lignes historiques. */
+    /* Journal des exécutions de purge des invités. Il contient des
+       compteurs agrégés ET `nextCandidateCursor` : une métadonnée de
+       pagination OPAQUE, PSEUDONYME et potentiellement sensible (elle
+       encode la position du dernier candidat, donc possiblement son
+       `_id`). Ne jamais afficher sa valeur brute hors outil
+       d'exploitation. Une ligne par exécution (Cron dry-run ou appel
+       actif confirmé). Les compteurs ajoutés après coup sont optionnels
+       pour rester lisibles sur les lignes historiques. */
     guestCleanupRuns: defineTable({
       startedAt: v.number(),
       finishedAt: v.number(),
       dryRun: v.boolean(),
+      retentionDays: v.optional(v.number()),
+      cutoff: v.optional(v.number()),
+
+      /* ── Champs HISTORIQUES, conservés pour lire les anciens rapports ──
+         `scanned` = taille de la fenêtre d'inventaire (≤ 1 000).
+         `candidates` = taille de la page de candidats examinée.
+         `guestsConfirmed` est DÉPRÉCIÉ : il vaut `derivedGuests`, une
+         déduction d'inventaire, jamais une classification persistée.
+         `truncated` est la réunion de trois causes distinctes ; les champs
+         explicites ci-dessous les séparent. */
       scanned: v.number(),
       candidates: v.number(),
-      eligible: v.number(),
-      deleted: v.number(),
       truncated: v.boolean(),
       guestsConfirmed: v.optional(v.number()),
+
+      /* ── INVENTAIRE : une fenêtre bornée, jamais un total ──
+         Aucun total n'est mesuré (`totalUsers` absent) : un comptage
+         complet exigerait de balayer toute la table, ce que Convex
+         interdit. `inventoryLimit` est le plafond réellement appliqué. */
+      inventoryScanned: v.optional(v.number()),
+      inventoryLimit: v.optional(v.number()),
+      inventoryTruncated: v.optional(v.boolean()),
+      /** Invités DÉRIVÉS (déduction) = classifiedGuests + unclassifiedGuests. */
+      derivedGuests: v.optional(v.number()),
+      /** Invités COHÉRENTS dont `accountType === "guest"` est PERSISTÉ.
+       *  Un `guest` portant un rôle part dans `roleAccounts`. */
+      classifiedGuests: v.optional(v.number()),
+      /** Anonyme sans type persisté : PROTÉGÉ, jamais supprimable. */
       unclassifiedGuests: v.optional(v.number()),
+
+      /* ── FENÊTRE DE CANDIDATS : reprise par curseur ──
+         `nextCandidateCursor` sert au passage suivant. Il ne progresse pas
+         si le lot de suppressions est plein, pour ne sauter aucun invité. */
+      candidateScanned: v.optional(v.number()),
+      candidateScanLimit: v.optional(v.number()),
+      candidateScanTruncated: v.optional(v.boolean()),
+      stoppedAtBatchLimit: v.optional(v.boolean()),
+      resumed: v.optional(v.boolean()),
+      cursorRejected: v.optional(v.boolean()),
+      candidateScanCutoff: v.optional(v.number()),
+      deferredToNextRun: v.optional(v.number()),
+      /** Curseur de la page suivante. OPAQUE et PSEUDONYME : il peut
+       *  encoder le `_id` du dernier candidat. Jamais affiché. */
+      nextCandidateCursor: v.optional(v.string()),
+      /** Borne `lastSeenAt` figée avec le curseur : la requête reprise est
+       *  identique à celle qui l'a produit. */
+      nextCandidateCutoff: v.optional(v.number()),
+
+      eligible: v.number(),
+      deleted: v.number(),
       demoAccounts: v.optional(v.number()),
       testAccounts: v.optional(v.number()),
       emailAccounts: v.optional(v.number()),

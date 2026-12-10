@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -36,8 +36,12 @@ import {
    ils sont inscrits dans `storageDeletions` puis effacés par une tâche
    séparée, idempotente et traçable (`processStorageDeletions`).
 
-   Aucune donnée personnelle n'est écrite dans le journal d'exécution :
-   seulement des compteurs agrégés.
+   Le journal d'exécution contient des compteurs agrégés et, pour la
+   reprise, `nextCandidateCursor`. Ce curseur est une métadonnée de
+   pagination OPAQUE et PSEUDONYME : il encode la position de la page,
+   donc la clé du dernier candidat (possiblement son `_id`). Ce n'est pas
+   un compteur. Sa valeur brute ne doit jamais apparaître dans un log
+   public ni dans un rapport destiné à l'utilisateur final.
    ═══════════════════════════════════════════════════════════════════════ */
 
 export {
@@ -53,9 +57,12 @@ import {
 export const MAX_PURGE_BATCH = 100;
 
 /**
- * Fenêtre de lecture par exécution. Elle absorbe les comptes non éligibles
- * (type protégé, démo) qui occupent l'index sans jamais progresser : 5 fois
- * le lot effectif, plafonné, pour ne pas rebalayer la table.
+ * Taille d'UNE page de candidats, par exécution : 5 fois le lot effectif,
+ * plafonnée à 500. Les comptes d'un autre type que `guest` ne l'occupent
+ * jamais. Un compte `guest` PROTÉGÉ (rôle, e-mail, fichier partagé,
+ * abonnement) peut l'occuper : la reprise par curseur
+ * (`nextCandidateCursor`) garantit qu'il ne masque pas indéfiniment un
+ * invité éligible situé derrière lui.
  */
 export const MAX_SCAN_WINDOW = MAX_PURGE_BATCH * 5;
 
@@ -373,10 +380,82 @@ async function deleteGuestAccount(
 }
 
 /**
+ * Reconnaît l'unique erreur qui autorise un repli de pagination :
+ * `InvalidCursor`, levée quand le curseur ne décrit plus la requête.
+ *
+ * Forme vérifiée dans `convex@1.46.0` : `performAsyncSyscall` convertit
+ * toute erreur de syscall qui porte `data` en `ConvexError`
+ * (`node_modules/convex/dist/cjs/server/impl/syscall.js`). Le hook officiel
+ * `usePaginatedQuery` teste exactement
+ * `data.isConvexSystemError === true && data.paginationError === "InvalidCursor"`
+ * (`dist/cjs/react/use_paginated_query.js`). Le repli sur le message couvre
+ * le cas où le backend renvoie l'erreur sans `data` : le client lève alors
+ * un `Error` simple. Toute autre erreur est laissée passer.
+ */
+export function isInvalidCursorError(error: unknown): boolean {
+  // Règle officielle : le message suffit (c'est un OR, pas un ET). Le client
+  // `usePaginatedQuery` teste le message AVANT la forme structurée.
+  if (error instanceof Error && error.message.includes("InvalidCursor")) {
+    return true;
+  }
+  if (!(error instanceof ConvexError)) return false;
+  const data = error.data;
+  if (typeof data !== "object" || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return (
+    record.isConvexSystemError === true &&
+    record.paginationError === "InvalidCursor"
+  );
+}
+
+/**
+ * Lit une page avec un curseur. Seul `InvalidCursor` déclenche une seconde
+ * lecture depuis le début ; toutes les autres erreurs sont relancées telles
+ * quelles. Une panne de base, de validation ou interne ne doit jamais
+ * devenir `cursorRejected`.
+ *
+ * Exporté pour être testé avec des erreurs simulées, sans dépendre du
+ * comportement du mock de `convex-test` (qui n'implémente pas
+ * `InvalidCursor`).
+ */
+export async function fetchPageWithCursorFallback<T>(
+  fetchPage: (cursor: string | null) => Promise<T>,
+  cursor: string | null,
+): Promise<{ page: T; rejected: boolean }> {
+  if (cursor === null) return { page: await fetchPage(null), rejected: false };
+  try {
+    return { page: await fetchPage(cursor), rejected: false };
+  } catch (error) {
+    if (!isInvalidCursorError(error)) throw error;
+    return { page: await fetchPage(null), rejected: true };
+  }
+}
+
+/**
  * PURGE — dry-run par défaut.
  *
- * `now` et `confirm` sont réservés aux appels INTERNES (Cron, CLI admin,
- * tests contrôlés) : une fonction interne n'est pas adressable par un client.
+ * `now`, `confirm`, `cursor` et `restart` sont réservés aux appels INTERNES
+ * (Cron, CLI admin, tests contrôlés) : une fonction interne n'est pas
+ * adressable par un client.
+ *
+ * REPRISE DES CANDIDATS
+ * La sélection par index ne renvoie que des invités au TYPE PERSISTÉ : un
+ * compte `demo`, `staff`, `test`, e-mail ou non classé n'entre jamais dans la
+ * fenêtre. Il reste un cas de famine : un compte `guest` PROTÉGÉ par un rôle,
+ * un e-mail, un fichier partagé ou un abonnement garde une date ancienne et
+ * occupe donc l'index en permanence. Sans reprise, il masquerait à jamais
+ * l'invité éligible situé derrière lui.
+ *
+ * La fenêtre est donc paginée :
+ * - une page fait au plus `candidateScanLimit` comptes ;
+ * - le curseur de la page suivante est enregistré dans `guestCleanupRuns` ;
+ * - le passage suivant reprend à ce curseur, sauf `cursor` explicite ou
+ *   `restart: true` ;
+ * - si le lot de suppressions est atteint, le curseur NE PROGRESSE PAS : le
+ *   passage suivant relit la même page, dont la tête a avancé des comptes
+ *   réellement supprimés. Aucun invité éligible n'est sauté ;
+ * - à la fin du parcours, le curseur repart de zéro : le cycle suivant
+ *   réexamine les comptes protégés, qui peuvent s'être libérés.
  */
 export const purgeInactiveGuests = internalMutation({
   args: {
@@ -384,6 +463,10 @@ export const purgeInactiveGuests = internalMutation({
     limit: v.optional(v.number()),
     now: v.optional(v.number()),
     confirm: v.optional(v.string()),
+    /** Curseur de reprise explicite. Absent = curseur enregistré. */
+    cursor: v.optional(v.string()),
+    /** Ignore le curseur enregistré et repart du plus ancien candidat. */
+    restart: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const now = args.now ?? Date.now();
@@ -395,29 +478,69 @@ export const purgeInactiveGuests = internalMutation({
       throw new Error("guest_purge_confirmation_required");
     }
     const cutoff = now - GUEST_INACTIVITY_MS;
-    const scanWindow = Math.min(limit * 5, MAX_SCAN_WINDOW);
+    const candidateScanLimit = Math.min(limit * 5, MAX_SCAN_WINDOW);
 
-    const [candidates, snapshot] = await Promise.all([
+    // Reprise : un curseur explicite gagne ; sinon le dernier passage connu.
+    // La borne du curseur est FIGÉE avec lui (`nextCandidateCutoff`) : la
+    // requête reprise est alors identique à celle qui a produit le curseur.
+    // Le délai de 28 jours reste évalué sur `now`, donc plus strict ou égal.
+    let startCursor: string | null = args.cursor ?? null;
+    let scanCutoff = cutoff;
+    let resumed = false;
+    if (args.restart !== true && args.cursor === undefined) {
+      // Ordre de CRÉATION (`_creationTime`), pas `startedAt` : `startedAt`
+      // vaut `args.now`, une valeur fournie par l'appelant. Une date future
+      // imposerait le point de reprise de tous les passages suivants. Les
+      // métadonnées système, elles, ne sont pas fournies par l'appelant.
+      const previous = await ctx.db
+        .query("guestCleanupRuns")
+        .order("desc")
+        .first();
+      if (previous?.nextCandidateCursor) {
+        startCursor = previous.nextCandidateCursor;
+        scanCutoff = previous.nextCandidateCutoff ?? cutoff;
+        resumed = true;
+      }
+    }
+
+    const candidatePage = async (cursor: string | null) =>
       ctx.db
         .query("users")
-        // Le TYPE est la clé de sélection : un compte `demo`, `staff`,
-        // `test` ou non classé n'occupe plus la fenêtre de lecture et ne
-        // peut plus affamer un invité éligible situé derrière lui.
+        // Le TYPE est la clé de sélection. `gt("lastSeenAt", 0)` écarte les
+        // documents SANS date : un champ optionnel absent est indexé avant
+        // toute valeur et serait sinon rendu par `lte`. La garde de
+        // relecture ci-dessous reste la seconde barrière, jamais la seule.
         .withIndex("by_accountType_lastSeen", (q) =>
-          // `gt("lastSeenAt", 0)` écarte les documents SANS date : un champ
-          // optionnel absent est indexé avant toute valeur et serait sinon
-          // rendu par `lte`. La garde de relecture ci-dessous reste la
-          // seconde barrière, jamais la seule.
-          q.eq("accountType", "guest").gt("lastSeenAt", 0).lte("lastSeenAt", cutoff),
+          q
+            .eq("accountType", "guest")
+            .gt("lastSeenAt", 0)
+            .lte("lastSeenAt", scanCutoff),
         )
-        .take(scanWindow + 1),
-      args.dryRun
-        ? ctx.db.query("users").take(MAX_SNAPSHOT)
-        : Promise.resolve([] as Doc<"users">[]),
-    ]);
+        .paginate({ numItems: candidateScanLimit, cursor });
 
-    const scanTruncated = candidates.length > scanWindow;
-    const batch = candidates.slice(0, scanWindow);
+    const fetched = await fetchPageWithCursorFallback(
+      candidatePage,
+      startCursor,
+    );
+    const page = fetched.page;
+    const cursorRejected = fetched.rejected;
+    if (cursorRejected) {
+      // Seul `InvalidCursor` arrive ici. Le curseur enregistré ne décrit
+      // plus cette requête : on repart du début, avec la borne de la
+      // tentative courante, et le rapport le dit.
+      resumed = false;
+      startCursor = null;
+      scanCutoff = cutoff;
+    }
+
+    // On lit UN document de plus que la fenêtre : c'est la seule façon de
+    // distinguer « exactement 1 000 » de « plus de 1 000 » sans compter
+    // toute la table. Le document supplémentaire n'entre dans aucun
+    // compteur : `snapshot` est coupé à `MAX_SNAPSHOT`.
+    const inventoryRows: Doc<"users">[] = args.dryRun
+      ? await ctx.db.query("users").take(MAX_SNAPSHOT + 1)
+      : [];
+    const snapshot = inventoryRows.slice(0, MAX_SNAPSHOT);
 
     let eligible = 0;
     let deleted = 0;
@@ -429,11 +552,7 @@ export const purgeInactiveGuests = internalMutation({
     let queuedStorageDeletions = 0;
     let stoppedAtBatchLimit = false;
 
-    for (const candidate of batch) {
-      if (!args.dryRun && deleted >= limit) {
-        stoppedAtBatchLimit = true;
-        break;
-      }
+    for (const candidate of page.page) {
       // Relecture fraîche : la décision se prend sur l'état ACTUEL.
       const fresh = await ctx.db.get(candidate._id);
       const lastSeenAt = fresh?.lastSeenAt;
@@ -459,6 +578,13 @@ export const purgeInactiveGuests = internalMutation({
 
       eligible += 1;
       if (args.dryRun) continue;
+      if (deleted >= limit) {
+        // Lot plein. La page est quand même EXAMINÉE en entier : le curseur
+        // reste exact et aucun candidat n'est sauté. Ces comptes restent en
+        // place et seront repris au passage suivant.
+        stoppedAtBatchLimit = true;
+        continue;
+      }
 
       // Contrôle FINAL, immédiatement avant la suppression : type et date
       // sont relus une seconde fois. La transaction Convex est sérialisable,
@@ -482,7 +608,8 @@ export const purgeInactiveGuests = internalMutation({
     }
 
     // Inventaire agrégé du dry-run — aucun identifiant, aucune adresse.
-    let guestsConfirmed = 0;
+    let derivedGuests = 0;
+    let classifiedGuests = 0;
     let unclassifiedGuests = 0;
     let demoAccounts = 0;
     let testAccounts = 0;
@@ -493,8 +620,13 @@ export const purgeInactiveGuests = internalMutation({
     for (const user of snapshot) {
       const type = classifyAccount(user);
       if (type === "guest") {
-        guestsConfirmed += 1;
-        if (user.accountType === undefined) unclassifiedGuests += 1;
+        // Invité DÉRIVÉ : c'est une déduction d'inventaire, jamais une
+        // confirmation. `classifiedGuests` compte le type réellement
+        // persisté ; `unclassifiedGuests` compte le type absent. La somme
+        // des deux vaut toujours `derivedGuests`.
+        derivedGuests += 1;
+        if (user.accountType === "guest") classifiedGuests += 1;
+        else unclassifiedGuests += 1;
         if (typeof user.lastSeenAt !== "number") guestsWithoutActivityDate += 1;
       } else if (type === "demo") {
         demoAccounts += 1;
@@ -509,46 +641,61 @@ export const purgeInactiveGuests = internalMutation({
       }
     }
 
-    const truncatedSnapshot = snapshot.length >= MAX_SNAPSHOT;
+    const inventoryScanned = snapshot.length;
+    const inventoryTruncated = inventoryRows.length > MAX_SNAPSHOT;
+    const candidateScanned = page.page.length;
+    const candidateScanTruncated = !page.isDone;
+    // Lot plein : la page sera relue au passage suivant. Sinon la page est
+    // épuisée et le curseur avance (ou repart de zéro en fin de parcours).
+    const nextCandidateCursor = stoppedAtBatchLimit
+      ? startCursor
+      : page.isDone
+        ? null
+        : page.continueCursor;
+    // `truncated` reste le drapeau d'ancien format : il ne distingue plus
+    // l'inventaire de la fenêtre de candidats. Les trois champs explicites
+    // le remplacent.
+    const truncated =
+      inventoryTruncated || candidateScanTruncated || stoppedAtBatchLimit;
 
-    await ctx.db.insert("guestCleanupRuns", {
-      startedAt: now,
-      finishedAt: Date.now(),
-      dryRun: args.dryRun,
-      scanned: snapshot.length,
-      candidates: batch.length,
-      eligible,
-      deleted,
-      truncated: scanTruncated || truncatedSnapshot || stoppedAtBatchLimit,
-      guestsConfirmed,
-      unclassifiedGuests,
-      demoAccounts,
-      testAccounts,
-      emailAccounts,
-      roleAccounts,
-      indeterminate,
-      guestsWithoutActivityDate,
-      skippedSharedStorage,
-      skippedFinancialRecords,
-      sharedReferencesKept,
-      anonymizedLogs,
-      queuedStorageDeletions,
-    });
-
-    return {
+    // UN SEUL objet pour le journal et pour le retour : les deux ne peuvent
+    // plus diverger. Le journal ajoute seulement ses horodatages.
+    const report = {
       dryRun: args.dryRun,
       retentionDays: GUEST_INACTIVITY_DAYS,
       cutoff,
-      scanned: snapshot.length,
-      guestsConfirmed,
+      // ── Champs historiques (compatibilité des anciens rapports) ──
+      scanned: inventoryScanned,
+      candidates: candidateScanned,
+      truncated,
+      guestsConfirmed: derivedGuests, // DÉPRÉCIÉ : alias de derivedGuests
+      // ── Inventaire (fenêtre bornée, jamais un total) ──
+      inventoryScanned,
+      inventoryLimit: MAX_SNAPSHOT,
+      inventoryTruncated,
+      derivedGuests,
+      classifiedGuests,
       unclassifiedGuests,
       demoAccounts,
       testAccounts,
-      roleAccounts,
       emailAccounts,
+      roleAccounts,
       indeterminate,
       guestsWithoutActivityDate,
-      candidates: batch.length,
+      // ── Fenêtre de candidats ──
+      candidateScanned,
+      candidateScanLimit,
+      candidateScanTruncated,
+      stoppedAtBatchLimit,
+      resumed,
+      cursorRejected,
+      candidateScanCutoff: scanCutoff,
+      // Métadonnée pseudonyme : ne jamais l'afficher telle quelle dans un
+      // rapport public. Voir le commentaire de `isInvalidCursorError`.
+      nextCandidateCursor,
+      // Éligibles observés mais NON supprimés ce passage (lot plein ou
+      // relecture finale négative). En dry-run, rien n'est différé.
+      deferredToNextRun: args.dryRun ? 0 : Math.max(eligible - deleted, 0),
       eligible,
       deleted,
       keptNotEligible,
@@ -557,15 +704,34 @@ export const purgeInactiveGuests = internalMutation({
       sharedReferencesKept,
       anonymizedLogs,
       queuedStorageDeletions,
-      truncated: scanTruncated || truncatedSnapshot || stoppedAtBatchLimit,
     };
+
+    await ctx.db.insert("guestCleanupRuns", {
+      ...report,
+      startedAt: now,
+      finishedAt: Date.now(),
+      nextCandidateCursor: report.nextCandidateCursor ?? undefined,
+      nextCandidateCutoff:
+        report.nextCandidateCursor === null ? undefined : scanCutoff,
+    });
+
+    return report;
   },
   returns: v.object({
     dryRun: v.boolean(),
     retentionDays: v.number(),
     cutoff: v.number(),
+    // ── Champs historiques (compatibilité) ──
     scanned: v.number(),
+    candidates: v.number(),
+    truncated: v.boolean(),
     guestsConfirmed: v.number(),
+    // ── Inventaire (fenêtre bornée) ──
+    inventoryScanned: v.number(),
+    inventoryLimit: v.number(),
+    inventoryTruncated: v.boolean(),
+    derivedGuests: v.number(),
+    classifiedGuests: v.number(),
     unclassifiedGuests: v.number(),
     demoAccounts: v.number(),
     testAccounts: v.number(),
@@ -573,7 +739,16 @@ export const purgeInactiveGuests = internalMutation({
     emailAccounts: v.number(),
     indeterminate: v.number(),
     guestsWithoutActivityDate: v.number(),
-    candidates: v.number(),
+    // ── Fenêtre de candidats ──
+    candidateScanned: v.number(),
+    candidateScanLimit: v.number(),
+    candidateScanTruncated: v.boolean(),
+    stoppedAtBatchLimit: v.boolean(),
+    resumed: v.boolean(),
+    cursorRejected: v.boolean(),
+    candidateScanCutoff: v.number(),
+    nextCandidateCursor: v.union(v.string(), v.null()),
+    deferredToNextRun: v.number(),
     eligible: v.number(),
     deleted: v.number(),
     keptNotEligible: v.number(),
@@ -582,7 +757,6 @@ export const purgeInactiveGuests = internalMutation({
     sharedReferencesKept: v.number(),
     anonymizedLogs: v.number(),
     queuedStorageDeletions: v.number(),
-    truncated: v.boolean(),
   }),
 });
 

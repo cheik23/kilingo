@@ -21,13 +21,17 @@
  */
 import { describe, expect, test } from "bun:test";
 import { convexTest } from "convex-test";
+import { ConvexError } from "convex/values";
 
 import schema from "../src/convex/schema";
 import { api, internal } from "../src/convex/_generated/api";
 import { isoWeekKey } from "../src/convex/leaderboard";
 import {
   CLASSIFICATION_CONFIRMATION,
+  fetchPageWithCursorFallback,
   GUEST_INACTIVITY_MS,
+  isInvalidCursorError,
+  MAX_SNAPSHOT,
   PURGE_CONFIRMATION,
 } from "../src/convex/guestCleanup";
 import {
@@ -368,7 +372,7 @@ describe("inventaire et dry-run", () => {
     expect(await countRows(t, "userLanguages")).toBe(13);
   });
 
-  test("le journal d'exécution ne contient aucune donnée personnelle", async () => {
+  test("le journal ne contient ni adresse ni pseudo (pas une preuve d'anonymat)", async () => {
     const t = makeApp();
     await seedMatrix(t);
     await purge(t);
@@ -378,9 +382,21 @@ describe("inventaire et dry-run", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0].eligible).toBe(2);
     expect(runs[0].deleted).toBe(0);
-    expect(runs[0].guestsConfirmed).toBe(7);
+    expect(runs[0].guestsConfirmed).toBe(7); // alias historique
+    expect(runs[0].derivedGuests).toBe(7);
+    expect(runs[0].classifiedGuests).toBe(6);
+    expect(runs[0].unclassifiedGuests).toBe(1);
+    // Invariant : un invité dérivé est soit classé, soit non classé.
+    expect(runs[0].classifiedGuests! + runs[0].unclassifiedGuests!).toBe(7);
+    expect(runs[0].inventoryScanned).toBe(13);
+    expect(runs[0].inventoryLimit).toBe(MAX_SNAPSHOT);
+    expect(runs[0].inventoryTruncated).toBe(false);
+    expect(runs[0].candidateScanned).toBe(2);
+    expect(runs[0].candidateScanTruncated).toBe(false);
     expect(runs[0].demoAccounts).toBe(1);
     expect(runs[0].testAccounts).toBe(1);
+    // Le curseur de reprise est une métadonnée pseudonyme : ce test ne
+    // prouve PAS son absence, seulement l'absence d'adresse et de pseudo.
     const serialized = JSON.stringify(runs[0]);
     expect(serialized).not.toContain("@");
     expect(serialized).not.toContain("Invité");
@@ -1028,5 +1044,500 @@ describe("touchActivity", () => {
       updated: false,
       reason: "signed_out",
     });
+  });
+
+  test("un invité historique récent est classé sans réécrire sa date", async () => {
+    const t = makeApp();
+    // Date réelle récente : le serveur étrangle l'écriture (1 h), mais le
+    // TYPE manquant doit être confirmé. Aucune date n'est inventée.
+    const seenAt = Date.now() - 10 * 60_000;
+    const userId = await seedUser(t, { isAnonymous: true, lastSeenAt: seenAt });
+    const asGuest = t.withIdentity({ subject: userId });
+    expect(await asGuest.mutation(api.users.touchActivity, {})).toEqual({
+      updated: false,
+      reason: "throttled",
+    });
+    const stored = await t.run(async (ctx) => await ctx.db.get(userId));
+    expect(stored?.accountType).toBe("guest");
+    expect(stored?.lastSeenAt).toBe(seenAt);
+  });
+});
+
+/** Insère N comptes par paquets : une seule transaction ne doit pas porter
+ *  2 500 écritures. Aucune donnée personnelle réelle. */
+async function seedBulk(t: App, count: number, seed: Seed): Promise<void> {
+  const CHUNK = 500;
+  for (let done = 0; done < count; done += CHUNK) {
+    const size = Math.min(CHUNK, count - done);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < size; i += 1) await ctx.db.insert("users", seed);
+    });
+  }
+}
+
+describe("reconnaissance du curseur invalide", () => {
+  test("la forme exacte de l'erreur Convex est reconnue", async () => {
+    // Forme testée par le hook officiel `usePaginatedQuery` de convex
+    // 1.46.0 : `data.isConvexSystemError` + `data.paginationError`.
+    const invalid = new ConvexError({
+      isConvexSystemError: true,
+      paginationError: "InvalidCursor",
+    });
+    expect(isInvalidCursorError(invalid)).toBe(true);
+    // Variante sans `data` : le client lève alors un `Error` simple.
+    expect(
+      isInvalidCursorError(new Error("InvalidCursor: stale cursor")),
+    ).toBe(true);
+    // Règle officielle : le message seul suffit, même sur un `ConvexError`.
+    expect(
+      isInvalidCursorError(new ConvexError("InvalidCursor: stale cursor")),
+    ).toBe(true);
+    // Forme réelle de `performAsyncSyscall` : le message vient du backend,
+    // les champs structurés sont posés après construction.
+    const dataOnly = new ConvexError("server error");
+    dataOnly.data = {
+      isConvexSystemError: true,
+      paginationError: "InvalidCursor",
+    };
+    expect(isInvalidCursorError(dataOnly)).toBe(true);
+    // Tout le reste est refusé : ni message, ni couple structuré complet.
+    expect(isInvalidCursorError(new Error("database unavailable"))).toBe(false);
+    expect(
+      isInvalidCursorError(new ConvexError({ isConvexSystemError: true })),
+    ).toBe(false);
+    expect(
+      isInvalidCursorError(
+        new ConvexError({
+          isConvexSystemError: true,
+          paginationError: "OtherCursor",
+        }),
+      ),
+    ).toBe(false);
+    expect(isInvalidCursorError(null)).toBe(false);
+
+    const calls: Array<string | null> = [];
+    const result = await fetchPageWithCursorFallback(async (cursor) => {
+      calls.push(cursor);
+      if (cursor !== null) throw invalid;
+      return { page: ["page-2"] };
+    }, "curseur-1");
+    expect(result).toEqual({ page: { page: ["page-2"] }, rejected: true });
+    expect(calls).toEqual(["curseur-1", null]);
+  });
+
+  test("une erreur générique est relancée, sans seconde lecture", async () => {
+    const failure = new Error("database unavailable");
+    const calls: Array<string | null> = [];
+    const error = await fetchPageWithCursorFallback(async (cursor) => {
+      calls.push(cursor);
+      throw failure;
+    }, "curseur-1")
+      .then(() => null)
+      .catch((err: unknown) => err);
+    // Même objet d'erreur : aucune transformation en `cursorRejected`.
+    expect(error).toBe(failure);
+    expect(calls).toEqual(["curseur-1"]);
+  });
+});
+
+describe("inventaire réel, troncature et reprise", () => {
+  test(
+    "2 553 comptes dont 2 547 anonymes : 1 000 est une fenêtre, pas un total",
+    async () => {
+      const t = makeApp();
+      // Reproduit la base observée le 10 décembre 2026 : les 1 000 comptes
+      // les plus anciens (ordre de création) sont 996 anonymes SANS type et
+      // SANS date d'activité, plus 4 comptes e-mail.
+      await seedBulk(t, 996, { isAnonymous: true });
+      await seedBulk(t, 4, { email: "membre@example.test" });
+      await seedBulk(t, 1_551, { isAnonymous: true });
+      await seedBulk(t, 2, { email: "membre@example.test" });
+
+      expect(await countRows(t, "users")).toBe(2_553);
+      const anonymous = await t.run(async (ctx) =>
+        (await ctx.db.query("users").collect()).filter(
+          (user) => user.isAnonymous === true,
+        ).length,
+      );
+      expect(anonymous).toBe(2_547);
+
+      const report = await purge(t);
+      expect(report.dryRun).toBe(true);
+      // Fenêtre d'inventaire : 1 000 lus, 1 553 NON mesurés.
+      expect(report.inventoryScanned).toBe(1_000);
+      expect(report.inventoryLimit).toBe(MAX_SNAPSHOT);
+      expect(report.inventoryTruncated).toBe(true);
+      // Les 996 ne sont pas des invités confirmés : aucun type persisté.
+      expect(report.derivedGuests).toBe(996);
+      expect(report.classifiedGuests).toBe(0);
+      expect(report.unclassifiedGuests).toBe(996);
+      expect(report.guestsConfirmed).toBe(996); // alias DÉPRÉCIÉ
+      expect(report.emailAccounts).toBe(4);
+      expect(report.demoAccounts).toBe(0);
+      expect(report.testAccounts).toBe(0);
+      expect(report.roleAccounts).toBe(0);
+      expect(report.indeterminate).toBe(0);
+      expect(report.guestsWithoutActivityDate).toBe(996);
+
+      expect(report.candidateScanned).toBe(0);
+      expect(report.candidateScanLimit).toBe(500);
+      expect(report.candidateScanTruncated).toBe(false);
+      expect(report.nextCandidateCursor).toBeNull();
+      expect(report.candidates).toBe(0);
+      expect(report.eligible).toBe(0);
+      expect(report.deleted).toBe(0);
+      // `truncated` reste vrai, mais il ne dit plus POURQUOI.
+      expect(report.truncated).toBe(true);
+
+      // Aucun compte n'a bougé.
+      expect(await countRows(t, "users")).toBe(2_553);
+    },
+    30_000,
+  );
+
+  test("des comptes de démonstration non marqués restent protégés", async () => {
+    const t = makeApp();
+    // Un compte de démo non marqué est indiscernable d'un invité par ses
+    // seuls champs. Seule la règle « type absent ⇒ protéger » le couvre,
+    // et elle doit tenir en mode ACTIF.
+    for (let i = 0; i < 3; i += 1) {
+      await seedUser(t, {
+        isAnonymous: true,
+        displayName: `Démo non marquée ${i}`,
+        lastSeenAt: NOW - 90 * DAY_MS,
+      });
+    }
+    await seedUser(t, {
+      isAnonymous: true,
+      isDemo: true,
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    await seedUser(t, {
+      isAnonymous: true,
+      accountType: "test",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+
+    expect(guestPurgeBlockReason({ isAnonymous: true, lastSeenAt: 1 })).toBe(
+      "unclassified",
+    );
+    expect(guestPurgeBlockReason({ isAnonymous: true, isDemo: true })).toBe(
+      "demo",
+    );
+
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+      restart: true,
+    });
+    expect(report.candidateScanned).toBe(0);
+    expect(report.deleted).toBe(0);
+    expect(await countRows(t, "users")).toBe(5);
+  });
+
+  test("un compte sans date fiable reste protégé en mode ACTIF", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+    });
+    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW,
+      restart: true,
+    });
+    // Le compte n'entre même pas dans l'index : aucune date, aucune preuve.
+    expect(report.candidateScanned).toBe(0);
+    expect(report.deleted).toBe(0);
+    expect(report.keptNotEligible).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test(
+    "501 candidats protégés devant un invité : la reprise par curseur l'atteint",
+    async () => {
+      const t = makeApp();
+      // Comptes au TYPE persisté mais PROTÉGÉS par un rôle : ils occupent
+      // l'index en permanence. Sans curseur, les 500 premiers suffisaient à
+      // remplir la fenêtre de chaque passage et l'invité derrière n'était
+      // jamais examiné.
+      await t.run(async (ctx) => {
+        for (let i = 0; i < 501; i += 1) {
+          await ctx.db.insert("users", {
+            isAnonymous: true,
+            accountType: "guest",
+            role: "member",
+            lastSeenAt: NOW - 60 * DAY_MS,
+          });
+        }
+      });
+      const eligible = await seedUser(t, {
+        isAnonymous: true,
+        accountType: "guest",
+        lastSeenAt: NOW - 35 * DAY_MS,
+      });
+
+      // Passage 1 : page pleine de comptes protégés, aucune suppression.
+      const first = await purge(t, { limit: 100, restart: true });
+      expect(first.candidateScanned).toBe(500);
+      expect(first.candidateScanLimit).toBe(500);
+      expect(first.candidateScanTruncated).toBe(true);
+      expect(first.keptNotEligible).toBe(500);
+      expect(first.eligible).toBe(0);
+      expect(first.deleted).toBe(0);
+      expect(first.nextCandidateCursor).not.toBeNull();
+      expect(first.resumed).toBe(false);
+
+      // Passage 2 : reprise AUTOMATIQUE au curseur enregistré.
+      const second = await t.mutation(
+        internal.guestCleanup.purgeInactiveGuests,
+        {
+          dryRun: false,
+          confirm: PURGE_CONFIRMATION,
+          now: NOW + 1,
+          limit: 100,
+        },
+      );
+      expect(second.resumed).toBe(true);
+      expect(second.cursorRejected).toBe(false);
+      expect(second.eligible).toBe(1);
+      expect(second.deleted).toBe(1);
+      expect(
+        await t.run(async (ctx) => await ctx.db.get(eligible)),
+      ).toBeNull();
+    },
+    30_000,
+  );
+
+  test(
+    "le lot plein ne fait pas sauter les invités restants de la page",
+    async () => {
+      const t = makeApp();
+      // 3 invités éligibles, lot de 1 par passage.
+      const seeds = [
+        await seedUser(t, {
+          isAnonymous: true,
+          accountType: "guest",
+          lastSeenAt: NOW - 40 * DAY_MS,
+        }),
+        await seedUser(t, {
+          isAnonymous: true,
+          accountType: "guest",
+          lastSeenAt: NOW - 39 * DAY_MS,
+        }),
+        await seedUser(t, {
+          isAnonymous: true,
+          accountType: "guest",
+          lastSeenAt: NOW - 38 * DAY_MS,
+        }),
+      ];
+
+      const first = await t.mutation(
+        internal.guestCleanup.purgeInactiveGuests,
+        {
+          dryRun: false,
+          confirm: PURGE_CONFIRMATION,
+          now: NOW,
+          limit: 1,
+          restart: true,
+        },
+      );
+      expect(first.deleted).toBe(1);
+      expect(first.eligible).toBe(3);
+      expect(first.stoppedAtBatchLimit).toBe(true);
+      // Le curseur ne progresse pas : la page sera relue.
+      expect(first.nextCandidateCursor).toBeNull();
+
+      for (let pass = 2; pass <= 3; pass += 1) {
+        const next = await t.mutation(
+          internal.guestCleanup.purgeInactiveGuests,
+          {
+            dryRun: false,
+            confirm: PURGE_CONFIRMATION,
+            now: NOW + pass,
+            limit: 1,
+          },
+        );
+        expect(next.deleted).toBe(1);
+      }
+      expect(await countRows(t, "users")).toBe(0);
+      expect(await t.run(async (ctx) => await ctx.db.get(seeds[0]))).toBeNull();
+    },
+  );
+
+  test("une page reprise avec le lot plein garde son curseur", async () => {
+    const t = makeApp();
+    // 5 protégés remplissent exactement la page de `limit: 1` (5 comptes),
+    // puis 3 éligibles forment la page suivante.
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 5; i += 1) {
+        await ctx.db.insert("users", {
+          isAnonymous: true,
+          accountType: "guest",
+          role: "member",
+          lastSeenAt: NOW - 60 * DAY_MS,
+        });
+      }
+    });
+    for (const days of [40, 39, 38]) {
+      await seedUser(t, {
+        isAnonymous: true,
+        accountType: "guest",
+        lastSeenAt: NOW - days * DAY_MS,
+      });
+    }
+
+    const first = await purge(t, { limit: 1, restart: true });
+    expect(first.keptNotEligible).toBe(5);
+    expect(first.nextCandidateCursor).not.toBeNull();
+    const pageTwo = first.nextCandidateCursor;
+
+    // Page 2 : 3 éligibles, une seule suppression autorisée.
+    const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: false,
+      confirm: PURGE_CONFIRMATION,
+      now: NOW + 1,
+      limit: 1,
+    });
+    expect(second.resumed).toBe(true);
+    expect(second.deleted).toBe(1);
+    expect(second.eligible).toBe(3);
+    expect(second.stoppedAtBatchLimit).toBe(true);
+    expect(second.deferredToNextRun).toBe(2);
+    // Le curseur de la page 2 est CONSERVÉ : rien n'est sauté.
+    expect(second.nextCandidateCursor).toBe(pageTwo);
+
+    // Deux passages de plus épuisent la page, puis plus rien.
+    for (let pass = 2; pass <= 3; pass += 1) {
+      const next = await t.mutation(
+        internal.guestCleanup.purgeInactiveGuests,
+        {
+          dryRun: false,
+          confirm: PURGE_CONFIRMATION,
+          now: NOW + pass,
+          limit: 1,
+        },
+      );
+      expect(next.deleted).toBe(1);
+    }
+    const empty = await t.mutation(
+      internal.guestCleanup.purgeInactiveGuests,
+      {
+        dryRun: false,
+        confirm: PURGE_CONFIRMATION,
+        now: NOW + 9,
+        limit: 1,
+      },
+    );
+    expect(empty.deleted).toBe(0);
+    expect(await countRows(t, "users")).toBe(5);
+  });
+
+  test("un curseur illisible est relancé : aucun rapport, aucun repli", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const error = await t
+      .mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: true,
+        now: NOW,
+        cursor: "curseur-invalide",
+      })
+      .then(() => null)
+      .catch((err: unknown) => err);
+    // LIMITE DU MOCK : `convex-test` lève une `SyntaxError` de parsing JSON,
+    // pas `InvalidCursor`. `performAsyncSyscall` la réemballe en `Error`
+    // simple (aucun `data`). Elle doit remonter telle quelle. Seul le test
+    // unitaire ci-dessus couvre la vraie forme `InvalidCursor`.
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(ConvexError);
+    expect(String(error)).toMatch(/JSON Parse error|Unexpected identifier/);
+    expect(
+      await t.run(
+        async (ctx) => (await ctx.db.query("guestCleanupRuns").collect()).length,
+      ),
+    ).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("exactement 1 000 comptes : l'inventaire n'est pas tronqué", async () => {
+    const t = makeApp();
+    await seedBulk(t, 1_000, { isAnonymous: true });
+    const report = await purge(t);
+    expect(report.inventoryScanned).toBe(1_000);
+    expect(report.inventoryLimit).toBe(MAX_SNAPSHOT);
+    expect(report.inventoryTruncated).toBe(false);
+    expect(report.derivedGuests).toBe(1_000);
+    expect(report.truncated).toBe(false);
+  });
+
+  test("1 001 comptes : l'inventaire est tronqué, seuls 1 000 sont comptés", async () => {
+    const t = makeApp();
+    await seedBulk(t, 1_001, { isAnonymous: true });
+    const report = await purge(t);
+    expect(report.inventoryScanned).toBe(1_000);
+    expect(report.inventoryTruncated).toBe(true);
+    expect(report.derivedGuests).toBe(1_000);
+    expect(report.truncated).toBe(true);
+  });
+
+  test("le point de reprise suit la création, pas un args.now futur", async () => {
+    const t = makeApp();
+    await seedBulk(t, 12, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    // Passage 1 : page de 5 comptes (limit 1 × 5), curseur enregistré.
+    const first = await purge(t, { limit: 1, restart: true });
+    expect(first.resumed).toBe(false);
+    expect(first.candidateScanned).toBe(5);
+    expect(first.nextCandidateCursor).not.toBeNull();
+
+    // Passage 2 : date FUTURE. `startedAt` devient la plus grande valeur.
+    const future = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+      dryRun: true,
+      now: NOW + 100 * DAY_MS,
+      limit: 1,
+    });
+    expect(future.resumed).toBe(true);
+    expect(future.candidateScanned).toBe(5);
+    expect(future.nextCandidateCursor).not.toBeNull();
+
+    // Passage 3 : date normale, créé APRÈS le passage futur. Page 3 = 2.
+    const normal = await purge(t, { limit: 1 });
+    expect(normal.resumed).toBe(true);
+    expect(normal.candidateScanned).toBe(2);
+    expect(normal.nextCandidateCursor).toBeNull();
+
+    // Passage 4 : le dernier rapport CRÉÉ est le passage 3 (curseur épuisé).
+    // L'ancienne sélection par `startedAt` aurait repris le passage futur.
+    const after = await purge(t, { limit: 1 });
+    expect(after.resumed).toBe(false);
+    expect(after.candidateScanned).toBe(5);
+  });
+
+  test("deux rapports de même date métier : le plus récent créé gagne", async () => {
+    const t = makeApp();
+    await seedBulk(t, 12, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const first = await purge(t, { limit: 1, restart: true });
+    expect(first.nextCandidateCursor).not.toBeNull();
+    // Même `now` : `startedAt` identique. Le second rapport porte le curseur.
+    const second = await purge(t, { limit: 1 });
+    expect(second.resumed).toBe(true);
+    expect(second.candidateScanned).toBe(5);
+    const third = await purge(t, { limit: 1 });
+    expect(third.resumed).toBe(true);
+    expect(third.candidateScanned).toBe(2);
+    expect(third.nextCandidateCursor).toBeNull();
   });
 });
