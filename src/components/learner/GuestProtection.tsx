@@ -10,7 +10,7 @@
    Le composant vérifie ce point APRÈS la vérification du code et refuse de
    proclamer un succès si la session a changé. */
 
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import {
@@ -50,7 +50,43 @@ type Step = "email" | "code" | "done" | "taken";
 
 const OTP_LENGTH = 6;
 
+/**
+ * Frontière d'erreur LOCALE et silencieuse.
+ *
+ * Cette carte est une fonctionnalité OPTIONNELLE. Si son backend n'est pas
+ * encore déployé (ou répond en erreur), `useQuery` lève pendant le rendu :
+ * sans cette frontière, tout `/app/space` et `/app/settings` deviendraient
+ * blancs. On masque UNIQUEMENT la carte ; le tableau de bord et les réglages
+ * restent utilisables. Aucune donnée de session ni adresse n'est journalisée.
+ */
+class GuestProtectionBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    console.warn("Protection du compte indisponible : carte masquée.");
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function GuestProtectionCard({ variant }: { variant: Variant }) {
+  return (
+    <GuestProtectionBoundary>
+      <GuestProtectionCardContent variant={variant} />
+    </GuestProtectionBoundary>
+  );
+}
+
+function GuestProtectionCardContent({ variant }: { variant: Variant }) {
   const { lang } = useI18n();
   const convex = useConvex();
   const status = useQuery(api.guestProtection.status);
