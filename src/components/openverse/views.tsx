@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { PlaceEmpty, PlaceHeader } from "@/components/fx/PlaceHeader";
 import { InterfaceLanguageSettings } from "@/components/learner/InterfaceLanguageSettings";
+import { GuestProtectionCard } from "@/components/learner/GuestProtection";
 import {
   KIND_META,
   LANGS,
@@ -590,6 +591,11 @@ export function SettingsView() {
         </h1>
         {saved && <p className="mt-1 text-xs text-emerald-300">{tx("Préférences enregistrées ✓")}</p>}
       </header>
+
+      {/* Action permanente : « Protéger mon compte ». Affiche l'adresse
+          vérifiée une fois le compte converti, et disparaît pour un compte
+          sans identité e-mail (staff/test). */}
+      <GuestProtectionCard variant="settings" />
 
       <section className="ln-card p-5">
         <h2 className="text-sm font-semibold text-ink">Langues</h2>

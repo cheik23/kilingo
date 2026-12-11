@@ -1,6 +1,18 @@
+/* P037.2 — POINT DE SORTIE RÉSEAU ET FORME DU FOURNISSEUR.
+ *
+ * Le fournisseur `email-otp` n'est plus un fournisseur `Email` de Convex
+ * Auth : c'est un `ConvexCredentials` qui n'écrit AUCUNE identité avant la
+ * vérification du code. Le seul point de sortie e-mail reste
+ * `sendOtpEmail`, testé ici avec un faux `axios.post`.
+ *
+ * Aucun e-mail réel, aucune clé réelle : `FREEBUFF_EMAIL_OTP_API_KEY` est
+ * une valeur de test posée dans ce processus seulement.
+ */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import axios from "axios";
+
 import { emailOtp } from "../src/convex/auth/emailOtp";
+import { sendOtpEmail } from "../src/convex/auth/sendOtpEmail";
 
 const FAKE_KEY = "test_key_not_a_real_secret";
 const ENDPOINT = "https://auth.freebuff.app/send_otp";
@@ -16,20 +28,8 @@ type Spy = {
   mockRestore: () => void;
 };
 
-type SendVerificationRequest = (params: {
-  identifier: string;
-  token: string;
-}) => Promise<void>;
-
 let calls: PostCall[] = [];
 let postSpy: Spy;
-
-function send(params: { identifier: string; token: string }) {
-  const provider = emailOtp as unknown as {
-    sendVerificationRequest: SendVerificationRequest;
-  };
-  return provider.sendVerificationRequest(params);
-}
 
 beforeEach(() => {
   calls = [];
@@ -52,9 +52,25 @@ afterEach(() => {
   delete process.env.VLY_APP_NAME;
 });
 
-describe("emailOtp.sendVerificationRequest", () => {
+describe("fournisseur email-otp : plus de fournisseur Email", () => {
+  it("est un ConvexCredentials de même identifiant, sans envoi avant preuve", () => {
+    const provider = emailOtp as unknown as {
+      id: string;
+      type: string;
+      sendVerificationRequest?: unknown;
+    };
+    expect(provider.id).toBe("email-otp");
+    expect(provider.type).toBe("credentials");
+    // L'ancien fournisseur Email exposait cette méthode et créait
+    // `authAccounts` dans `createVerificationCode`. Elle ne doit plus
+    // exister : aucun chemin ne peut réserver l'adresse à la demande.
+    expect(provider.sendVerificationRequest).toBeUndefined();
+  });
+});
+
+describe("sendOtpEmail", () => {
   it("posts the exact provider contract with the key from the environment", async () => {
-    await send({ identifier: "test@example.com", token: "123456" });
+    await sendOtpEmail({ email: "test@example.com", token: "123456" });
 
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe(ENDPOINT);
@@ -70,15 +86,15 @@ describe("emailOtp.sendVerificationRequest", () => {
 
   it("uses VLY_APP_NAME when provided", async () => {
     process.env.VLY_APP_NAME = "Kilingo";
-    await send({ identifier: "test@example.com", token: "654321" });
+    await sendOtpEmail({ email: "test@example.com", token: "654321" });
     expect(calls[0].body.appName).toBe("Kilingo");
   });
 
   it("fails explicitly when FREEBUFF_EMAIL_OTP_API_KEY is missing, without calling the provider", async () => {
     delete process.env.FREEBUFF_EMAIL_OTP_API_KEY;
 
-    const error = await send({
-      identifier: "test@example.com",
+    const error = await sendOtpEmail({
+      email: "test@example.com",
       token: "111111",
     }).catch((e: unknown) => e);
 
@@ -97,8 +113,8 @@ describe("emailOtp.sendVerificationRequest", () => {
       };
     }) as never);
 
-    const error = await send({
-      identifier: "test@example.com",
+    const error = await sendOtpEmail({
+      email: "test@example.com",
       token: "222222",
     }).catch((e: unknown) => e);
 
@@ -117,8 +133,8 @@ describe("emailOtp.sendVerificationRequest", () => {
       };
     }) as never);
 
-    const error = await send({
-      identifier: "test@example.com",
+    const error = await sendOtpEmail({
+      email: "test@example.com",
       token: "333333",
     }).catch((e: unknown) => e);
 
@@ -135,11 +151,11 @@ describe("emailOtp.sendVerificationRequest", () => {
     );
 
     try {
-      await send({ identifier: "test@example.com", token: "444444" });
+      await sendOtpEmail({ email: "test@example.com", token: "444444" });
       postSpy.mockImplementation((() => {
         throw { isAxiosError: true, response: { status: 500 } };
       }) as never);
-      await send({ identifier: "test@example.com", token: "555555" }).catch(
+      await sendOtpEmail({ email: "test@example.com", token: "555555" }).catch(
         () => {},
       );
     } finally {

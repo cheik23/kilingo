@@ -17,6 +17,7 @@ import {
   type MediaResolution,
 } from "./mediaResolver";
 import { guardShadowQuota } from "./premium";
+import { assertStorageNotQueuedForDeletion } from "./guestCleanup";
 
 const languageValidator = v.union(
   v.literal("en"),
@@ -174,6 +175,12 @@ export const createMedia = mutation({
     // ne doit pas consommer un créneau de la journée. Sans elle, le
     // compteur affiché serait décoratif — il suffisait de forcer l'appel
     // pour analyser sans limite.
+    // P036.4 — un storageId mis en file de suppression ne peut plus servir
+    // de nouvelle référence. Cette garde et le processeur sont sérialisés :
+    // soit la référence existe avant la suppression et le blob est gardé,
+    // soit la suppression existe avant la référence et elle est refusée.
+    // Elle précède le quota : un refus technique ne consomme pas de créneau.
+    await assertStorageNotQueuedForDeletion(ctx, args.storageId);
     await guardShadowQuota(ctx, userId);
     const mediaId = await ctx.db.insert("userMedia", {
       userId,

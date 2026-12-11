@@ -1,19 +1,24 @@
 /* CLASSIFICATION DES COMPTES — une seule règle, persistée et vérifiable.
 
-   `isAnonymous` seul ne prouve PAS qu'un compte est un invité temporaire :
-   le fournisseur anonyme, un compte de démonstration créé par ce même
-   parcours et un compte de test partagent ce drapeau. La purge s'appuie
-   donc sur un type PERSISTÉ (`users.accountType`), écrit par l'application
-   au premier signal d'activité authentifié, et sur des marqueurs explicites
-   (`users.isDemo`, `users.role`).
+   Le parcours « sans compte » de Kɪ́LINGO est un vrai compte INVITÉ :
+   compte Convex Auth anonyme, `userId` stable, pseudo, langues, progression.
+   Ce n'est PAS une démonstration. Aucun code ne convertit un invité en démo
+   et aucun registre de démos n'existe.
+
+   `isAnonymous` seul ne prouve PAS qu'un compte est supprimable : le
+   fournisseur anonyme et un éventuel compte artificiel explicitement marqué
+   `isDemo` partagent ce drapeau. La purge s'appuie donc sur un type PERSISTÉ
+   (`users.accountType`), écrit par `users.touchActivity` au premier signal
+   d'activité authentifié, et sur des marqueurs explicites (`users.isDemo`,
+   `users.role`).
 
    Règle d'or : un statut absent, contradictoire ou inconnu PROTÈGE le
    compte. Seul `accountType === "guest"` est candidat à la suppression,
    et uniquement si tous les autres contrôles concordent.
 
    Types :
-   - `guest`  : invité temporaire confirmé, sans e-mail, sans rôle ;
-   - `demo`   : compte de démonstration, exclu du nettoyage ;
+   - `guest`  : invité confirmé, sans e-mail, sans rôle ;
+   - `demo`   : compte artificiel explicitement marqué `isDemo` — protégé ;
    - `email`  : compte e-mail (y compris un invité converti) ;
    - `staff`  : administrateur ou opérateur (tout rôle attribué) ;
    - `test`   : compte de test d'exploitation, exclu du nettoyage ;
@@ -21,6 +26,10 @@
 */
 
 import { v } from "convex/values";
+import { hasEmailIdentity } from "../lib/accountIdentity";
+
+// Ré-export : les appelants serveur existants gardent leur import.
+export { hasEmailIdentity };
 
 export const ACCOUNT_TYPES = [
   "guest",
@@ -50,13 +59,15 @@ export type AccountIdentity = {
   role?: string;
   accountType?: AccountType;
   isDemo?: boolean;
+  /**
+   * Identité e-mail trouvée dans `authAccounts` pour ce compte. Ce champ
+   * n'est PAS stocké dans `users` : l'appelant serveur le renseigne après
+   * lecture de la table d'authentification. `true` protège le compte même
+   * quand `users.email` est vide (identité non vérifiée, partielle ou
+   * incohérente).
+   */
+  authEmailIdentity?: boolean;
 };
-
-/** Une identité e-mail est prouvée par l'adresse OU par la vérification. */
-export function hasEmailIdentity(user: AccountIdentity): boolean {
-  if (typeof user.email === "string" && user.email.trim() !== "") return true;
-  return user.emailVerificationTime !== undefined;
-}
 
 /**
  * Type dérivé du compte, sans écriture. Sert à l'inventaire du dry-run.
@@ -64,6 +75,8 @@ export function hasEmailIdentity(user: AccountIdentity): boolean {
  * test prime toujours sur les autres champs.
  */
 export function classifyAccount(user: AccountIdentity): AccountType {
+  // Marqueur explicite d'un compte artificiel. Il prime sur `guest`, `email`
+  // ou un rôle : une contradiction est traitée comme protégée.
   if (user.isDemo === true) return "demo";
   if (user.accountType === "demo") return "demo";
   if (user.accountType === "test") return "test";
@@ -71,6 +84,7 @@ export function classifyAccount(user: AccountIdentity): AccountType {
   // d'exploitation : jamais un invité temporaire.
   if (user.role !== undefined) return "staff";
   if (user.accountType === "staff") return "staff";
+  if (user.authEmailIdentity === true) return "email";
   if (hasEmailIdentity(user)) {
     // Un document qui se déclare invité alors qu'il porte une identité
     // e-mail est contradictoire : on ne tranche pas en faveur de la purge.
@@ -90,24 +104,25 @@ export function classifyAccount(user: AccountIdentity): AccountType {
 
 /**
  * Raison exacte pour laquelle un compte est exclu de la purge.
- * `null` = les six contrôles concordent, le compte est un invité
- * temporaire supprimable (sous réserve du délai de 28 jours).
+ * `null` = les contrôles concordent, le compte est un invité temporaire
+ * supprimable (sous réserve du délai de 28 jours).
  *
  * L'ordre suit la mission : démonstration, type persisté, rôle, e-mail,
  * anonymat, cohérence globale.
  */
 export function guestPurgeBlockReason(user: AccountIdentity): string | null {
-  if (user.isDemo === true) return "demo";
+  if (user.isDemo === true || user.accountType === "demo") return "demo";
   if (user.accountType === undefined) return "unclassified";
   if (user.accountType !== "guest") return `account_type:${user.accountType}`;
   if (user.role !== undefined) return "privileged_role";
+  if (user.authEmailIdentity === true) return "email_identity";
   if (hasEmailIdentity(user)) return "email_identity";
   if (user.isAnonymous !== true) return "not_anonymous";
   if (classifyAccount(user) !== "guest") return "contradictory_status";
   return null;
 }
 
-/** Compte explicitement marqué comme démonstration. */
+/** Compte explicitement marqué comme démonstration artificielle. */
 export function isDemoAccount(user: AccountIdentity): boolean {
   return classifyAccount(user) === "demo";
 }

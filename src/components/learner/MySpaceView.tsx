@@ -21,6 +21,7 @@ import { LibraryView } from "@/components/openverse/views";
 import type { Content } from "@/openverse/model";
 import { RollingCounter } from "@/components/fx/rewards";
 import { DashboardView } from "./DashboardView";
+import { GuestProtectionCard } from "./GuestProtection";
 import { ProfileView } from "./ProfileView";
 import { InterfaceLanguageSettings } from "./InterfaceLanguageSettings";
 import { cn } from "@/lib/utils";
@@ -295,7 +296,14 @@ export function MySpaceView({ onNavigate }: { onNavigate: (view: string) => void
       </div>
 
       <div key={tab} className="ln-tab-in">
-        {tab === "overview" && <DashboardView onNavigate={onNavigate} />}
+        {tab === "overview" && (
+          <>
+            {/* Invitation non bloquante : elle vit ici, jamais sur une
+                route d'apprentissage (quiz, révision, shadowing, sommeil). */}
+            <GuestProtectionCard variant="invitation" />
+            <DashboardView onNavigate={onNavigate} />
+          </>
+        )}
 
         {tab === "profile" && (
           <div className="space-y-6">

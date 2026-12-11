@@ -106,3 +106,95 @@ describe("emailRequestErrorMessage", () => {
     expect(message).not.toContain("SITE_URL");
   });
 });
+
+describe("messages P037.2 — /auth sécurisé", () => {
+  test("un code refusé par le fournisseur sécurisé reste un code faux", async () => {
+    const { ConvexError } = await import("convex/values");
+    for (const code of [
+      "email_login_invalid_code",
+      "email_login_expired",
+      "email_login_locked",
+      "email_login_no_challenge",
+    ]) {
+      expect(otpErrorMessage(new ConvexError(code))).toBe(
+        "Le code de vérification est incorrect.",
+      );
+    }
+  });
+
+  test("une identité ambiguë est expliquée sans détail interne", async () => {
+    const { emailProtectionCodeErrorMessage } = await import(
+      "../src/lib/authErrorMessage"
+    );
+    const { ConvexError } = await import("convex/values");
+    const message = emailProtectionCodeErrorMessage(
+      new ConvexError("email_identity_ambiguous"),
+    );
+    expect(message).toContain("ne peut pas être utilisée");
+    expect(message).not.toContain("email_identity_ambiguous");
+  });
+
+  test("une demande limitée et une configuration absente restent distinctes", async () => {
+    const { ConvexError } = await import("convex/values");
+    expect(
+      emailRequestErrorMessage(new ConvexError("email_login_rate_limited")),
+    ).toContain("Trop de demandes");
+    const missing = emailRequestErrorMessage(
+      new ConvexError("email_login_not_configured"),
+    );
+    expect(missing).toBe(
+      "Impossible d'envoyer le code. Réessaie dans un instant.",
+    );
+    expect(missing).not.toContain("email_login_not_configured");
+  });
+});
+
+describe("messages de la protection P037", () => {
+  test("une adresse déjà prise est expliquée sans fusion ni suppression", async () => {
+    const { emailProtectionRequestErrorMessage } = await import(
+      "../src/lib/authErrorMessage"
+    );
+    const { ConvexError } = await import("convex/values");
+    const message = emailProtectionRequestErrorMessage(
+      new ConvexError("email_already_registered"),
+    );
+    expect(message).toContain("déjà associée");
+    expect(message).toContain("n'a pas été modifié");
+    expect(message).not.toContain("email_already_registered");
+  });
+
+  test("une clé OTP absente est un problème de configuration, pas un code faux", async () => {
+    const { emailProtectionRequestErrorMessage } = await import(
+      "../src/lib/authErrorMessage"
+    );
+    const message = emailProtectionRequestErrorMessage(
+      new Error(
+        "FREEBUFF_EMAIL_OTP_API_KEY is not set: refusing to send OTP emails.",
+      ),
+    );
+    expect(message).toContain("pas configuré");
+    expect(message).toContain("compte invité reste actif");
+    expect(message).not.toContain("FREEBUFF_EMAIL_OTP_API_KEY");
+  });
+
+  test("un code réellement faux reste un code faux", async () => {
+    const { emailProtectionCodeErrorMessage } = await import(
+      "../src/lib/authErrorMessage"
+    );
+    expect(emailProtectionCodeErrorMessage(new Error("Could not verify code"))).toBe(
+      "Le code de vérification est incorrect.",
+    );
+  });
+
+  test("une session expirée ne promet jamais une suppression", async () => {
+    const { emailProtectionRequestErrorMessage } = await import(
+      "../src/lib/authErrorMessage"
+    );
+    const { ConvexError } = await import("convex/values");
+    const message = emailProtectionRequestErrorMessage(
+      new ConvexError("guest_protection_signed_out"),
+    );
+    expect(message).toContain("session a expiré");
+    expect(message).toContain("n'a pas été supprimé");
+  });
+});

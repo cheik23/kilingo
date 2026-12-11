@@ -6,7 +6,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useAuth } from "@/hooks/use-auth";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { BrandLink } from "@/components/brand/Logo";
 import { clearRememberedReferral, readRememberedReferral } from "@/lib/shareEngine";
@@ -15,6 +15,7 @@ import {
   otpErrorMessage,
 } from "@/lib/authErrorMessage";
 import { withTimeout } from "@/lib/requestTimeout";
+import { normalizeEmail } from "@/lib/emailAddress";
 import { getAuthCopy } from "@/lib/i18n.auth";
 import { useI18n } from "@/lib/i18n";
 import { ArrowRight, Flame, Loader2, Mail, UserX } from "lucide-react";
@@ -40,6 +41,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const { lang } = useI18n();
   const copy = getAuthCopy(lang);
   const trackReferral = useMutation(api.referrals.trackReferral);
+  // P037.2 — la DEMANDE de code ne passe plus par `signIn("email-otp")` :
+  // cette action ne crée aucune identité, aucun compte. La vérification,
+  // elle, appelle `signIn` avec le code ; le serveur ne crée le compte
+  // qu'après preuve du code.
+  const requestEmailCode = useAction(api.emailLogin.requestEmailCode);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Le query string est prioritaire, mais il disparait au retour OAuth : on
@@ -75,10 +81,14 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
+      // Adresse normalisée AVANT l'envoi : Convex Auth 0.0.96 ne normalise
+      // pas `providerAccountId`, et le fournisseur refuse toute variante
+      // non normalisée à la vérification.
+      const email = normalizeEmail(String(formData.get("email") ?? ""));
       // Borne : un fournisseur qui ne répond jamais ne doit pas laisser
       // l'écran sur « Envoi… » indéfiniment (voir requestTimeout.ts).
-      await withTimeout(signIn("email-otp", formData));
-      setStep({ email: formData.get("email") as string });
+      await withTimeout(requestEmailCode({ email }));
+      setStep({ email });
     } catch (err) {
       // Jamais le message serveur brut : il peut nommer une variable
       // d'environnement interne (cf. src/lib/authErrorMessage.ts).
@@ -94,8 +104,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     try {
-      const formData = new FormData(event.currentTarget);
-      await withTimeout(signIn("email-otp", formData));
+      if (typeof step !== "object") return;
+      // La vérification est le SEUL appel `signIn` : le compte n'existe
+      // qu'après validation du code. `email` et `code` sont des valeurs
+      // simples, jamais un objet de formulaire ambigu.
+      await withTimeout(signIn("email-otp", { email: step.email, code: otp }));
       if (referralCode) {
         await trackReferral({ refCode: referralCode })
           .then((result) => { if (result.ok) clearRememberedReferral(); })
@@ -238,9 +251,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 onSubmit={handleOtpSubmit}
                 className="mt-8 rounded-2xl border border-white/10 bg-noir-2/90 p-6 shadow-[0_16px_32px_rgba(0,0,0,0.6)]"
               >
-                <input type="hidden" name="email" value={step.email} />
-                <input type="hidden" name="code" value={otp} />
-
                 <div className="flex justify-center">
                   <InputOTP
                     value={otp}

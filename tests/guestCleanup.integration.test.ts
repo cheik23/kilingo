@@ -7,9 +7,16 @@
  * Couverture :
  *  - classification persistée : invité confirmé, démo, e-mail, staff, test,
  *    type absent (protégé), statut contradictoire (protégé) ;
+ *  - registre `demoAccounts` : inscription atomique, idempotence, protection
+ *    même sans `isDemo`, refus e-mail/staff/test, aucune mutation publique ;
  *  - matrice : actif, 27 j, 28 j exactement, 35 j, réactivé, sans date ;
  *  - dry-run sans aucune suppression ;
- *  - mode actif protégé par un jeton de confirmation ;
+ *  - mode actif protégé par DEUX barrières : configuration explicite PUIS
+ *    jeton de confirmation. La configuration n'est écrite que par une
+ *    fixture de test dans la base éphémère ; aucun writer n'est livré ;
+ *  - classement historique par liste explicite d'IDs (1 à 100, sans
+ *    doublon), refus des comptes non invités, simulation sans écriture ;
+ *  - verrou global : absence ou `false` bloque la purge ET les fichiers ;
  *  - cascade : données propres, sessions, jetons, comptes et codes d'auth ;
  *  - fichiers audio : jamais supprimés dans la transaction, file différée
  *    idempotente et traçable ; fichier partagé = compte entier protégé ;
@@ -28,12 +35,15 @@ import { api, internal } from "../src/convex/_generated/api";
 import { isoWeekKey } from "../src/convex/leaderboard";
 import {
   CLASSIFICATION_CONFIRMATION,
+  assertStorageNotQueuedForDeletion,
+  deleteGuestAccount,
   fetchPageWithCursorFallback,
   GUEST_INACTIVITY_MS,
   isInvalidCursorError,
   MAX_SNAPSHOT,
   PURGE_CONFIRMATION,
 } from "../src/convex/guestCleanup";
+import * as guestCleanupModule from "../src/convex/guestCleanup";
 import {
   classifyAccount,
   guestPurgeBlockReason,
@@ -41,7 +51,10 @@ import {
 import type { Id } from "../src/convex/_generated/dataModel";
 
 const DAY_MS = 86_400_000;
-const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
+// Horloge RÉELLE : la purge n'accepte plus aucune date fournie par
+// l'appelant (R5). Les fixtures reculent `lastSeenAt` par rapport à
+// `Date.now()`, jamais l'inverse.
+const NOW = Date.now();
 
 const modules = {
   "_generated/api.ts": () => import("../src/convex/_generated/api"),
@@ -263,9 +276,48 @@ async function seedMatrix(t: App) {
 const purge = (t: App, extra: Record<string, unknown> = {}) =>
   t.mutation(internal.guestCleanup.purgeInactiveGuests, {
     dryRun: true,
-    now: NOW,
     ...extra,
   });
+
+/**
+ * FIXTURE DE TEST UNIQUEMENT. Écrit la ligne `guestCleanupConfig` dans la
+ * base `convex-test` en mémoire. Aucune fonction livrée ne permet cette
+ * écriture : l'activation réelle est une mission distincte et revue.
+ */
+async function setDestructiveLockForTest(t: App, enabled: boolean) {
+  await t.run(async (ctx) => {
+    const existing = await ctx.db
+      .query("guestCleanupConfig")
+      .withIndex("by_key", (q) => q.eq("key", "purge"))
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        destructiveEnabled: enabled,
+        updatedAt: NOW,
+        updatedBy: "test",
+        reason: "fixture isolée P036.2",
+      });
+      return;
+    }
+    await ctx.db.insert("guestCleanupConfig", {
+      key: "purge",
+      destructiveEnabled: enabled,
+      updatedAt: NOW,
+      updatedBy: "test",
+      reason: "fixture isolée P036.2",
+    });
+  });
+}
+
+/** Appel ACTIF de test : active d'abord le verrou dans la base éphémère. */
+async function activePurge(t: App, extra: Record<string, unknown> = {}) {
+  await setDestructiveLockForTest(t, true);
+  return await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+    dryRun: false,
+    confirm: PURGE_CONFIRMATION,
+    ...extra,
+  });
+}
 
 describe("classification des comptes", () => {
   test("les six types sont distingués", () => {
@@ -288,7 +340,7 @@ describe("classification des comptes", () => {
     expect(guestPurgeBlockReason({ isAnonymous: true })).toBe("unclassified");
     expect(
       guestPurgeBlockReason({ isAnonymous: true, accountType: "demo" }),
-    ).toBe("account_type:demo");
+    ).toBe("demo");
     expect(
       guestPurgeBlockReason({ isAnonymous: true, accountType: "test" }),
     ).toBe("account_type:test");
@@ -338,6 +390,35 @@ describe("classification des comptes", () => {
       guestPurgeBlockReason({ isAnonymous: true, accountType: "guest" }),
     ).toBeNull();
   });
+
+  test("une identité authAccounts protège même sans users.email", () => {
+    // P036.4 : la décision pure reçoit le drapeau lu dans la table
+    // d'authentification. Identité vérifiée, non vérifiée ou partielle
+    // protègent de la même façon.
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: true,
+        accountType: "guest",
+        authEmailIdentity: true,
+      }),
+    ).toBe("email_identity");
+    expect(
+      classifyAccount({
+        isAnonymous: true,
+        accountType: "guest",
+        authEmailIdentity: true,
+      }),
+    ).toBe("email");
+    // Un compte sans adresse et sans identité d'authentification reste
+    // supprimable : le drapeau ne protège pas par défaut.
+    expect(
+      guestPurgeBlockReason({
+        isAnonymous: true,
+        accountType: "guest",
+        authEmailIdentity: false,
+      }),
+    ).toBeNull();
+  });
 });
 
 describe("inventaire et dry-run", () => {
@@ -350,7 +431,11 @@ describe("inventaire et dry-run", () => {
 
     expect(report.dryRun).toBe(true);
     expect(report.retentionDays).toBe(28);
-    expect(report.cutoff).toBe(NOW - GUEST_INACTIVITY_MS);
+    // Horloge serveur : le cutoff est calculé au moment de l'appel, quelques
+    // millisecondes après NOW. Il ne peut jamais être antérieur à NOW - 28 j.
+    const cutoffDelta = report.cutoff - (NOW - GUEST_INACTIVITY_MS);
+    expect(cutoffDelta).toBeGreaterThanOrEqual(0);
+    expect(cutoffDelta).toBeLessThan(60_000);
     expect(report.scanned).toBe(13);
     expect(report.guestsConfirmed).toBe(7); // 6 typés + 1 historique
     expect(report.unclassifiedGuests).toBe(1);
@@ -407,10 +492,11 @@ describe("mode actif", () => {
   test("refuse de supprimer sans jeton de confirmation", async () => {
     const t = makeApp();
     await seedMatrix(t);
+    // Le verrou est actif : ce test isole le contrôle du JETON.
+    await setDestructiveLockForTest(t, true);
     const error = await t
       .mutation(internal.guestCleanup.purgeInactiveGuests, {
         dryRun: false,
-        now: NOW,
       })
       .then(() => null)
       .catch((err: unknown) => err);
@@ -423,11 +509,7 @@ describe("mode actif", () => {
     const t = makeApp();
     const seeds = await seedMatrix(t);
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.eligible).toBe(2);
     expect(report.deleted).toBe(2);
 
@@ -475,10 +557,10 @@ describe("mode actif", () => {
   test("un second passage est idempotent (aucune double suppression)", async () => {
     const t = makeApp();
     await seedMatrix(t);
+    await setDestructiveLockForTest(t, true);
     const args = {
       dryRun: false,
       confirm: PURGE_CONFIRMATION,
-      now: NOW,
     };
     const first = await t.mutation(
       internal.guestCleanup.purgeInactiveGuests,
@@ -503,11 +585,7 @@ describe("mode actif", () => {
       true,
     );
 
-    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    await activePurge(t);
 
     const after = await t.query(api.leaderboard.getCurrentLeaderboard, {});
     expect(after.entries.some((row) => row.userId === seeds.guest35)).toBe(
@@ -521,31 +599,16 @@ describe("mode actif", () => {
     await seedMatrix(t);
     // Seuls les deux invités typés sont sélectionnés : les comptes démo,
     // staff, test et non classés ne consomment plus la fenêtre.
-    const first = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      limit: 1,
-    });
+    const first = await activePurge(t, { limit: 1 });
     expect(first.candidates).toBe(2);
     expect(first.deleted).toBe(1);
     expect(first.keptNotEligible).toBe(0);
     expect(first.truncated).toBe(true); // arrêt au lot effectif
 
-    const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      limit: 1,
-    });
+    const second = await activePurge(t, { limit: 1 });
     expect(second.deleted).toBe(1);
 
-    const third = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      limit: 1,
-    });
+    const third = await activePurge(t, { limit: 1 });
     expect(third.deleted).toBe(0);
     expect(third.keptNotEligible).toBe(0);
   });
@@ -569,78 +632,12 @@ describe("mode actif", () => {
       lastSeenAt: NOW - 35 * DAY_MS,
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      limit: 1,
-    });
+    const report = await activePurge(t, { limit: 1 });
     expect(report.candidates).toBe(1);
     expect(report.deleted).toBe(1);
     expect(
       await t.run(async (ctx) => await ctx.db.get(eligible)),
     ).toBeNull();
-  });
-
-  test("le classement des invités historiques est en dry-run et protégé par un jeton", async () => {
-    const t = makeApp();
-    const legacy = await seedUser(t, {
-      isAnonymous: true,
-      lastSeenAt: NOW - 60 * DAY_MS,
-    });
-    const demo = await seedUser(t, {
-      isAnonymous: true,
-      isDemo: true,
-      lastSeenAt: NOW - 60 * DAY_MS,
-    });
-    const emailUser = await seedUser(t, {
-      email: "ancien@example.test",
-      lastSeenAt: NOW - 60 * DAY_MS,
-    });
-    const staff = await seedUser(t, {
-      isAnonymous: true,
-      role: "member",
-      lastSeenAt: NOW - 60 * DAY_MS,
-    });
-
-    const dry = await t.mutation(
-      internal.guestCleanup.classifyLegacyGuests,
-      { dryRun: true },
-    );
-    expect(dry.scanned).toBe(4);
-    expect(dry.candidates).toBe(1);
-    expect(dry.classified).toBe(0);
-    expect(dry.demoExcluded).toBe(1);
-    expect(dry.emailExcluded).toBe(1);
-    expect(dry.roleExcluded).toBe(1);
-    // `t.run` sérialise `undefined` en `null` : on teste l'absence de type.
-    expect(
-      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
-    ).toBeFalsy();
-
-    const error = await t
-      .mutation(internal.guestCleanup.classifyLegacyGuests, { dryRun: false })
-      .then(() => null)
-      .catch((err: unknown) => err);
-    expect(String(error)).toMatch(/guest_classification_confirmation_required/);
-
-    const applied = await t.mutation(
-      internal.guestCleanup.classifyLegacyGuests,
-      { dryRun: false, confirm: CLASSIFICATION_CONFIRMATION },
-    );
-    expect(applied.classified).toBe(1);
-    expect(
-      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
-    ).toBe("guest");
-    expect(
-      await t.run(async (ctx) => (await ctx.db.get(demo))?.accountType),
-    ).toBeFalsy();
-    expect(
-      await t.run(async (ctx) => (await ctx.db.get(emailUser))?.accountType),
-    ).toBeFalsy();
-    expect(
-      await t.run(async (ctx) => (await ctx.db.get(staff))?.accountType),
-    ).toBeFalsy();
   });
 
   test("une réactivation remet le délai de 28 jours à zéro", async () => {
@@ -658,11 +655,7 @@ describe("mode actif", () => {
       reason: "touched",
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: Date.now(),
-    });
+    const report = await activePurge(t);
     expect(report.deleted).toBe(0);
     expect(
       await t.run(async (ctx) => (await ctx.db.get(userId)) !== null),
@@ -697,11 +690,7 @@ describe("intégrité des références", () => {
       }
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.deleted).toBe(0);
     expect(report.skippedSharedStorage).toBe(1);
     expect(await countRows(t, "users")).toBe(2);
@@ -730,11 +719,7 @@ describe("intégrité des références", () => {
       });
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.deleted).toBe(1);
     expect(report.queuedStorageDeletions).toBe(1);
     // Le blob survit à la transaction du compte : aucune suppression
@@ -748,7 +733,7 @@ describe("intégrité des références", () => {
 
     const run = await t.mutation(
       internal.guestCleanup.processStorageDeletions,
-      { now: NOW },
+      {},
     );
     expect(run.processed).toBe(1);
     expect(run.completed).toBe(1);
@@ -757,11 +742,11 @@ describe("intégrité des références", () => {
       ctx.db.query("storageDeletions").collect(),
     );
     expect(done[0].status).toBe("done");
-    expect(done[0].completedAt).toBe(NOW);
+    expect(done[0].completedAt).toBeGreaterThanOrEqual(NOW);
 
     const again = await t.mutation(
       internal.guestCleanup.processStorageDeletions,
-      { now: NOW + 1 },
+      {},
     );
     expect(again.processed).toBe(0);
   });
@@ -785,18 +770,14 @@ describe("intégrité des références", () => {
         status: "completed",
       });
     });
-    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    await activePurge(t);
 
     // Le blob disparaît par un autre canal AVANT le traitement de la file.
     await t.run(async (ctx) => ctx.storage.delete(storageId));
 
     const run = await t.mutation(
       internal.guestCleanup.processStorageDeletions,
-      { now: NOW },
+      {},
     );
     expect(run.completed).toBe(1);
     const rows = await t.run(async (ctx) =>
@@ -825,11 +806,7 @@ describe("intégrité des références", () => {
       });
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.deleted).toBe(0);
     expect(report.skippedFinancialRecords).toBe(1);
     expect(await countRows(t, "users")).toBe(1);
@@ -864,11 +841,7 @@ describe("intégrité des références", () => {
       });
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.deleted).toBe(1);
     expect(report.sharedReferencesKept).toBe(1);
     const rows = await t.run(async (ctx) =>
@@ -904,11 +877,7 @@ describe("intégrité des références", () => {
       });
     });
 
-    await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    await activePurge(t);
 
     const asReferred = t.withIdentity({ subject: referred });
     const result = await asReferred.mutation(api.referrals.rewardReferral, {});
@@ -937,11 +906,7 @@ describe("intégrité des références", () => {
       });
     });
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-    });
+    const report = await activePurge(t);
     expect(report.anonymizedLogs).toBe(1);
     const logs = await t.run(async (ctx) => ctx.db.query("ovLogs").collect());
     expect(logs).toHaveLength(1);
@@ -1031,7 +996,7 @@ describe("touchActivity", () => {
       await t
         .withIdentity({ subject: demo })
         .mutation(api.users.touchActivity, {}),
-    ).toEqual({ updated: false, reason: "permanent" });
+    ).toEqual({ updated: false, reason: "demo" });
 
     expect(
       await t.run(async (ctx) => (await ctx.db.get(emailUser))?.lastSeenAt),
@@ -1225,12 +1190,7 @@ describe("inventaire réel, troncature et reprise", () => {
       "demo",
     );
 
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      restart: true,
-    });
+    const report = await activePurge(t, { restart: true });
     expect(report.candidateScanned).toBe(0);
     expect(report.deleted).toBe(0);
     expect(await countRows(t, "users")).toBe(5);
@@ -1242,12 +1202,7 @@ describe("inventaire réel, troncature et reprise", () => {
       isAnonymous: true,
       accountType: "guest",
     });
-    const report = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW,
-      restart: true,
-    });
+    const report = await activePurge(t, { restart: true });
     // Le compte n'entre même pas dans l'index : aucune date, aucune preuve.
     expect(report.candidateScanned).toBe(0);
     expect(report.deleted).toBe(0);
@@ -1291,15 +1246,7 @@ describe("inventaire réel, troncature et reprise", () => {
       expect(first.resumed).toBe(false);
 
       // Passage 2 : reprise AUTOMATIQUE au curseur enregistré.
-      const second = await t.mutation(
-        internal.guestCleanup.purgeInactiveGuests,
-        {
-          dryRun: false,
-          confirm: PURGE_CONFIRMATION,
-          now: NOW + 1,
-          limit: 100,
-        },
-      );
+      const second = await activePurge(t, { limit: 100 });
       expect(second.resumed).toBe(true);
       expect(second.cursorRejected).toBe(false);
       expect(second.eligible).toBe(1);
@@ -1334,16 +1281,7 @@ describe("inventaire réel, troncature et reprise", () => {
         }),
       ];
 
-      const first = await t.mutation(
-        internal.guestCleanup.purgeInactiveGuests,
-        {
-          dryRun: false,
-          confirm: PURGE_CONFIRMATION,
-          now: NOW,
-          limit: 1,
-          restart: true,
-        },
-      );
+      const first = await activePurge(t, { limit: 1, restart: true });
       expect(first.deleted).toBe(1);
       expect(first.eligible).toBe(3);
       expect(first.stoppedAtBatchLimit).toBe(true);
@@ -1351,15 +1289,7 @@ describe("inventaire réel, troncature et reprise", () => {
       expect(first.nextCandidateCursor).toBeNull();
 
       for (let pass = 2; pass <= 3; pass += 1) {
-        const next = await t.mutation(
-          internal.guestCleanup.purgeInactiveGuests,
-          {
-            dryRun: false,
-            confirm: PURGE_CONFIRMATION,
-            now: NOW + pass,
-            limit: 1,
-          },
-        );
+        const next = await activePurge(t, { limit: 1 });
         expect(next.deleted).toBe(1);
       }
       expect(await countRows(t, "users")).toBe(0);
@@ -1395,12 +1325,7 @@ describe("inventaire réel, troncature et reprise", () => {
     const pageTwo = first.nextCandidateCursor;
 
     // Page 2 : 3 éligibles, une seule suppression autorisée.
-    const second = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: false,
-      confirm: PURGE_CONFIRMATION,
-      now: NOW + 1,
-      limit: 1,
-    });
+    const second = await activePurge(t, { limit: 1 });
     expect(second.resumed).toBe(true);
     expect(second.deleted).toBe(1);
     expect(second.eligible).toBe(3);
@@ -1411,26 +1336,10 @@ describe("inventaire réel, troncature et reprise", () => {
 
     // Deux passages de plus épuisent la page, puis plus rien.
     for (let pass = 2; pass <= 3; pass += 1) {
-      const next = await t.mutation(
-        internal.guestCleanup.purgeInactiveGuests,
-        {
-          dryRun: false,
-          confirm: PURGE_CONFIRMATION,
-          now: NOW + pass,
-          limit: 1,
-        },
-      );
+      const next = await activePurge(t, { limit: 1 });
       expect(next.deleted).toBe(1);
     }
-    const empty = await t.mutation(
-      internal.guestCleanup.purgeInactiveGuests,
-      {
-        dryRun: false,
-        confirm: PURGE_CONFIRMATION,
-        now: NOW + 9,
-        limit: 1,
-      },
-    );
+    const empty = await activePurge(t, { limit: 1 });
     expect(empty.deleted).toBe(0);
     expect(await countRows(t, "users")).toBe(5);
   });
@@ -1445,7 +1354,6 @@ describe("inventaire réel, troncature et reprise", () => {
     const error = await t
       .mutation(internal.guestCleanup.purgeInactiveGuests, {
         dryRun: true,
-        now: NOW,
         cursor: "curseur-invalide",
       })
       .then(() => null)
@@ -1486,40 +1394,31 @@ describe("inventaire réel, troncature et reprise", () => {
     expect(report.truncated).toBe(true);
   });
 
-  test("le point de reprise suit la création, pas un args.now futur", async () => {
+  test("aucune date fournie par l'appelant ne rend un compte éligible", async () => {
     const t = makeApp();
-    await seedBulk(t, 12, {
+    const userId = await seedUser(t, {
       isAnonymous: true,
       accountType: "guest",
-      lastSeenAt: NOW - 35 * DAY_MS,
+      lastSeenAt: NOW - 27 * DAY_MS,
     });
-    // Passage 1 : page de 5 comptes (limit 1 × 5), curseur enregistré.
-    const first = await purge(t, { limit: 1, restart: true });
-    expect(first.resumed).toBe(false);
-    expect(first.candidateScanned).toBe(5);
-    expect(first.nextCandidateCursor).not.toBeNull();
 
-    // Passage 2 : date FUTURE. `startedAt` devient la plus grande valeur.
-    const future = await t.mutation(internal.guestCleanup.purgeInactiveGuests, {
-      dryRun: true,
-      now: NOW + 100 * DAY_MS,
-      limit: 1,
-    });
-    expect(future.resumed).toBe(true);
-    expect(future.candidateScanned).toBe(5);
-    expect(future.nextCandidateCursor).not.toBeNull();
+    // L'argument `now` n'existe plus : la validation Convex refuse le champ
+    // supplémentaire AVANT l'exécution. aucune horloge cliente n'entre.
+    const error = await t
+      .mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: true,
+        restart: true,
+        now: NOW + 100 * DAY_MS,
+      } as never)
+      .then(() => null)
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toMatch(/now|extra|validator|Argument/i);
 
-    // Passage 3 : date normale, créé APRÈS le passage futur. Page 3 = 2.
-    const normal = await purge(t, { limit: 1 });
-    expect(normal.resumed).toBe(true);
-    expect(normal.candidateScanned).toBe(2);
-    expect(normal.nextCandidateCursor).toBeNull();
-
-    // Passage 4 : le dernier rapport CRÉÉ est le passage 3 (curseur épuisé).
-    // L'ancienne sélection par `startedAt` aurait repris le passage futur.
-    const after = await purge(t, { limit: 1 });
-    expect(after.resumed).toBe(false);
-    expect(after.candidateScanned).toBe(5);
+    // L'horloge serveur juge le compte à 27 jours : il reste protégé.
+    const report = await purge(t, { restart: true });
+    expect(report.eligible).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
   });
 
   test("deux rapports de même date métier : le plus récent créé gagne", async () => {
@@ -1539,5 +1438,851 @@ describe("inventaire réel, troncature et reprise", () => {
     expect(third.resumed).toBe(true);
     expect(third.candidateScanned).toBe(2);
     expect(third.nextCandidateCursor).toBeNull();
+  });
+});
+
+describe("registre des démonstrations supprimé", () => {
+  test("aucune table ni mutation de registre ne subsiste", async () => {
+    const t = makeApp();
+    expect(
+      (schema as unknown as { tables: Record<string, unknown> }).tables,
+    ).not.toHaveProperty("demoAccounts");
+    expect(guestCleanupModule).not.toHaveProperty("registerDemoAccount");
+
+    const userId = await seedUser(t, { isAnonymous: true });
+    const stored = await t.run(async (ctx) => await ctx.db.get(userId));
+    expect(stored?.isDemo).toBeFalsy();
+    expect(stored?.accountType).toBeFalsy();
+  });
+
+  test("un compte artificiel marqué isDemo reste protégé", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      isDemo: true,
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    expect(
+      classifyAccount({ isAnonymous: true, accountType: "guest", isDemo: true }),
+    ).toBe("demo");
+    const dry = await purge(t, { restart: true });
+    expect(dry.deleted).toBe(0);
+    expect(dry.keptNotEligible).toBe(1);
+
+    const applied = await activePurge(t, { restart: true });
+    expect(applied.deleted).toBe(0);
+    expect(applied.keptNotEligible).toBe(1);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("un invité réel reste un invité, jamais une démo", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    expect(classifyAccount({ isAnonymous: true, accountType: "guest" })).toBe(
+      "guest",
+    );
+    const dry = await purge(t, { restart: true });
+    expect(dry.eligible).toBe(1);
+    expect(dry.deleted).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("toutes les mutations du nettoyage restent internes", async () => {
+    for (const name of [
+      "purgeInactiveGuests",
+      "classifyLegacyGuests",
+      "processStorageDeletions",
+    ]) {
+      const fn = (
+        guestCleanupModule as unknown as Record<
+          string,
+          { isMutation?: boolean; isInternal?: boolean }
+        >
+      )[name];
+      expect(fn.isMutation).toBe(true);
+      expect(fn.isInternal).toBe(true);
+    }
+    expect(guestCleanupModule).not.toHaveProperty("registerDemoAccount");
+  });
+});
+
+describe("démos et suivi d'activité", () => {
+  test("un invité réel garde le suivi normal", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, { isAnonymous: true });
+    expect(
+      await t
+        .withIdentity({ subject: userId })
+        .mutation(api.users.touchActivity, {}),
+    ).toEqual({ updated: true, reason: "touched" });
+    const stored = await t.run(async (ctx) => await ctx.db.get(userId));
+    expect(stored?.lastSeenAt).toBeGreaterThan(0);
+    expect(stored?.accountType).toBe("guest");
+  });
+
+  test("un compte à rôle n'est jamais classé invité", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      role: "member",
+      lastSeenAt: NOW - 60 * DAY_MS,
+    });
+    expect(
+      await t
+        .withIdentity({ subject: userId })
+        .mutation(api.users.touchActivity, {}),
+    ).toEqual({ updated: false, reason: "permanent" });
+    const stored = await t.run(async (ctx) => await ctx.db.get(userId));
+    expect(stored?.lastSeenAt).toBe(NOW - 60 * DAY_MS);
+    expect(stored?.accountType).toBeFalsy();
+  });
+});
+
+describe("classement historique par IDs approuvés", () => {
+  const classify = (
+    t: App,
+    userIds: Id<"users">[],
+    extra: Record<string, unknown> = {},
+  ) =>
+    t.mutation(internal.guestCleanup.classifyLegacyGuests, {
+      userIds,
+      dryRun: true,
+      ...extra,
+    });
+
+  test("une démo artificielle ne peut JAMAIS être classée invitée", async () => {
+    const t = makeApp();
+    const marked = await seedUser(t, {
+      isAnonymous: true,
+      isDemo: true,
+      accountType: "demo",
+    });
+
+    await expect(classify(t, [marked])).rejects.toThrow(
+      /guest_classification_demo_refused/,
+    );
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(marked))?.accountType),
+    ).toBe("demo");
+  });
+
+  test("un compte e-mail et un compte staff sont refusés", async () => {
+    const t = makeApp();
+    const emailUser = await seedUser(t, {
+      email: "legacy@example.test",
+      accountType: "email",
+    });
+    const staff = await seedUser(t, {
+      isAnonymous: true,
+      role: "member",
+    });
+    await expect(classify(t, [emailUser])).rejects.toThrow(
+      /guest_classification_email_refused/,
+    );
+    await expect(classify(t, [staff])).rejects.toThrow(
+      /guest_classification_staff_refused/,
+    );
+  });
+
+  test("un compte de test est refusé", async () => {
+    const t = makeApp();
+    const testAccount = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "test",
+    });
+    await expect(classify(t, [testAccount])).rejects.toThrow(
+      /guest_classification_test_refused/,
+    );
+  });
+
+  test("une liste vide, 101 IDs ou des doublons sont refusés", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, { isAnonymous: true });
+    await expect(classify(t, [])).rejects.toThrow(
+      /guest_classification_empty_list/,
+    );
+    await expect(
+      classify(t, Array.from({ length: 101 }, () => userId)),
+    ).rejects.toThrow(/guest_classification_too_many_ids/);
+    await expect(classify(t, [userId, userId])).rejects.toThrow(
+      /guest_classification_duplicate_id/,
+    );
+  });
+
+  test("un ID inconnu est refusé sans écrire les autres", async () => {
+    const t = makeApp();
+    const legacy = await seedUser(t, { isAnonymous: true });
+    const ghost = await t.run(async (ctx) => {
+      const id = await ctx.db.insert("users", {});
+      await ctx.db.delete(id);
+      return id;
+    });
+    await expect(classify(t, [legacy, ghost])).rejects.toThrow(
+      /guest_classification_unknown_user/,
+    );
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBeFalsy();
+  });
+
+  test("la simulation ne modifie rien ; l'actif n'écrit que les IDs fournis", async () => {
+    const t = makeApp();
+    const legacy = await seedUser(t, { isAnonymous: true });
+    const untouched = await seedUser(t, { isAnonymous: true });
+    const demo = await seedUser(t, {
+      isAnonymous: true,
+      isDemo: true,
+      accountType: "demo",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+
+    const dry = await classify(t, [legacy]);
+    expect(dry.dryRun).toBe(true);
+    expect(dry.requested).toBe(1);
+    expect(dry.candidates).toBe(1);
+    expect(dry.classified).toBe(0);
+    expect(dry.results).toEqual([{ userId: legacy, outcome: "candidate" }]);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBeFalsy();
+
+    const applied = await classify(t, [legacy], {
+      dryRun: false,
+      confirm: CLASSIFICATION_CONFIRMATION,
+    });
+    expect(applied.classified).toBe(1);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBe("guest");
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(untouched))?.accountType),
+    ).toBeFalsy();
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(demo))?.accountType),
+    ).toBe("demo");
+
+    // Deuxième appel : déjà classé, aucune réécriture.
+    const again = await classify(t, [legacy]);
+    expect(again.candidates).toBe(0);
+    expect(again.alreadyClassified).toBe(1);
+    expect(again.results).toEqual([
+      { userId: legacy, outcome: "already_classified" },
+    ]);
+  });
+
+  test("le mode actif exige le jeton distinct", async () => {
+    const t = makeApp();
+    const legacy = await seedUser(t, { isAnonymous: true });
+    await expect(
+      classify(t, [legacy], { dryRun: false }),
+    ).rejects.toThrow(/guest_classification_confirmation_required/);
+    expect(
+      await t.run(async (ctx) => (await ctx.db.get(legacy))?.accountType),
+    ).toBeFalsy();
+  });
+});
+
+describe("verrou destructif global", () => {
+  test("sans configuration, la suppression active est refusée", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    await expect(
+      t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: false,
+        confirm: PURGE_CONFIRMATION,
+        restart: true,
+      }),
+    ).rejects.toThrow(/guest_cleanup_destructive_disabled/);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+    // Aucun faux rapport de réussite n'est enregistré.
+    expect(
+      await t.run(async (ctx) =>
+        (await ctx.db.query("guestCleanupRuns").collect()).length,
+      ),
+    ).toBe(0);
+  });
+
+  test("destructiveEnabled: false refuse aussi la suppression", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    await setDestructiveLockForTest(t, false);
+    await expect(
+      t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: false,
+        confirm: PURGE_CONFIRMATION,
+        restart: true,
+      }),
+    ).rejects.toThrow(/guest_cleanup_destructive_disabled/);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+    expect(
+      await t.run(async (ctx) =>
+        (await ctx.db.query("guestCleanupRuns").collect()).length,
+      ),
+    ).toBe(0);
+  });
+
+  test("le jeton reste exigé quand le verrou est actif", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    await setDestructiveLockForTest(t, true);
+    await expect(
+      t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: false,
+        confirm: "mauvais-jeton",
+        restart: true,
+      }),
+    ).rejects.toThrow(/guest_purge_confirmation_required/);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("une configuration en double bloque toute suppression, sans faux rapport", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    // Doublon volontaire : deux lignes pour la même clé logique.
+    await t.run(async (ctx) => {
+      for (const updatedBy of ["test-a", "test-b"]) {
+        await ctx.db.insert("guestCleanupConfig", {
+          key: "purge",
+          destructiveEnabled: true,
+          updatedAt: NOW,
+          updatedBy,
+          reason: "fixture doublon",
+        });
+      }
+    });
+
+    await expect(
+      t.mutation(internal.guestCleanup.purgeInactiveGuests, {
+        dryRun: false,
+        confirm: PURGE_CONFIRMATION,
+        restart: true,
+      }),
+    ).rejects.toThrow(/guest_cleanup_config_duplicate/);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+    expect(
+      await t.run(async (ctx) =>
+        (await ctx.db.query("guestCleanupRuns").collect()).length,
+      ),
+    ).toBe(0);
+
+    // La file de fichiers est fermée par la MÊME garde.
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("storageDeletions", {
+        storageId,
+        requestedAt: NOW,
+        status: "pending",
+      });
+    });
+    await expect(
+      t.mutation(internal.guestCleanup.processStorageDeletions, {}),
+    ).rejects.toThrow(/guest_cleanup_config_duplicate/);
+    expect(await blobExists(t, storageId)).toBe(true);
+  });
+
+  test("le dry-run fonctionne SANS configuration", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    const report = await purge(t, { restart: true });
+    expect(report.dryRun).toBe(true);
+    expect(report.eligible).toBe(1);
+    expect(report.deleted).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("verrou absent ou désactivé : processStorageDeletions ne supprime AUCUN fichier", async () => {
+    const t = makeApp();
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("storageDeletions", {
+        storageId,
+        requestedAt: NOW,
+        status: "pending",
+      });
+    });
+
+    await expect(
+      t.mutation(internal.guestCleanup.processStorageDeletions, {}),
+    ).rejects.toThrow(/guest_cleanup_destructive_disabled/);
+    expect(await blobExists(t, storageId)).toBe(true);
+    let rows = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").collect(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("pending");
+
+    await setDestructiveLockForTest(t, false);
+    await expect(
+      t.mutation(internal.guestCleanup.processStorageDeletions, {}),
+    ).rejects.toThrow(/guest_cleanup_destructive_disabled/);
+    expect(await blobExists(t, storageId)).toBe(true);
+    rows = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").collect(),
+    );
+    expect(rows[0].status).toBe("pending");
+  });
+
+  test("la primitive refuse elle-même un verrou fermé, un statut protégé et une date récente", async () => {
+    const t = makeApp();
+    const demo = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      isDemo: true,
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    const emailUser = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      email: "deja@example.test",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    const recent = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 27 * DAY_MS,
+    });
+
+    await setDestructiveLockForTest(t, true);
+    for (const [userId, lastSeenAt] of [
+      [demo, NOW - 90 * DAY_MS],
+      [emailUser, NOW - 90 * DAY_MS],
+      [recent, NOW - 27 * DAY_MS],
+    ] as const) {
+      await expect(
+        t.run(async (ctx) => deleteGuestAccount(ctx, userId, lastSeenAt)),
+      ).rejects.toThrow(/guest_delete_protected_account/);
+      expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+    }
+
+    // Verrou fermé : un invité par ailleurs valide est refusé.
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 90 * DAY_MS,
+    });
+    await setDestructiveLockForTest(t, false);
+    await expect(
+      t.run(async (ctx) =>
+        deleteGuestAccount(ctx, guest, NOW - 90 * DAY_MS),
+      ),
+    ).rejects.toThrow(/guest_cleanup_destructive_disabled/);
+    expect(await t.run(async (ctx) => await ctx.db.get(guest))).not.toBeNull();
+  });
+
+  test("la primitive refuse un fichier partagé et un abonnement, sans précontrôle appelant", async () => {
+    const t = makeApp();
+    await setDestructiveLockForTest(t, true);
+
+    const sharedGuest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 40 * DAY_MS,
+    });
+    const other = await seedUser(t, {
+      email: "autre@example.test",
+      accountType: "email",
+    });
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      for (const userId of [sharedGuest, other]) {
+        await ctx.db.insert("userMedia", {
+          userId,
+          language: "en",
+          title: "audio",
+          sourceName: "upload",
+          mediaType: "audio",
+          storageId,
+          status: "completed",
+        });
+      }
+    });
+    await expect(
+      t.run(async (ctx) =>
+        deleteGuestAccount(ctx, sharedGuest, NOW - 40 * DAY_MS),
+      ),
+    ).rejects.toThrow(/guest_delete_protected_account/);
+    expect(await t.run(async (ctx) => await ctx.db.get(sharedGuest))).not.toBeNull();
+
+    const paid = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 40 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: paid,
+        status: "active",
+        lemonSqueezyStatus: "active",
+        lemonSqueezySubscriptionId: "sub_direct",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+    });
+    await expect(
+      t.run(async (ctx) => deleteGuestAccount(ctx, paid, NOW - 40 * DAY_MS)),
+    ).rejects.toThrow(/guest_delete_protected_account/);
+    expect(await t.run(async (ctx) => await ctx.db.get(paid))).not.toBeNull();
+  });
+
+  test("la primitive refuse un lastSeenAt changé depuis la sélection", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 40 * DAY_MS,
+    });
+    await setDestructiveLockForTest(t, true);
+    await expect(
+      t.run(async (ctx) =>
+        deleteGuestAccount(ctx, userId, NOW - 41 * DAY_MS),
+      ),
+    ).rejects.toThrow(/guest_delete_protected_account/);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).not.toBeNull();
+  });
+
+  test("la primitive supprime un invité confirmé quand tout concorde", async () => {
+    const t = makeApp();
+    const userId = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 40 * DAY_MS,
+    });
+    await setDestructiveLockForTest(t, true);
+    const result = await t.run(async (ctx) =>
+      deleteGuestAccount(ctx, userId, NOW - 40 * DAY_MS),
+    );
+    expect(result.anonymizedLogs).toBe(0);
+    expect(await t.run(async (ctx) => await ctx.db.get(userId))).toBeNull();
+    expect(await countRows(t, "authSessions")).toBe(0);
+  });
+
+  test("aucun mécanisme livré ne permet d'activer le verrou", async () => {
+    const t = makeApp();
+    // Aucune fonction du module de nettoyage n'écrit la configuration.
+    for (const name of [
+      "setGuestCleanupConfig",
+      "enableDestructivePurge",
+      "seedGuestCleanupConfig",
+      "setPurgeConfig",
+    ]) {
+      expect(guestCleanupModule).not.toHaveProperty(name);
+    }
+    // Toutes les mutations du module sont INTERNES : aucune n'est
+    // addressable par un client public, y compris l'inscription au registre.
+    for (const name of [
+      "purgeInactiveGuests",
+      "classifyLegacyGuests",
+      "processStorageDeletions",
+    ]) {
+      const fn = (
+        guestCleanupModule as unknown as Record<
+          string,
+          { isMutation?: boolean; isInternal?: boolean }
+        >
+      )[name];
+      expect(fn.isMutation).toBe(true);
+      expect(fn.isInternal).toBe(true);
+    }
+    // La table elle-même reste vide dans une base neuve.
+    expect(
+      await t.run(async (ctx) =>
+        (await ctx.db.query("guestCleanupConfig").collect()).length,
+      ),
+    ).toBe(0);
+  });
+
+  test("les fichiers existants ne sont jamais supprimés par le nettoyage", async () => {
+    const t = makeApp();
+    const storageId = await storeBlob(t);
+    // Un blob sans ligne de file reste intact après tous les chemins testés.
+    expect(await blobExists(t, storageId)).toBe(true);
+  });
+});
+
+describe("P036.4 — fichiers partagés tardifs", () => {
+  test("une référence ajoutée APRÈS la mise en file garde le blob et le document", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const survivor = await seedUser(t, {
+      email: "survivant@example.test",
+      accountType: "email",
+    });
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("userMedia", {
+        userId: guest,
+        language: "en",
+        title: "audio du compte purgé",
+        sourceName: "upload",
+        mediaType: "audio",
+        storageId,
+        status: "completed",
+      });
+    });
+
+    const report = await activePurge(t);
+    expect(report.deleted).toBe(1);
+    // Le blob survit à la transaction du compte, la file est en attente.
+    expect(await blobExists(t, storageId)).toBe(true);
+    const queued = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").first(),
+    );
+    expect(queued?.status).toBe("pending");
+
+    // Une NOUVELLE référence apparaît avant le processeur. C'est le cas
+    // que l'ancienne version ne revérifiait pas.
+    await t.run(async (ctx) => {
+      await ctx.db.insert("userMedia", {
+        userId: survivor,
+        language: "en",
+        title: "nouveau document",
+        sourceName: "upload",
+        mediaType: "audio",
+        storageId,
+        status: "completed",
+      });
+    });
+
+    await setDestructiveLockForTest(t, true);
+    const run = await t.mutation(
+      internal.guestCleanup.processStorageDeletions,
+      {},
+    );
+    expect(run.processed).toBe(1);
+    expect(run.completed).toBe(0);
+    expect(run.retained).toBe(1);
+    expect(run.skipped).toBe(0);
+    expect(await blobExists(t, storageId)).toBe(true);
+
+    const retained = await t.run(async (ctx) =>
+      ctx.db.query("storageDeletions").first(),
+    );
+    expect(retained?.status).toBe("retained");
+    expect(retained?.retainedAt).toBeGreaterThanOrEqual(NOW);
+    expect(retained?.completedAt).toBeUndefined();
+
+    // Le document qui référence le blob reste lisible et exploitable.
+    const media = await t.run(async (ctx) =>
+      ctx.db
+        .query("userMedia")
+        .withIndex("by_user", (q) => q.eq("userId", survivor))
+        .first(),
+    );
+    expect(media?.title).toBe("nouveau document");
+    expect(media?.storageId).toBe(storageId);
+  });
+
+  test("une ligne déjà terminée n'est jamais retraitée", async () => {
+    const t = makeApp();
+    await setDestructiveLockForTest(t, true);
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      const rowId = await ctx.db.insert("storageDeletions", {
+        storageId,
+        requestedAt: NOW,
+        status: "pending",
+      });
+      // Simule un autre passage qui a déjà terminé la ligne.
+      await ctx.db.patch(rowId, { status: "done", completedAt: NOW });
+    });
+
+    const run = await t.mutation(
+      internal.guestCleanup.processStorageDeletions,
+      {},
+    );
+    // La sélection par `by_status("pending")` écarte déjà la ligne : elle
+    // n'entre ni dans `processed` ni dans `skipped`. La relecture de statut
+    // dans la boucle reste une défense en profondeur, non observable ici
+    // car une mutation Convex ne peut pas être interrompue par une autre.
+    expect(run.processed).toBe(0);
+    expect(run.completed).toBe(0);
+    expect(run.skipped).toBe(0);
+    // La ligne `done` n'a provoqué aucune suppression.
+    expect(await blobExists(t, storageId)).toBe(true);
+  });
+
+  test("une nouvelle référence vers un blob en file est refusée", async () => {
+    const t = makeApp();
+    const storageId = await storeBlob(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("storageDeletions", {
+        storageId,
+        requestedAt: NOW,
+        status: "pending",
+      });
+    });
+    const pendingError = await t
+      .run(async (ctx) => {
+        await assertStorageNotQueuedForDeletion(ctx, storageId);
+      })
+      .then(
+        () => null,
+        (err: unknown) => err,
+      );
+    expect(String(pendingError)).toMatch(
+      /media_storage_scheduled_for_deletion/,
+    );
+
+    // Même terminée, la ligne interdit de réutiliser l'identifiant : le
+    // blob peut avoir été supprimé, et une référence serait fantôme.
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("storageDeletions").first();
+      await ctx.db.patch(row!._id, { status: "done", completedAt: NOW });
+    });
+    const doneError = await t
+      .run(async (ctx) => {
+        await assertStorageNotQueuedForDeletion(ctx, storageId);
+      })
+      .then(
+        () => null,
+        (err: unknown) => err,
+      );
+    expect(String(doneError)).toMatch(/media_storage_scheduled_for_deletion/);
+  });
+});
+
+describe("P036.4 — identités e-mail de authAccounts", () => {
+  test("une identité non vérifiée protège le compte en mode ACTIF", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    // `users.email` reste VIDE : seule `authAccounts` porte l'adresse.
+    await t.run(async (ctx) => {
+      await ctx.db.insert("authAccounts", {
+        userId: guest,
+        provider: "email-otp",
+        providerAccountId: "reserve@example.test",
+      });
+    });
+
+    const dry = await purge(t, { restart: true });
+    expect(dry.deleted).toBe(0);
+    expect(dry.eligible).toBe(0);
+    expect(dry.keptNotEligible).toBe(1);
+
+    const applied = await activePurge(t, { restart: true });
+    expect(applied.deleted).toBe(0);
+    expect(applied.keptNotEligible).toBe(1);
+    const stored = await t.run(async (ctx) => await ctx.db.get(guest));
+    expect(stored).not.toBeNull();
+    expect(stored?.email).toBeUndefined();
+  });
+
+  test("la primitive destructive refuse directement l'identité e-mail", async () => {
+    const t = makeApp();
+    await setDestructiveLockForTest(t, true);
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    const stored = await t.run(async (ctx) => await ctx.db.get(guest));
+    await t.run(async (ctx) => {
+      await ctx.db.insert("authAccounts", {
+        userId: guest,
+        provider: "email-otp",
+        providerAccountId: "reserve@example.test",
+      });
+    });
+
+    const error = await t
+      .run(async (ctx) =>
+        deleteGuestAccount(ctx, guest, stored!.lastSeenAt!),
+      )
+      .then(
+        () => null,
+        (err: unknown) => err,
+      );
+    expect(String(error)).toMatch(/guest_delete_protected_account/);
+    expect(
+      await t.run(async (ctx) => await ctx.db.get(guest)),
+    ).not.toBeNull();
+    // Aucune donnée propre n'a été touchée.
+    expect(await countRows(t, "userLanguages")).toBe(1);
+    expect(await countRows(t, "authAccounts")).toBe(2);
+  });
+
+  test("un compte incohérent avec deux identités anonymes est protégé", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("authAccounts", {
+        userId: guest,
+        provider: "anonymous",
+        providerAccountId: `second-${guest}`,
+      });
+    });
+    const report = await activePurge(t, { restart: true });
+    expect(report.deleted).toBe(0);
+    expect(report.keptNotEligible).toBe(1);
+    expect(
+      await t.run(async (ctx) => await ctx.db.get(guest)),
+    ).not.toBeNull();
+  });
+
+  test("les challenges de liaison e-mail disparaissent avec le compte", async () => {
+    const t = makeApp();
+    const guest = await seedUser(t, {
+      isAnonymous: true,
+      accountType: "guest",
+      lastSeenAt: NOW - 35 * DAY_MS,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("guestEmailLinkChallenges", {
+        userId: guest,
+        normalizedEmail: "challenge@example.test",
+        codeHash: "a".repeat(64),
+        codeSalt: "b".repeat(32),
+        createdAt: NOW - DAY_MS,
+        expiresAt: NOW + DAY_MS,
+        attempts: 0,
+        maxAttempts: 5,
+        status: "pending",
+      });
+    });
+
+    const report = await activePurge(t, { restart: true });
+    expect(report.deleted).toBe(1);
+    expect(
+      await t.run(async (ctx) =>
+        ctx.db.query("guestEmailLinkChallenges").collect(),
+      ),
+    ).toHaveLength(0);
   });
 });

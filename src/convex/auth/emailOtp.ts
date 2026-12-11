@@ -1,53 +1,64 @@
-import { Email } from "@convex-dev/auth/providers/Email";
-import axios from "axios";
-import { RandomReader, generateRandomString } from "@oslojs/crypto/random";
+/* P037.2 — FOURNISSEUR `email-otp` SÉCURISÉ.
+ *
+ * AVANT
+ * `Email({ id: "email-otp" })` : dans `@convex-dev/auth` 0.0.96, le simple
+ * appel `signIn("email-otp", { email })` exécutait `createVerificationCode`
+ * → `upsertUserAndAccount`, qui écrivait `authAccounts` AVANT la validation
+ * du code. L'adresse était donc réservée par le premier saisisseur.
+ *
+ * APRÈS
+ * Un `ConvexCredentials` de même identifiant `email-otp`. Il ne fait AUCUNE
+ * écriture avant la preuve : `authorize` n'est appelé qu'au moment de
+ * vérifier le code.
+ *   · `{ email, code }`      → connexion classique (cf. `emailLogin.ts`) ;
+ *   · `{ guestLinkCode }`    → liaison d'un invité (cf. `guestEmailLink.ts`),
+ *                              sur la session invitée courante.
+ *
+ * La vérification supplémentaire du fournisseur Email
+ * (`account.providerAccountId === params.email`) disparaît avec ce
+ * fournisseur : le compte n'est plus identifié par une adresse fournie par
+ * le client. Il est identifié par le challenge serveur, dont l'adresse a
+ * été prouvée. C'est au moins aussi strict.
+ *
+ * `createAccount` est appelé depuis `authorize`, le contexte recommandé par
+ * sa documentation (provider `ConvexCredentials`), et jamais depuis une
+ * action quelconque.
+ */
 
-export const emailOtp = Email({
-  id: "email-otp",
-  maxAge: 60 * 15, // 15 minutes
-  // This function can be asynchronous
-  async generateVerificationToken() {
-    const random: RandomReader = {
-      read(bytes: Uint8Array) {
-        crypto.getRandomValues(bytes);
-      },
-    };
-    const alphabet = "0123456789";
-    return generateRandomString(random, alphabet, 6);
-  },
-  async sendVerificationRequest({ identifier: email, token }) {
-    // Secret serveur uniquement : jamais de valeur en dur dans le dépôt.
-    const apiKey = process.env.FREEBUFF_EMAIL_OTP_API_KEY;
-    if (!apiKey) {
-      throw new Error(
-        "FREEBUFF_EMAIL_OTP_API_KEY is not set: refusing to send OTP emails.",
+import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
+import { ConvexError } from "convex/values";
+import type { ActionCtx } from "../_generated/server";
+import { signInWithEmailCode } from "../emailLogin";
+import { linkGuestWithCode } from "../guestEmailLink";
+
+export const EMAIL_OTP_PROVIDER_ID = "email-otp";
+
+export const emailOtp = ConvexCredentials({
+  id: EMAIL_OTP_PROVIDER_ID,
+  authorize: async (credentials, ctx) => {
+    // Deux modes STRICTEMENT séparés. Un client qui envoie les deux est
+    // traité comme une liaison invitée : elle exige une session invitée et
+    // un challenge serveur.
+    if (typeof credentials.guestLinkCode === "string") {
+      const linked = await linkGuestWithCode(
+        ctx as unknown as ActionCtx,
+        credentials.guestLinkCode,
       );
+      return { userId: linked.userId };
     }
-    try {
-      await axios.post(
-        "https://auth.freebuff.app/send_otp",
-        {
-          to: email,
-          otp: token,
-          appName: process.env.VLY_APP_NAME || "a freebuff.com application",
-        },
-        {
-          headers: {
-            "x-api-key": apiKey,
-          },
-          // Un fournisseur muet ne doit pas bloquer l'action Convex jusqu'au
-          // timeout de la plateforme : l'utilisateur voit une erreur bornée.
-          timeout: 10_000,
-        },
+    if (
+      typeof credentials.email === "string" &&
+      typeof credentials.code === "string"
+    ) {
+      const result = await signInWithEmailCode(
+        ctx as unknown as ActionCtx,
+        credentials.email,
+        credentials.code,
       );
-    } catch (error) {
-      // Ne jamais sérialiser l'erreur axios : sa `config.headers` contient la
-      // clé API, et le body contient le code OTP.
-      const status =
-        axios.isAxiosError(error) && error.response?.status
-          ? `HTTP ${error.response.status}`
-          : "network error";
-      throw new Error(`OTP provider request failed (${status}).`);
+      return { userId: result.userId };
     }
+    // Aucun repli permissif : sans paramètres complets, aucun compte n'est
+    // créé, aucune session n'est ouverte.
+    throw new ConvexError("email_login_invalid_request");
   },
 });

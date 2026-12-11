@@ -7,6 +7,7 @@ import {
   guestPurgeBlockReason,
   hasEmailIdentity,
 } from "./accountClassification";
+import { hasEmailAuthIdentity } from "../lib/accountIdentity";
 
 /* ═══════════════════════════════════════════════════════════════════════
    PURGE DES INVITÉS TEMPORAIRES — 28 jours consécutifs d'inactivité.
@@ -15,8 +16,9 @@ import {
    1. TYPE PERSISTÉ : seul `users.accountType === "guest"` est candidat.
       Un type absent, `demo`, `email`, `staff`, `test` ou `unknown` est
       protégé. `isAnonymous` seul ne suffit JAMAIS.
-   2. MARQUEURS : `isDemo === true` et tout rôle attribué excluent le
-      compte, même si le type déclaré dit « guest ».
+   2. MARQUEURS : `isDemo === true` (compte artificiel déclaré) et tout
+      rôle attribué excluent le compte, même si le type dit « guest ».
+      Un invité réel n'est JAMAIS marqué démo par le produit.
    3. IDENTITÉ E-MAIL : une adresse ou une vérification d'e-mail exclut
       le compte (invité converti compris).
    4. DATE SERVEUR : `lastSeenAt` doit exister et être antérieure de
@@ -29,8 +31,10 @@ import {
       partagée ne sont jamais détruits par cette tâche.
 
    Idempotence : un second passage ne supprime rien. Le lot est borné.
-   Le mode par défaut est le DRY-RUN ; le mode actif exige un jeton de
-   confirmation explicite. Le Cron livré reste en dry-run.
+   Le mode par défaut est le DRY-RUN ; le mode actif exige DEUX barrières
+   indépendantes : la ligne `guestCleanupConfig` avec
+   `destructiveEnabled: true`, puis le jeton de confirmation. Ligne absente
+   ⇒ aucune suppression. Le Cron livré reste en dry-run.
 
    Les fichiers audio ne sont PAS supprimés dans la transaction du compte :
    ils sont inscrits dans `storageDeletions` puis effacés par une tâche
@@ -71,6 +75,82 @@ export const MAX_SNAPSHOT = 1_000;
 
 /** Plafond de la file de suppression différée traitée par passage. */
 export const MAX_STORAGE_DELETIONS = 100;
+
+/** Plafond du classement historique : une liste EXPLICITE, jamais un scan. */
+export const MAX_CLASSIFICATION_IDS = 100;
+
+/** Clé logique unique de la configuration de purge. */
+export const PURGE_CONFIG_KEY = "purge" as const;
+
+/**
+ * Lit l'unique ligne de configuration. Absente ⇒ `null`.
+ *
+ * Un DOUBLON n'est jamais résolu silencieusement : la lecture en prend deux
+ * et lève `guest_cleanup_config_duplicate`. L'appelant échoue alors avant
+ * toute écriture — aucune suppression, aucun faux rapport.
+ */
+export async function readPurgeConfig(ctx: MutationCtx) {
+  const rows = await ctx.db
+    .query("guestCleanupConfig")
+    .withIndex("by_key", (q) => q.eq("key", PURGE_CONFIG_KEY))
+    .take(2);
+  if (rows.length > 1) {
+    throw new Error("guest_cleanup_config_duplicate");
+  }
+  return rows[0] ?? null;
+}
+
+/**
+ * Barrière commune à TOUTE destruction du système de nettoyage.
+ *
+ * Lève `guest_cleanup_destructive_disabled` si la configuration manque ou
+ * si `destructiveEnabled` n'est pas exactement `true`, et
+ * `guest_cleanup_config_duplicate` si plusieurs lignes existent. Ces deux
+ * erreurs sont stables et documentées. L'appelant n'écrit alors rien : la
+ * transaction est annulée.
+ */
+export async function assertDestructiveCleanupEnabled(ctx: MutationCtx) {
+  const config = await readPurgeConfig(ctx);
+  if (config === null || config.destructiveEnabled !== true) {
+    throw new Error("guest_cleanup_destructive_disabled");
+  }
+  return config;
+}
+
+/**
+ * Identité e-mail réelle d'un compte, lue dans `authAccounts`.
+ *
+ * `users.email` peut être vide alors qu'une identité d'authentification
+ * existe (demande abandonnée d'une ancienne version, état partiellement
+ * écrit, conversion en cours). Une telle identité PROTÈGE le compte : elle
+ * est vérifiée, non vérifiée ou incohérente, peu importe.
+ *
+ * Un échec de lecture n'est jamais avalé : il annule la transaction, donc
+ * aucune suppression n'a lieu (fail-closed).
+ */
+export async function hasAuthEmailIdentityForUser(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const accounts = await ctx.db
+    .query("authAccounts")
+    .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+    .collect();
+  return hasEmailAuthIdentity(accounts);
+}
+
+/**
+ * Décision de purge avec la lecture d'authentification. La décision pure
+ * reste dans `accountClassification.ts` ; cette enveloppe ajoute la seule
+ * information que la base détient : les identités de `authAccounts`.
+ */
+export async function purgeBlockReasonForUser(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+): Promise<string | null> {
+  const authEmailIdentity = await hasAuthEmailIdentityForUser(ctx, user._id);
+  return guestPurgeBlockReason({ ...user, authEmailIdentity });
+}
 
 /** Jeton exigé pour le mode actif — évite une suppression par accident. */
 export const PURGE_CONFIRMATION = "supprimer-invites-inactifs";
@@ -266,6 +346,33 @@ async function enqueueStorageDeletions(
 }
 
 /**
+ * Garde d'ÉCRITURE pour tout nouveau `userMedia.storageId`.
+ *
+ * Le processeur de la file relit la file et toutes les références DANS SA
+ * PROPRE mutation sérialisable. La seule course restante est une écriture
+ * qui committerait APRÈS la suppression : elle créerait une référence vers
+ * un blob absent. Cette garde la refuse. Les deux mutations étant
+ * sérialisées par Convex, l'une des deux issues est sûre :
+ * - la référence committe d'abord ⇒ le processeur la voit et garde le blob ;
+ * - la suppression committe d'abord ⇒ cette garde voit la ligne et refuse.
+ *
+ * Un blob déjà `done` est refusé aussi : son identifiant ne doit plus être
+ * réutilisé pour un nouveau média.
+ */
+export async function assertStorageNotQueuedForDeletion(
+  ctx: MutationCtx,
+  storageId: Id<"_storage">,
+): Promise<void> {
+  const queued = await ctx.db
+    .query("storageDeletions")
+    .withIndex("by_storage", (q) => q.eq("storageId", storageId))
+    .first();
+  if (queued !== null) {
+    throw new Error("media_storage_scheduled_for_deletion");
+  }
+}
+
+/**
  * Supprime l'identité d'authentification AVANT le document utilisateur :
  * sessions, jetons de rafraîchissement, comptes et codes de vérification.
  * Sans cela, l'identité resterait active et pourrait recréer une session.
@@ -319,11 +426,53 @@ type DeletionResult = {
  *   conservée (historique du parrain ou du filleul) ;
  * - une ligne `ovLogs` reste, seule la référence au compte est retirée.
  */
-async function deleteGuestAccount(
+export async function deleteGuestAccount(
   ctx: MutationCtx,
   userId: Id<"users">,
-  now: number,
+  selectedLastSeenAt: number,
 ): Promise<DeletionResult> {
+  // DÉFENSE EN PROFONDEUR : la primitive destructive ne fait plus
+  // confiance à son appelant. Même un futur chemin qui l'appellerait
+  // directement ne peut pas supprimer un compte protégé.
+  //
+  // Elle vérifie ELLE-MÊME, dans sa propre transaction :
+  //   1. le verrou global (`assertDestructiveCleanupEnabled`) ;
+  //   2. l'existence et l'identité du compte ;
+  //   3. le statut invité confirmé (type persisté, anonymat, e-mail, rôle,
+  //      marqueur `isDemo`) via `guestPurgeBlockReason` ;
+  //   4. la date d'activité, lue sur le serveur (`Date.now()`), et son
+  //      absence de changement depuis la sélection (`selectedLastSeenAt`) ;
+  //   5. l'absence de fichier partagé avec un autre compte ;
+  //   6. l'absence d'abonnement ou d'enregistrement financier.
+  // Les suppressions de données sont ensuite bornées par les index
+  // `userId` de chaque table : aucune ligne d'un autre compte n'est lue.
+  // Exportée uniquement pour tester ces refus.
+  await assertDestructiveCleanupEnabled(ctx);
+  const now = Date.now();
+  const current = await ctx.db.get(userId);
+  if (!current) throw new Error("guest_delete_protected_account");
+  // Lecture d'authentification AVANT toute décision : une identité e-mail
+  // dans `authAccounts` protège le compte même si `users.email` est vide.
+  // Un échec de lecture lève et annule la transaction.
+  const blockReason = await purgeBlockReasonForUser(ctx, current);
+  if (
+    blockReason !== null ||
+    typeof current.lastSeenAt !== "number" ||
+    current.lastSeenAt !== selectedLastSeenAt ||
+    !isInactivePastRetention(current.lastSeenAt, now)
+  ) {
+    throw new Error("guest_delete_protected_account");
+  }
+  // Précontrôles refaits DANS la primitive : un appelant direct ne peut pas
+  // les sauter. Un fichier partagé ou un abonnement protège le compte
+  // entier ; aucune suppression partielle n'a lieu.
+  if ((await findSharedStorageIds(ctx, userId)).length > 0) {
+    throw new Error("guest_delete_protected_account");
+  }
+  if (await hasSubscription(ctx, userId)) {
+    throw new Error("guest_delete_protected_account");
+  }
+
   const media = await ctx.db
     .query("userMedia")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -368,6 +517,16 @@ async function deleteGuestAccount(
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
   for (const log of logs) await ctx.db.patch(log._id, { userId: undefined });
+
+  // P037.1 : les challenges de liaison e-mail du compte disparaissent avec
+  // lui. Aucun hash, aucun sel et aucune adresse ne survivent à la purge.
+  const linkChallenges = await ctx.db
+    .query("guestEmailLinkChallenges")
+    .withIndex("by_user_created", (q) => q.eq("userId", userId))
+    .collect();
+  for (const challenge of linkChallenges) {
+    await ctx.db.delete(challenge._id);
+  }
 
   await deleteAuthIdentity(ctx, userId);
   await ctx.db.delete(userId);
@@ -434,9 +593,14 @@ export async function fetchPageWithCursorFallback<T>(
 /**
  * PURGE — dry-run par défaut.
  *
- * `now`, `confirm`, `cursor` et `restart` sont réservés aux appels INTERNES
- * (Cron, CLI admin, tests contrôlés) : une fonction interne n'est pas
- * adressable par un client.
+ * `confirm`, `cursor` et `restart` sont réservés aux appels INTERNES (Cron,
+ * CLI admin, tests contrôlés) : une fonction interne n'est pas adressable
+ * par un client.
+ *
+ * AUCUNE date n'est fournie par l'appelant : la date de référence
+ * destructive est `Date.now()`, lue sur le serveur. Un appelant ne peut donc
+ * pas vieillir artificiellement un compte avec une date future. Les tests
+ * contrôlent l'éligibilité en reculant `lastSeenAt` dans leurs fixtures.
  *
  * REPRISE DES CANDIDATS
  * La sélection par index ne renvoie que des invités au TYPE PERSISTÉ : un
@@ -461,7 +625,6 @@ export const purgeInactiveGuests = internalMutation({
   args: {
     dryRun: v.boolean(),
     limit: v.optional(v.number()),
-    now: v.optional(v.number()),
     confirm: v.optional(v.string()),
     /** Curseur de reprise explicite. Absent = curseur enregistré. */
     cursor: v.optional(v.string()),
@@ -469,13 +632,23 @@ export const purgeInactiveGuests = internalMutation({
     restart: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const now = args.now ?? Date.now();
+    // Horloge SERVEUR uniquement : aucune date d'éligibilité fournie par
+    // l'appelant. Le Cron, un opérateur et un appelant interne direct sont
+    // donc traités de la même façon.
+    const now = Date.now();
     const limit = Math.min(
       Math.max(Math.trunc(args.limit ?? MAX_PURGE_BATCH), 1),
       MAX_PURGE_BATCH,
     );
-    if (!args.dryRun && args.confirm !== PURGE_CONFIRMATION) {
-      throw new Error("guest_purge_confirmation_required");
+    // VERROU GLOBAL AVANT LE JETON : sans ligne de configuration active,
+    // aucune suppression n'est possible, même avec le bon jeton. Ligne
+    // absente, doublon ou `destructiveEnabled !== true` ⇒ refus explicite,
+    // aucune écriture, aucun faux rapport.
+    if (!args.dryRun) {
+      await assertDestructiveCleanupEnabled(ctx);
+      if (args.confirm !== PURGE_CONFIRMATION) {
+        throw new Error("guest_purge_confirmation_required");
+      }
     }
     const cutoff = now - GUEST_INACTIVITY_MS;
     const candidateScanLimit = Math.min(limit * 5, MAX_SCAN_WINDOW);
@@ -489,9 +662,9 @@ export const purgeInactiveGuests = internalMutation({
     let resumed = false;
     if (args.restart !== true && args.cursor === undefined) {
       // Ordre de CRÉATION (`_creationTime`), pas `startedAt` : `startedAt`
-      // vaut `args.now`, une valeur fournie par l'appelant. Une date future
-      // imposerait le point de reprise de tous les passages suivants. Les
-      // métadonnées système, elles, ne sont pas fournies par l'appelant.
+      // est l'horloge serveur au moment de l'appel et peut être identique
+      // d'un passage à l'autre. Les métadonnées système, elles, sont
+      // strictement croissantes et ne dépendent d'aucun argument.
       const previous = await ctx.db
         .query("guestCleanupRuns")
         .order("desc")
@@ -555,11 +728,15 @@ export const purgeInactiveGuests = internalMutation({
     for (const candidate of page.page) {
       // Relecture fraîche : la décision se prend sur l'état ACTUEL.
       const fresh = await ctx.db.get(candidate._id);
-      const lastSeenAt = fresh?.lastSeenAt;
+      if (!fresh) {
+        keptNotEligible += 1;
+        continue;
+      }
+      // `authAccounts` est relu à chaque candidat : une identité e-mail y
+      // protège le compte, même quand `users.email` est vide.
       if (
-        !fresh ||
-        guestPurgeBlockReason(fresh) !== null ||
-        !isInactivePastRetention(lastSeenAt, now)
+        (await purgeBlockReasonForUser(ctx, fresh)) !== null ||
+        !isInactivePastRetention(fresh.lastSeenAt, now)
       ) {
         keptNotEligible += 1;
         continue;
@@ -590,9 +767,13 @@ export const purgeInactiveGuests = internalMutation({
       // sont relus une seconde fois. La transaction Convex est sérialisable,
       // donc cette lecture est l'état committé, pas un cache.
       const final = await ctx.db.get(fresh._id);
+      if (!final) {
+        keptNotEligible += 1;
+        continue;
+      }
       if (
-        !final ||
-        guestPurgeBlockReason(final) !== null ||
+        (await purgeBlockReasonForUser(ctx, final)) !== null ||
+        typeof final.lastSeenAt !== "number" ||
         !isInactivePastRetention(final.lastSeenAt, now)
       ) {
         keptNotEligible += 1;
@@ -600,7 +781,13 @@ export const purgeInactiveGuests = internalMutation({
       }
       // Aucun try/catch : une erreur annule TOUTE la transaction (aucune
       // suppression partielle, aucun profil fantôme). Le Cron réessaiera.
-      const result = await deleteGuestAccount(ctx, final._id, now);
+      // `final.lastSeenAt` est la valeur SÉLECTIONNÉE : la primitive vérifie
+      // qu'elle n'a pas changé avant de supprimer.
+      const result = await deleteGuestAccount(
+        ctx,
+        final._id,
+        final.lastSeenAt,
+      );
       deleted += 1;
       sharedReferencesKept += result.sharedReferencesKept;
       anonymizedLogs += result.anonymizedLogs;
@@ -761,102 +948,141 @@ export const purgeInactiveGuests = internalMutation({
 });
 
 /**
- * CLASSEMENT DES INVITÉS HISTORIQUES — outil d'EXPLOITATION, jamais un
- * parcours client.
+ * CLASSEMENT DES INVITÉS HISTORIQUES — liste EXPLICITE d'IDs approuvés.
  *
- * `touchActivity` ne peut classer qu'un invité qui revient. Un invité
- * inactif depuis 28 jours ne revient pas : sans cet outil, le type reste
- * absent et la purge ne le voit jamais. La mutation écrit UNIQUEMENT
- * `accountType: "guest"` sur des comptes non ambigus :
- * - pas de type écrit, pas de rôle, pas d'e-mail, pas de vérification ;
- * - `isAnonymous === true`.
+ * La version précédente balayait toute la table par pages. Elle pouvait
+ * donc classer des comptes que personne n'avait revus. Elle est remplacée
+ * par une opération bornée :
+ * - `userIds` obligatoire : 1 à 100 identifiants, sans doublon ;
+ * - tout ID inconnu, démo artificielle (`isDemo`), test, staff ou e-mail
+ *   fait échouer l'appel AVANT la moindre écriture ;
+ * - un compte déjà typé est seulement signalé `already_classified` :
+ *   aucune réécriture, aucune promotion ;
+ * - `dryRun` est obligatoire ; le mode actif exige le jeton distinct
+ *   `classer-invites-historiques` ;
+ * - le résultat ne contient que l'ID pseudonyme et une catégorie.
  *
- * ATTENTION : un compte de démonstration NON MARQUÉ est indiscernable
- * d'un invité par ses seuls champs. L'exploitant doit poser
- * `isDemo: true` (ou `accountType: "demo"`) AVANT de lancer le mode
- * actif. Sinon la démo serait classée invitée.
- *
- * Par défaut : DRY-RUN. Le mode actif exige le jeton
- * `classer-invites-historiques`. Pagination par curseur : un passage est
- * borné, la suite se traite avec `cursor`.
+ * Aucun balayage automatique, aucune inférence depuis un pseudo. La
+ * mutation n'est appelée que par les tests, sur une base isolée et
+ * éphémère, ou par une opération d'exploitation revue avec une liste
+ * d'IDs approuvés.
  */
 export const classifyLegacyGuests = internalMutation({
   args: {
+    userIds: v.array(v.id("users")),
     dryRun: v.boolean(),
-    limit: v.optional(v.number()),
-    cursor: v.optional(v.string()),
     confirm: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const limit = Math.min(
-      Math.max(Math.trunc(args.limit ?? MAX_PURGE_BATCH), 1),
-      MAX_PURGE_BATCH,
-    );
+    if (args.userIds.length === 0) {
+      throw new Error("guest_classification_empty_list");
+    }
+    if (args.userIds.length > MAX_CLASSIFICATION_IDS) {
+      throw new Error("guest_classification_too_many_ids");
+    }
+    if (new Set(args.userIds).size !== args.userIds.length) {
+      throw new Error("guest_classification_duplicate_id");
+    }
     if (!args.dryRun && args.confirm !== CLASSIFICATION_CONFIRMATION) {
       throw new Error("guest_classification_confirmation_required");
     }
 
-    const page = await ctx.db.query("users").paginate({
-      numItems: limit,
-      cursor: args.cursor ?? null,
-    });
+    // Toute la liste est lue et validée AVANT la moindre écriture : un seul
+    // ID refusé annule l'appel entier, sans classification partielle.
+    const users: Doc<"users">[] = [];
+    for (const userId of args.userIds) {
+      const user = await ctx.db.get(userId);
+      if (!user) throw new Error("guest_classification_unknown_user");
+      users.push(user);
+    }
 
-    let candidates = 0;
-    let classified = 0;
-    let demoExcluded = 0;
-    let roleExcluded = 0;
-    let emailExcluded = 0;
-    let contradictory = 0;
+    const candidates: Doc<"users">[] = [];
+    const results: Array<{
+      userId: Id<"users">;
+      outcome: "candidate" | "already_classified";
+    }> = [];
+    let alreadyClassified = 0;
 
-    for (const user of page.page) {
+    for (const user of users) {
       if (user.isDemo === true || user.accountType === "demo") {
-        demoExcluded += 1;
-        continue;
+        throw new Error("guest_classification_demo_refused");
+      }
+      if (user.accountType === "test") {
+        throw new Error("guest_classification_test_refused");
+      }
+      if (user.role !== undefined || user.accountType === "staff") {
+        throw new Error("guest_classification_staff_refused");
+      }
+      if (
+        hasEmailIdentity(user) ||
+        (await hasAuthEmailIdentityForUser(ctx, user._id)) ||
+        user.accountType === "email"
+      ) {
+        throw new Error("guest_classification_email_refused");
       }
       // Un type déjà écrit est une décision humaine : on n'y touche pas.
-      if (user.accountType !== undefined) continue;
-      if (user.role !== undefined) {
-        roleExcluded += 1;
+      if (user.accountType !== undefined) {
+        alreadyClassified += 1;
+        results.push({ userId: user._id, outcome: "already_classified" });
         continue;
       }
-      if (hasEmailIdentity(user)) {
-        emailExcluded += 1;
-        continue;
-      }
+      // Un anonyme sans type est le SEUL candidat. Tout autre état est
+      // contradictoire et refusé.
       if (user.isAnonymous !== true) {
-        contradictory += 1;
-        continue;
+        throw new Error("guest_classification_contradictory_refused");
       }
-      candidates += 1;
-      if (args.dryRun) continue;
-      await ctx.db.patch(user._id, { accountType: "guest" });
-      classified += 1;
+      candidates.push(user);
+      results.push({ userId: user._id, outcome: "candidate" });
+    }
+
+    let classified = 0;
+    if (!args.dryRun) {
+      for (const user of candidates) {
+        // RELECTURE avant écriture : un compte devenu e-mail, staff, test,
+        // démo ou non anonyme entre la sélection et l'écriture n'est JAMAIS
+        // reclassé. Convex sérialise la transaction, mais la garde reste
+        // explicite pour tout futur appelant.
+        const fresh = await ctx.db.get(user._id);
+        if (
+          !fresh ||
+          fresh.isAnonymous !== true ||
+          fresh.isDemo === true ||
+          fresh.accountType !== undefined ||
+          fresh.role !== undefined ||
+          hasEmailIdentity(fresh) ||
+          (await hasAuthEmailIdentityForUser(ctx, fresh._id))
+        ) {
+          throw new Error("guest_classification_status_changed");
+        }
+        await ctx.db.patch(user._id, { accountType: "guest" });
+        classified += 1;
+      }
     }
 
     return {
       dryRun: args.dryRun,
-      scanned: page.page.length,
-      candidates,
+      requested: args.userIds.length,
+      candidates: candidates.length,
       classified,
-      demoExcluded,
-      roleExcluded,
-      emailExcluded,
-      contradictory,
-      cursor: page.continueCursor,
-      isDone: page.isDone,
+      alreadyClassified,
+      results,
     };
   },
   returns: v.object({
     dryRun: v.boolean(),
-    scanned: v.number(),
+    requested: v.number(),
     candidates: v.number(),
     classified: v.number(),
-    demoExcluded: v.number(),
-    roleExcluded: v.number(),
-    emailExcluded: v.number(),
-    contradictory: v.number(),
-    cursor: v.string(),
-    isDone: v.boolean(),
+    alreadyClassified: v.number(),
+    results: v.array(
+      v.object({
+        userId: v.id("users"),
+        outcome: v.union(
+          v.literal("candidate"),
+          v.literal("already_classified"),
+        ),
+      }),
+    ),
   }),
 });
 
@@ -872,10 +1098,13 @@ export const classifyLegacyGuests = internalMutation({
 export const processStorageDeletions = internalMutation({
   args: {
     limit: v.optional(v.number()),
-    now: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const now = args.now ?? Date.now();
+    // Même verrou global que la purge : sans ligne active, AUCUN blob
+    // n'est supprimé et aucune ligne n'est marquée `done`.
+    await assertDestructiveCleanupEnabled(ctx);
+    // Horodatage de traçabilité : horloge serveur, jamais l'appelant.
+    const now = Date.now();
     const limit = Math.min(
       Math.max(Math.trunc(args.limit ?? MAX_STORAGE_DELETIONS), 1),
       MAX_STORAGE_DELETIONS,
@@ -887,12 +1116,47 @@ export const processStorageDeletions = internalMutation({
     const batch = pending.slice(0, limit);
 
     let completed = 0;
-    for (const row of batch) {
-      // `getUrl` renvoie null pour un blob déjà absent. Sans ce contrôle,
-      // `delete` LÈVE « Delete on non-existent doc » et la ligne resterait
-      // `pending` pour toujours, bloquant toute la file derrière elle.
+    let retained = 0;
+    let skipped = 0;
+    for (const queued of batch) {
+      // 1. RELECTURE de la ligne dans la transaction courante. Un autre
+      //    passage a pu la terminer, la retenir ou la supprimer.
+      const row = await ctx.db.get(queued._id);
+      if (!row || row.status !== "pending") {
+        skipped += 1;
+        continue;
+      }
+
+      // 2. RECHERCHE DE TOUTES LES RÉFÉRENCES au storageId. Seule
+      //    `userMedia` porte `v.id("_storage")` dans le schéma (hors la
+      //    file elle-même). Une nouvelle référence, même créée après la
+      //    mise en file, garde le blob intact et le document exploitable.
+      const referencing = await ctx.db
+        .query("userMedia")
+        .withIndex("by_storage", (q) => q.eq("storageId", row.storageId))
+        .first();
+      if (referencing !== null) {
+        await ctx.db.patch(row._id, {
+          status: "retained",
+          retainedAt: now,
+        });
+        retained += 1;
+        continue;
+      }
+
+      // 3. SUPPRESSION seulement après confirmation de l'existence. Un blob
+      //    déjà absent est marqué `done` : rien n'a été supprimé par erreur
+      //    et la file n'est pas bloquée.
       const url = await ctx.storage.getUrl(row.storageId);
-      if (url !== null) await ctx.storage.delete(row.storageId);
+      if (url !== null) {
+        await ctx.storage.delete(row.storageId);
+        // 4. CONFIRMATION du stockage : sans absence constatée, aucune
+        //    ligne n'est marquée `done`. Une erreur annule la transaction.
+        const after = await ctx.storage.getUrl(row.storageId);
+        if (after !== null) {
+          throw new Error("storage_delete_not_confirmed");
+        }
+      }
       // La référence au compte disparaît avec la fin du traitement : aucun
       // identifiant personnel ne survit à la suppression du fichier.
       await ctx.db.patch(row._id, {
@@ -906,12 +1170,99 @@ export const processStorageDeletions = internalMutation({
     return {
       processed: batch.length,
       completed,
+      retained,
+      skipped,
       truncated: pending.length > limit,
     };
   },
   returns: v.object({
     processed: v.number(),
     completed: v.number(),
+    retained: v.number(),
+    skipped: v.number(),
+    truncated: v.boolean(),
+  }),
+});
+
+/**
+ * P036.4 — RÉEXAMEN MANUEL DE LA FILE `retained`.
+ *
+ * Une ligne `retained` signifie qu'une référence vivait encore au moment
+ * de la suppression : le blob a été conservé et la ligne n'est plus
+ * retraitée automatiquement. Cette procédure est la SEULE porte de retour
+ * vers `pending` :
+ *   1. relecture de la ligne dans la transaction courante ;
+ *   2. relecture de TOUTES les références connues (`userMedia.by_storage`) ;
+ *   3. si une référence existe encore, la ligne reste `retained` (le blob
+ *      n'est jamais supprimé) ;
+ *   4. sinon seulement, la ligne repasse `pending`, SANS supprimer le blob.
+ *
+ * La suppression effective reste le travail de `processStorageDeletions`,
+ * qui refait une relecture des références dans sa propre transaction. Une
+ * référence créée ENTRE les deux passages sera donc encore vue : la ligne
+ * repassera `retained`. La sérialisation Convex protège chaque transaction,
+ * pas l'intervalle entre deux transactions ; c'est une limite documentée.
+ *
+ * Le verrou destructif global reste exigé : sans lui, rien ne change.
+ */
+export const recheckRetainedStorageDeletions = internalMutation({
+  args: {
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await assertDestructiveCleanupEnabled(ctx);
+    const now = Date.now();
+    const limit = Math.min(
+      Math.max(Math.trunc(args.limit ?? MAX_STORAGE_DELETIONS), 1),
+      MAX_STORAGE_DELETIONS,
+    );
+    const rows = await ctx.db
+      .query("storageDeletions")
+      .withIndex("by_status", (q) => q.eq("status", "retained"))
+      .take(limit + 1);
+    const batch = rows.slice(0, limit);
+
+    let stillReferenced = 0;
+    let requeued = 0;
+    let skipped = 0;
+    for (const queued of batch) {
+      const row = await ctx.db.get(queued._id);
+      if (!row || row.status !== "retained") {
+        skipped += 1;
+        continue;
+      }
+      const referencing = await ctx.db
+        .query("userMedia")
+        .withIndex("by_storage", (q) => q.eq("storageId", row.storageId))
+        .first();
+      if (referencing !== null) {
+        // Toujours référencé : le blob reste intact, la ligne aussi.
+        await ctx.db.patch(row._id, { retainedAt: now });
+        stillReferenced += 1;
+        continue;
+      }
+      // Plus AUCUNE référence après relecture : retour dans la file
+      // normale, sans aucune suppression dans cette transaction.
+      await ctx.db.patch(row._id, {
+        status: "pending",
+        retainedAt: undefined,
+      });
+      requeued += 1;
+    }
+
+    return {
+      processed: batch.length,
+      requeued,
+      stillReferenced,
+      skipped,
+      truncated: rows.length > limit,
+    };
+  },
+  returns: v.object({
+    processed: v.number(),
+    requeued: v.number(),
+    stillReferenced: v.number(),
+    skipped: v.number(),
     truncated: v.boolean(),
   }),
 });

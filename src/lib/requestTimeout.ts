@@ -1,9 +1,12 @@
 /* Borne temporelle des appels d'authentification.
 
    Constat de recette : quand le fournisseur de vérification e-mail ne répond
-   pas (dépendance non configurée ou injoignable), `signIn("email-otp")` ne
-   rejette jamais. L'écran restait sur « Envoi… » et le bouton grisé, sans
-   message ni issue — un chargement infini, exactement le défaut interdit.
+   pas (dépendance non configurée ou injoignable), l'appel d'envoi ne rejette
+   jamais. Depuis P037.2, la demande passe par l'action
+   `emailLogin.requestEmailCode` (et non plus par `signIn`), mais la borne
+   reste nécessaire : l'écran ne doit pas rester sur « Envoi… » et le bouton
+   grisé, sans message ni issue — un chargement infini, exactement le défaut
+   interdit.
 
    Cette borne ne prétend pas annuler la requête réseau (le SDK ne l'expose
    pas) : elle rend la main à l'interface, affiche une erreur compréhensible

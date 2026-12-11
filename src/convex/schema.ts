@@ -32,6 +32,21 @@ export const quizQuestionValidator = v.object({
 });
 
 /** Version stockée côté serveur : correctIndex ne sort JAMAIS de la table. */
+/**
+ * Index de lecture AJOUTÉ à la table d'authentification : retrouver TOUTES
+ * les identités portant une adresse, quel que soit le fournisseur.
+ *
+ * `providerAndAccountId` exige le fournisseur. Sans cet index, une identité
+ * héritée ou OAuth portant l'adresse mais pas `users.email` serait invisible
+ * au précontrôle de disponibilité. L'index ne change aucun champ et
+ * n'écrit rien dans `authAccounts` ; Convex Auth continue d'utiliser ses
+ * deux index d'origine.
+ */
+const authAccountsWithEmailLookup = authTables.authAccounts.index(
+  "by_providerAccountId",
+  ["providerAccountId"],
+);
+
 export const quizStoredQuestionValidator = v.object({
   id: v.string(),
   type: v.union(v.literal("mcq"), v.literal("fill"), v.literal("reverse")),
@@ -55,6 +70,9 @@ const schema = defineSchema(
   {
     // default auth tables using convex auth.
     ...authTables, // do not remove or modify
+    // Seul AJOUT : un index de lecture sur l'adresse, partagé par tous les
+    // fournisseurs. Aucun champ de la bibliothèque n'est changé.
+    authAccounts: authAccountsWithEmailLookup,
 
     // the users table is the default users table that is brought in by the authTables
     users: defineTable({
@@ -110,10 +128,12 @@ const schema = defineSchema(
       /**
        * TYPE DE COMPTE PERSISTANT — source de vérité de la purge.
        *
-       * `isAnonymous` seul ne distingue pas un vrai invité d'une
-       * démonstration créée par le même parcours. Ce champ est écrit par
-       * `users.touchActivity` au premier signal authentifié d'un invité
-       * confirmé. ABSENT = type inconnu ⇒ le compte est PROTÉGÉ.
+       * Un compte anonyme est un INVITÉ RÉEL : le parcours « sans
+       * compte » de Kɪ́LINGO. `isAnonymous` seul ne suffit pas à décider
+       * d'une suppression. Ce champ est écrit par `users.touchActivity` au
+       * premier signal authentifié d'un invité confirmé, et par la
+       * conversion e-mail (`accountType: "email"`). ABSENT = type inconnu
+       * ⇒ le compte est PROTÉGÉ.
        *
        * `demo` et `test` sont exclus du nettoyage ; `staff` couvre tout
        * rôle attribué ; `email` couvre l'invité converti.
@@ -121,12 +141,31 @@ const schema = defineSchema(
       accountType: v.optional(accountTypeValidator),
 
       /**
-       * Marqueur EXPLICITE de compte de démonstration. Prioritaire sur
-       * `accountType` : un `isDemo: true` n'est jamais supprimable, même
-       * si un autre champ dit « invité ». Aucun parcours de production ne
-       * l'écrit ; il est posé par l'exploitant ou un script de démo.
+       * Marqueur EXPLICITE d'un compte de démonstration ARTIFICIEL.
+       * Prioritaire sur `accountType` : un `isDemo: true` n'est jamais
+       * supprimable, même si un autre champ dit « invité ». Aucun parcours
+       * produit ne l'écrit : un invité n'est jamais une démo. Ce marqueur
+       * ne sert qu'à un compte artificiel déclaré par l'exploitant.
        */
       isDemo: v.optional(v.boolean()),
+
+      /**
+       * ÉTAT DE L'INVITATION « PROTÉGER SA PROGRESSION » (P037).
+       *
+       * `_creationTime` décide de la première invitation (7 jours). Ces
+       * champs ne sont JAMAIS une date d'activité : la purge des invités
+       * n'utilise que `lastSeenAt`. `nextPromptAt` n'est posé que par un
+       * report explicite (« Plus tard ») ou par la mutation d'affichage.
+       * La conversion e-mail efface cet état.
+       */
+      guestProtectionPrompt: v.optional(
+        v.object({
+          firstShownAt: v.number(),
+          lastShownAt: v.number(),
+          nextPromptAt: v.optional(v.number()),
+          shownCount: v.number(),
+        }),
+      ),
     })
       .index("email", ["email"]) // index for the email. do not remove or modify
       /* P0.2 — l'amorçage administrateur doit savoir s'il existe DÉJÀ un
@@ -1441,11 +1480,109 @@ const schema = defineSchema(
       /** Compte d'origine, pour la traçabilité — jamais affiché. */
       userId: v.optional(v.id("users")),
       requestedAt: v.number(),
-      status: v.union(v.literal("pending"), v.literal("done")),
+      /**
+       * `pending` : à traiter. `done` : le stockage a confirmé la
+       * suppression (ou l'absence). `retained` : une référence a été
+       * retrouvée juste avant la suppression ; le blob reste intact et la
+       * ligne n'est plus retraitée automatiquement.
+       */
+      status: v.union(
+        v.literal("pending"),
+        v.literal("done"),
+        v.literal("retained"),
+      ),
       completedAt: v.optional(v.number()),
+      retainedAt: v.optional(v.number()),
     })
       .index("by_status", ["status"])
       .index("by_storage", ["storageId"]),
+
+    /* P037.1 — CHALLENGE DE LIAISON E-MAIL D'UN INVITÉ.
+
+       Le fournisseur `Email` de Convex Auth 0.0.96 créait `authAccounts`
+       AVANT la validation du code. P037.2 l'a supprimé : `signIn` ne sert
+       plus QU'À la vérification (`guestLinkCode`), après création de ce
+       challenge. Cette table porte la preuve temporaire : aucun code en
+       clair, aucune adresse écrite dans `users`, aucun compte
+       d'authentification créé à la DEMANDE. L'identité définitive n'est
+       créée qu'après vérification.
+
+       Une ligne est strictement liée à `userId` ; un client ne choisit
+       jamais le compte cible. `codeHash` est un HMAC-SHA256 avec un secret
+       serveur ; `codeSalt` empêche les tables précalculées. */
+    guestEmailLinkChallenges: defineTable({
+      userId: v.id("users"),
+      normalizedEmail: v.string(),
+      codeHash: v.string(),
+      codeSalt: v.string(),
+      createdAt: v.number(),
+      expiresAt: v.number(),
+      attempts: v.number(),
+      maxAttempts: v.number(),
+      consumedAt: v.optional(v.number()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("verifying"),
+        v.literal("consumed"),
+        v.literal("superseded"),
+        v.literal("expired"),
+        v.literal("locked"),
+      ),
+    })
+      .index("by_user_status_created", ["userId", "status", "createdAt"])
+      .index("by_user_created", ["userId", "createdAt"]),
+
+    /* P037.2 — CHALLENGE DE LA CONNEXION EMAIL CLASSIQUE.
+
+       Une ligne par DEMANDE de code, pour une adresse normalisée. Elle ne
+       porte AUCUN compte : ni `userId`, ni `users.email`, ni `authAccounts`.
+       L'adresse n'est écrite dans un compte qu'après vérification du code,
+       par `createAccount` dans le fournisseur `email-otp`.
+
+       Plusieurs challenges vivent en parallèle pour une même adresse : la
+       demande abandonnée de A ne doit pas invalider le code reçu par B.
+       La fenêtre de demande (5/heure, 1/minute) borne le nombre de lignes
+       actives ; les lignes terminales anciennes sont élaguées par lots.
+
+       `codeHash` est un HMAC-SHA256 avec sel serveur ; aucun code en clair,
+       aucune empreinte renvoyée au client. */
+    emailLoginChallenges: defineTable({
+      normalizedEmail: v.string(),
+      codeHash: v.string(),
+      codeSalt: v.string(),
+      createdAt: v.number(),
+      expiresAt: v.number(),
+      attempts: v.number(),
+      maxAttempts: v.number(),
+      consumedAt: v.optional(v.number()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("consumed"),
+        v.literal("superseded"),
+        v.literal("expired"),
+        v.literal("locked"),
+      ),
+    })
+      .index("by_email_created", ["normalizedEmail", "createdAt"])
+      .index("by_created", ["createdAt"]),
+
+    /* VERROU DESTRUCTIF GLOBAL — désactivé par défaut.
+
+       Une seule ligne logique (`key: "purge"`). L'ABSENCE de ligne vaut
+       `destructiveEnabled = false` : toute suppression de compte ou de
+       fichier est refusée. Aucune fonction livrée ne crée ni n'active
+       cette ligne ; l'activation est une mission distincte, revue et
+       autorisée. Le Cron reste en dry-run.
+
+       `updatedBy` et `reason` sont des métadonnées d'exploitation, jamais
+       des données personnelles. */
+    guestCleanupConfig: defineTable({
+      key: v.literal("purge"),
+      destructiveEnabled: v.boolean(),
+      updatedAt: v.number(),
+      updatedBy: v.string(),
+      reason: v.string(),
+    }).index("by_key", ["key"]),
 
     /* Journal des exécutions de purge des invités. Il contient des
        compteurs agrégés ET `nextCandidateCursor` : une métadonnée de
@@ -1509,6 +1646,8 @@ const schema = defineSchema(
 
       eligible: v.number(),
       deleted: v.number(),
+      /** Ancien compteur P036.2, conservé pour relire les rapports passés. */
+      skippedDemoRegistry: v.optional(v.number()),
       demoAccounts: v.optional(v.number()),
       testAccounts: v.optional(v.number()),
       emailAccounts: v.optional(v.number()),
