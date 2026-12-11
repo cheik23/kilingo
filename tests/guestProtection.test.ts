@@ -39,7 +39,16 @@ function makeApp() {
 type App = ReturnType<typeof makeApp>;
 
 const DAY = 86_400_000;
-const NOW = Date.now();
+/**
+ * Horloge DÉTERMINISTE, au milieu d'une journée UTC (15 juin 2026, 12:00).
+ * `Date.now()` rendait le test « même jour » instable près de minuit UTC :
+ * `NOW + 1 h` pouvait tomber le lendemain et autoriser une seconde
+ * invitation. Aucune fonction métier n'est changée : seule l'horloge du
+ * test est fixée.
+ */
+const NOW = Date.UTC(2026, 5, 15, 12, 0, 0);
+const SAME_UTC_DAY_LATER = Date.UTC(2026, 5, 15, 23, 59, 59);
+const NEXT_UTC_DAY = Date.UTC(2026, 5, 16, 0, 1, 0);
 
 function base(overrides: Record<string, unknown> = {}) {
   return {
@@ -97,10 +106,18 @@ describe("politique d'invitation (pure)", () => {
       lastShownAt: NOW,
       shownCount: 1,
     };
+    // 13:00 UTC : même jour UTC, seconde invitation refusée.
     expect(canOfferGuestProtection(base({ prompt, now: NOW + 3_600_000 }))).toBe(
       false,
     );
-    expect(canOfferGuestProtection(base({ prompt, now: NOW + DAY }))).toBe(true);
+    // 23:59:59 UTC : encore le même jour UTC, refus.
+    expect(
+      canOfferGuestProtection(base({ prompt, now: SAME_UTC_DAY_LATER })),
+    ).toBe(false);
+    // 00:01 UTC le lendemain : nouvelle invitation possible.
+    expect(canOfferGuestProtection(base({ prompt, now: NEXT_UTC_DAY }))).toBe(
+      true,
+    );
   });
 
   test("une session d'apprentissage active n'est jamais interrompue", () => {
