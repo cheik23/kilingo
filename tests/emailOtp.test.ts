@@ -11,7 +11,10 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import axios from "axios";
 
-import { emailOtp } from "../src/convex/auth/emailOtp";
+import {
+  EMAIL_OTP_PROVIDER_ID,
+  emailOtp,
+} from "../src/convex/auth/emailOtp";
 import { sendOtpEmail } from "../src/convex/auth/sendOtpEmail";
 
 const FAKE_KEY = "test_key_not_a_real_secret";
@@ -53,14 +56,23 @@ afterEach(() => {
 });
 
 describe("fournisseur email-otp : plus de fournisseur Email", () => {
-  it("est un ConvexCredentials de même identifiant, sans envoi avant preuve", () => {
+  it("est un ConvexCredentials configuré sous email-otp, sans envoi avant preuve", () => {
     const provider = emailOtp as unknown as {
-      id: string;
+      // `ConvexCredentials` renvoie une enveloppe générique. `convexAuth`
+      // fusionne ensuite `options` dans cette enveloppe, en la mutant :
+      // `id` vaut « credentials » avant l'import de `auth.ts`, puis
+      // « email-otp ». Seul `options.id` (option documentée
+      // `ConvexCredentialsUserConfig.id`) est stable, quel que soit l'ordre
+      // de chargement des modules. C'est lui que `convexAuth` enregistre.
       type: string;
+      options: { id?: string };
       sendVerificationRequest?: unknown;
     };
-    expect(provider.id).toBe("email-otp");
     expect(provider.type).toBe("credentials");
+    expect(provider.options.id).toBe(EMAIL_OTP_PROVIDER_ID);
+    // Le contrat public réel reste `signIn("email-otp", ...)`, exercé de
+    // bout en bout dans tests/emailLogin.test.ts et
+    // tests/guestEmailLink.test.ts (aucun appel à « credentials »).
     // L'ancien fournisseur Email exposait cette méthode et créait
     // `authAccounts` dans `createVerificationCode`. Elle ne doit plus
     // exister : aucun chemin ne peut réserver l'adresse à la demande.

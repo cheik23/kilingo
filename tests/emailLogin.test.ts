@@ -205,6 +205,31 @@ describe("demande de code : aucune identité avant la preuve", () => {
   });
 });
 
+describe("enregistrement du fournisseur : email-otp, pas credentials", () => {
+  test("le nom générique « credentials » est refusé ; la liste publique contient email-otp", async () => {
+    const t = makeApp();
+    const error = await errorOf(
+      t.action(api.auth.signIn, {
+        provider: "credentials",
+        params: { email: "generique@example.test", code: "000000" },
+      }),
+    );
+    expect(error).not.toBeNull();
+    const message = String(error);
+    // `convexAuth` cherche dans les fournisseurs MATÉRIALISÉS. Le message
+    // de la bibliothèque liste les identifiants réellement enregistrés :
+    // « email-otp » et « anonymous », jamais « credentials ».
+    expect(message).toContain("credentials");
+    expect(message).toContain("email-otp");
+    expect(message).toContain("anonymous");
+
+    const after = await state(t);
+    expect(after.users).toHaveLength(0);
+    expect(after.accounts).toHaveLength(0);
+    expect(after.sessions).toHaveLength(0);
+  });
+});
+
 describe("adresse libre : le compte naît après le code", () => {
   test("inscription : un compte vérifié, une identité, une session", async () => {
     const t = makeApp();
